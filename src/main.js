@@ -96,7 +96,118 @@ function building(x,z,color,roofColor,name,scale=1){const g=new THREE.Group();g.
 building(-19,-11,M.mint,M.roof,'BAKERY',.9);
 building(20,-8,M.blue,mat('#cc855f'),'FLOWERS',.9);
 building(-20,11,mat('#eed4a6'),mat('#a96d59'),'POST',.85);
-building(21,13,mat('#dac8db'),mat('#776b88'),'BOOKS',.86);
+
+// The neighborhood ingredient pantry: a distinctive, richly dressed storefront.
+const supplyStore = new THREE.Group(); supplyStore.position.set(20.5,0,13); world.add(supplyStore);
+const supply = {
+  wall: mat('#f0dfba'), mint: mat('#4d8d82'), deepMint: mat('#31685f'), roof: mat('#456b63'), trim: mat('#fff2d8'), brick: mat('#d5b586'), wood: mat('#8b5c3f'), darkWood: mat('#604638'), glass: mat('#9fcbd0',.24,{metalness:.08}), gold: mat('#dda951',.46,{metalness:.2}), paper: mat('#f6e9cf'), cocoa: mat('#745044'), berry: mat('#c95367'), herb: mat('#77964e'),
+};
+// Main volume, stone base and handsome timber framing.
+cube(supplyStore,0,3.15,0,12.4,6.3,7.2,supply.wall);
+cube(supplyStore,0,.32,3.68,12.8,.64,.45,supply.brick);
+cube(supplyStore,0,.68,3.77,12.5,.14,.22,supply.trim);
+for(const x of [-6.05,6.05]){
+  cube(supplyStore,x,3.35,3.74,.42,6.0,.42,supply.mint);
+  cube(supplyStore,x,6.48,3.76,.72,.28,.52,supply.trim);
+  cube(supplyStore,x,1.0,3.77,.72,.28,.52,supply.trim);
+}
+cube(supplyStore,0,6.3,3.74,12.75,.35,.46,supply.trim);
+cube(supplyStore,0,6.55,3.72,12.45,.17,.4,supply.deepMint);
+// A steep, dark-green roof with cream gable trim and fine raised ribs.
+function roofPanel(points,material,parent){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();const panel=new THREE.Mesh(geometry,material);panel.material.side=THREE.DoubleSide;panel.castShadow=true;panel.receiveShadow=true;parent.add(panel);return panel;}
+roofPanel([[-6.8,6.62,-4.1],[0,9.45,-4.1],[-6.8,6.62,4.1],[0,9.45,4.1]],supply.roof,supplyStore);
+roofPanel([[0,9.45,-4.1],[6.8,6.62,-4.1],[0,9.45,4.1],[6.8,6.62,4.1]],supply.roof,supplyStore);
+function roofRib(a,b,r=.065){const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const part=mesh(cylGeo,supply.deepMint,supplyStore,...new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5).toArray(),r,d.length,r);part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return part;}
+for(const z of [-4.13,-2.75,-1.38,0,1.38,2.75,4.13]){roofRib([-6.75,6.7,z],[0,9.48,z],.055);roofRib([0,9.48,z],[6.75,6.7,z],.055);}
+roofRib([0,9.48,-4.2],[0,9.48,4.2],.12);
+// Gable face details: round attic window, trim and a small sugar-flower medallion.
+const gableTrim=[[-6.5,6.62,4.08],[0,9.3,4.08],[6.5,6.62,4.08]];
+roofRib(gableTrim[0],gableTrim[1],.16);roofRib(gableTrim[1],gableTrim[2],.16);roofRib(gableTrim[0],gableTrim[2],.12);
+mesh(cylGeo,supply.gold,supplyStore,0,8.12,4.12,.62,.12,.62).rotation.x=Math.PI/2;
+ball(supplyStore,0,8.12,4.28,.28,.28,.1,M.white);
+for(let i=0;i<6;i++){const a=i*Math.PI/3;ball(supplyStore,Math.cos(a)*.39,8.12+Math.sin(a)*.39,4.29,.12,.12,.08,[M.pink,M.gold,M.mint][i%3]);}
+// Raised shop sign, with the business name clearly readable from the street.
+cube(supplyStore,0,5.82,4.04,9.8,1.26,.35,supply.deepMint);
+cube(supplyStore,0,6.52,4.04,10.05,.16,.46,supply.gold);
+cube(supplyStore,0,5.12,4.04,10.05,.16,.46,supply.gold);
+label(supplyStore,'SUGAR & SPICE',0,5.88,4.25,9.0,.76,'#31685f','#fff1d2','800 55px "DM Sans", Arial');
+label(supplyStore,'CANDY INGREDIENTS  •  EST. 2026',0,4.85,4.08,7.4,.42,'#fff2d8','#31685f','700 27px "DM Sans", Arial');
+// Broad striped canvas canopy over the windows, finished with scalloped valance.
+for(let i=0;i<13;i++){
+  const x=-5.8+i*.97;const stripe=i%2===0?supply.mint:supply.trim;
+  cube(supplyStore,x,4.38,4.65,.94,.16,1.45,stripe);
+  const scallop=mesh(cylGeo,stripe,supplyStore,x,4.18,5.34,.48,.24,.22);scallop.rotation.z=Math.PI/2;
+}
+cube(supplyStore,0,4.54,3.94,12.1,.15,.25,supply.deepMint);
+// Display windows framed in warm wood, with stocked shelves behind the glass.
+for(const cx of [-3.7,3.7]){
+  cube(supplyStore,cx,2.76,3.73,4.15,2.85,.28,supply.wood);
+  cube(supplyStore,cx,2.8,3.9,3.75,2.48,.1,supply.glass,false);
+  for(const y of [1.85,2.85,3.65])cube(supplyStore,cx,y,4.0,3.58,.10,.16,supply.trim,false);
+  cube(supplyStore,cx,2.8,4.02,.09,2.4,.08,supply.trim,false);
+  for(let j=0;j<4;j++){
+    const x=cx-1.25+j*.82;
+    // Ingredient tins with colored paper bands.
+    mesh(cylGeo,supply.paper,supplyStore,x,2.3,4.13,.25,.56,.25);
+    cube(supplyStore,x,2.34,4.36,.4,.25,.045,[supply.berry,supply.mint,supply.gold,supply.cocoa][j]);
+    mesh(cylGeo,supply.gold,supplyStore,x,2.62,4.13,.28,.09,.28);
+    ball(supplyStore,x,3.25,4.14,.3,.31,.27,[M.pink,M.gold,M.mint,M.blue][j]);
+    ball(supplyStore,x,3.26,4.43,.09,.09,.035,M.white);
+  }
+  // Paper sacks of flour and sugar are visible behind the lower pane.
+  for(let j=0;j<3;j++){
+    const sack=mesh(cylGeo,supply.paper,supplyStore,cx-1+j*.95,1.34,4.12,.42,.62,.36);sack.rotation.z=(j-1)*-.13;
+    cube(supplyStore,cx-1+j*.95,1.35,4.48,.27,.18,.04,[supply.mint,supply.gold,supply.berry][j],false);
+  }
+}
+// Recessed glazed entry, inset panels, brass hardware and welcoming stone step.
+cube(supplyStore,0,2.55,3.77,1.95,4.85,.32,supply.deepMint);
+cube(supplyStore,0,2.65,3.96,1.58,4.45,.12,supply.wood);
+cube(supplyStore,0,3.54,4.04,1.28,2.4,.08,supply.glass,false);
+cube(supplyStore,0,1.3,4.05,1.27,1.55,.1,supply.mint);
+cube(supplyStore,0,2.25,4.11,.08,1.75,.12,supply.trim);
+cube(supplyStore,0,3.54,4.12,1.34,.09,.12,supply.trim);
+ball(supplyStore,.56,2.35,4.22,.11,.11,.1,supply.gold);
+cube(supplyStore,0,.27,4.7,2.8,.48,1.9,supply.brick);
+cube(supplyStore,0,.53,5.12,2.6,.14,1.0,supply.trim);
+// Brass lanterns and little hanging ingredient signs make the doorway easy to spot.
+for(const x of [-5.1,5.1]){
+  cube(supplyStore,x,4.55,4.02,.14,.14,.72,supply.wood);
+  mesh(cylGeo,supply.gold,supplyStore,x,4.03,4.18,.17,.12,.17);
+  const lantern=mesh(cylGeo,M.gold,supplyStore,x,3.67,4.18,.24,.55,.24);lantern.material=mat('#f3cf85',.3,{emissive:'#f3cf85',emissiveIntensity:.25});
+  const glow=new THREE.PointLight('#ffe4a8',1.15,5,2);glow.position.set(x,3.7,4.3);supplyStore.add(glow);
+}
+// Side sign, chalkboard and compact outdoor displays of the pantry goods.
+cube(supplyStore,6.35,5.08,2.95,.85,.17,.18,supply.wood);
+cube(supplyStore,6.72,4.48,3.0,.16,1.18,.2,supply.gold);
+cube(supplyStore,6.75,4.48,3.15,.08,.76,.08,supply.deepMint);
+label(supplyStore,'PANTRY',6.81,4.52,3.22,.72,.48,'#31685f','#fff1d2','800 36px "DM Sans", Arial');
+// Little bins contain cocoa beans, berries, sugar and mint leaves.
+function supplyCrate(x,z,w,color,labelText){
+  cube(supplyStore,x,.47,z,w,.9,.9,supply.wood);
+  cube(supplyStore,x,.94,z,w+.06,.14,.98,supply.gold);
+  for(let i=0;i<4;i++)cube(supplyStore,x-w*.39+i*w*.26,.48,z+.47,.11,.78,.12,supply.darkWood);
+  for(let i=0;i<5;i++)ball(supplyStore,x-w*.38+i*w*.19,1.12,z,.22,.19,.22,color);
+  label(supplyStore,labelText,x,1.48,z+.53,w*.9,.28,'#fff2d8','#604638','800 22px "DM Sans", Arial');
+}
+supplyCrate(-5.0,5.0,1.65,supply.berry,'BERRIES');
+supplyCrate(5.0,5.0,1.65,supply.herb,'MINT');
+for(const x of [-6.4,6.4]){
+  const barrel=mesh(cylGeo,supply.wood,supplyStore,x,.57,5.45,.56,1.05,.56);
+  for(const y of [.26,.76,.96])mesh(cylGeo,supply.gold,supplyStore,x,y,5.45,.59,.07,.59);
+  ball(supplyStore,x,1.19,5.45,.38,.28,.38,[supply.gold,supply.cocoa][x>0?1:0]);
+}
+// Repeated ingredient flower-pots and a pollinator-friendly herb bed.
+for(const x of [-7.5,-4.3,4.3,7.5]){
+  mesh(cylGeo,supply.wood,supplyStore,x,.35,5.95,.48,.7,.48);
+  for(let i=0;i<5;i++){const a=i*Math.PI*.4;const stem=mesh(cylGeo,supply.herb,supplyStore,x+Math.cos(a)*.17,.94,5.95+Math.sin(a)*.17,.055,.65,.055);stem.rotation.z=Math.cos(a)*.35;ball(supplyStore,x+Math.cos(a)*.34,1.29,5.95+Math.sin(a)*.34,.19,.1,.12,[M.pink,M.gold,M.white][i%3]);}
+}
+cube(supplyStore,0,.13,8.0,13,.16,3.2,mat('#d9c8a5'),false);
+for(let i=0;i<12;i++)cube(supplyStore,-5.5+i, .23,8.0,.92,.04,3.05,mat(i%2?'#d0bea0':'#e6d8bb'),false);
+// A neat paved spur joins the storefront to the sidewalk so it feels easy to visit.
+cube(world,15.7,.15,18.55,10.0,.12,2.8,mat('#d9c8ad'),false);
+cube(world,19.8,.16,18.7,6.2,.14,6.2,mat('#e9ddc8'),false);
+for(let i=0;i<7;i++)cube(world,12.0+i*1.15,.24,18.55,.08,.025,2.6,mat('#c4b397'),false);
 
 // Flowerbeds, trees and small candy-colored garden details.
 function tree(x,z,s=1){const t=new THREE.Group();t.position.set(x,0,z);world.add(t);mesh(cylGeo,M.wood,t,0,1.5*s,0,.48*s,3*s,.48*s);ball(t,-.8*s,3.4*s,0,1.65*s,1.6*s,1.5*s,M.leaf);ball(t,.7*s,3.75*s,.2*s,1.7*s,1.75*s,1.55*s,M.leaf2);ball(t,0,4.75*s,-.15*s,1.5*s,1.45*s,1.5*s,M.leaf);}
@@ -132,19 +243,20 @@ cube(interior,0,3,10,2.8,6,.4,M.wood);cube(interior,0,3,10.25,2.3,5.6,.15,M.pink
 // Collision volumes match the solid buildings and garden furniture.
 const obstacles=[];
 function obstacle(x,z,w,d){obstacles.push({x,z,w,d});}
-obstacle(0,-10,15,8);obstacle(-19,-11,10,7);obstacle(20,-8,10,7);obstacle(-20,11,9,6);obstacle(21,13,9,6);
+obstacle(0,-10,15,8);obstacle(-19,-11,10,7);obstacle(20,-8,10,7);obstacle(-20,11,9,6);obstacle(20.5,13,12.4,7.2);
 for(const [x,z] of [[-15,-24],[15,-23],[-25,-1],[26,-1],[-15,24],[15,25],[-29,20],[29,22]]) obstacle(x,z,2.3,2.3);
 for(const [x,z] of [[-9,-4],[9,-4],[-14,5],[14,5],[-9,19],[9,19]]) obstacle(x,z,2.6,1.5);
 for(const [x,z] of [[-12,9],[12,11],[-12,-18]]) obstacle(x,z,2.6,1.2);
 
-let mode='outside'; let yaw=0; let camYaw=0; let dragging=false; let lastX=0; let walkTime=0; const keys=new Set();
+let mode='outside'; let yaw=0; let camYaw=0; let dragging=false; let lastX=0; let walkTime=0; let ingredientToastUntil=0; const keys=new Set();
 const target=new THREE.Vector3();
 function updateCamera(dt){if(mode==='outside'){target.set(player.position.x,1.35,player.position.z);const distance=10;const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*distance,target.y+4.4,target.z+Math.cos(camYaw)*distance);const blend=1-Math.exp(-7*dt);camera.position.lerp(desired,blend);camera.lookAt(target.x,1.1,target.z);}else{const blend=1-Math.exp(-3*dt);camera.position.lerp(new THREE.Vector3(0,6,19),blend);camera.lookAt(0,3,-2);}}
-function nearest(){return Math.hypot(player.position.x,player.position.z-(-4.1))<3.1;}
+function nearestCandy(){return Math.hypot(player.position.x,player.position.z+4.1)<3.1;}
+function nearestIngredients(){return Math.hypot(player.position.x-20.5,player.position.z-17.45)<3.25;}
 function tryMove(dx,dz){const nx=player.position.x+dx,nz=player.position.z+dz;const radius=.55;const blocked=obstacles.some(o=>nx+radius>o.x-o.w/2&&nx-radius<o.x+o.w/2&&nz+radius>o.z-o.d/2&&nz-radius<o.z+o.d/2);if(!blocked){player.position.x=nx;player.position.z=nz;}}
 function setPrompt(show,text){prompt.hidden=!show;if(show)prompt.innerHTML=`<span class="key">E</span><span>${text}</span>`;}
 function transition(next){if(mode==='transition')return;mode='transition';setPrompt(false);fade.classList.add('show');setTimeout(()=>{mode=next;if(next==='inside'){world.visible=false;interior.visible=true;player.visible=false;}else{interior.visible=false;world.visible=true;player.visible=true;player.position.set(0,0,-1.5);camYaw=0;}setTimeout(()=>fade.classList.remove('show'),60);},430);}
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key.toLowerCase()==='e'&&mode==='outside'&&nearest())transition('inside');else if(e.key.toLowerCase()==='e'&&mode==='inside')transition('outside');});
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key.toLowerCase()==='e'&&mode==='outside'&&nearestCandy())transition('inside');else if(e.key.toLowerCase()==='e'&&mode==='outside'&&nearestIngredients())ingredientToastUntil=Date.now()+2600;else if(e.key.toLowerCase()==='e'&&mode==='inside')transition('outside');});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);});
 renderer.domElement.addEventListener('pointerup',()=>dragging=false);
@@ -157,7 +269,10 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   let x=0,z=0;const forward=keys.has('w')||keys.has('arrowup'),back=keys.has('s')||keys.has('arrowdown'),left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright');if(forward)z-=1;if(back)z+=1;if(left)x-=1;if(right)x+=1;
   const moving=Math.hypot(x,z)>0;if(moving){const len=Math.hypot(x,z);x/=len;z/=len;const speed=6.1*dt;const wx=x*Math.cos(camYaw)+z*Math.sin(camYaw),wz=-x*Math.sin(camYaw)+z*Math.cos(camYaw);tryMove(wx*speed,wz*speed);yaw=Math.atan2(wx,wz);avatar.rotation.y=THREE.MathUtils.damp(avatar.rotation.y,yaw,12,dt);walkTime+=dt*11;for(let i=0;i<limbs.length;i++)limbs[i].rotation.x=Math.sin(walkTime+(i%2)*Math.PI)*.45;avatar.position.y=Math.abs(Math.sin(walkTime*2))*.07;}else{for(const l of limbs)l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt);avatar.position.y=THREE.MathUtils.damp(avatar.position.y,0,8,dt);}
   // Keep the player within the little neighborhood.
-  player.position.x=THREE.MathUtils.clamp(player.position.x,-32,32);player.position.z=THREE.MathUtils.clamp(player.position.z,-34,35);setPrompt(nearest(),'Enter Shop');
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-32,32);player.position.z=THREE.MathUtils.clamp(player.position.z,-34,35);
+  if(nearestCandy())setPrompt(true,'Enter Candy Shop');
+  else if(nearestIngredients())setPrompt(true,Date.now()<ingredientToastUntil?'Our pantry is getting ready!':'Browse Ingredients');
+  else setPrompt(false,'');
 }updateCamera(dt);renderer.render(scene,camera);}
 updateCamera(1);animate();
 

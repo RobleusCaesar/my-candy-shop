@@ -1,6 +1,6 @@
 # My Candy Shop
 
-The first playable Sugarbell Lane demo: explore a cheerful little town, walk up to the pink-and-white candy shop, and step inside.
+The first playable Sugarbell Lane demo: explore a cheerful little town, walk up to the pink-and-white candy shop, and step inside. A new Sugar & Spice Supply storefront is ready to visit for the future ingredients shop.
 
 ## Play
 
@@ -9,6 +9,7 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 - **WASD** or **arrow keys** to walk
 - **Drag the mouse** to look around
 - **E** near the candy shop door to enter; press **E** inside to return
+- **E** at Sugar & Spice Supply to see the pantry opening-soon message
 
 ## Run locally
 

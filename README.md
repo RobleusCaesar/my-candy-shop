@@ -1,2 +1,23 @@
-# my-candy-shop
-Charlotte Carpenter's first game; creating and launching your own candy empire that becomes bigger than Space-X
+# My Candy Shop
+
+The first playable Sugarbell Lane demo: explore a cheerful little town, walk up to the pink-and-white candy shop, and step inside.
+
+## Play
+
+Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a desktop browser.
+
+- **WASD** or **arrow keys** to walk
+- **Drag the mouse** to look around
+- **E** near the candy shop door to enter; press **E** inside to return
+
+## Run locally
+
+```sh
+npm install
+npm run dev
+```
+
+Create the production build with `npm run build`. GitHub Actions deploys `dist/` to GitHub Pages whenever `main` changes.
+
+The town, buildings, props, candy displays, and character are built from original procedural Three.js geometry. No downloaded art assets are required.
+

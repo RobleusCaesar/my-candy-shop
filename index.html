@@ -1,76 +1,19 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8edda">
-  <meta name="description" content="One little candy shop. A world of possibilities. My Candy Shop is coming soon.">
-  <title>My Candy Shop — Coming Soon</title>
-  <style>
-    :root{--ink:#46352d;--berry:#a93f61;--berry-dark:#7f2c49;--cream:#fbf3e4;--peach:#f2c7a5;--sage:#71866b;--gold:#e7b85f}
-    *{box-sizing:border-box} body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 50% 0%,#fffaf0 0,#f5e6cf 72%);font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif}
-    .page{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 20px 34px;overflow:hidden}
-    .topline{width:min(1120px,100%);display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#806c5b}
-    .brandmark{display:flex;align-items:center;gap:9px}.dot{width:11px;height:11px;border-radius:50%;background:var(--berry);box-shadow:0 0 0 5px #a93f6118}
-    .pill{border:1px solid #cdb99c;border-radius:99px;padding:9px 14px;background:#fff8ebaa}
-    main{width:min(1120px,100%);display:grid;grid-template-columns:1fr 1.08fr;align-items:center;gap:26px;flex:1;padding:34px 0 22px}
-    .copy{padding:20px 0 20px 2px;position:relative;z-index:1}.eyebrow{color:var(--berry);font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:900}
-    h1{font-family:Georgia,serif;font-size:clamp(54px,7.2vw,91px);line-height:.91;letter-spacing:-.055em;margin:18px 0 20px;font-weight:700}
-    h1 span{color:var(--berry);font-style:italic}.lead{font-size:clamp(17px,2vw,20px);line-height:1.6;max-width:470px;color:#705c4e}
-    .note{display:flex;align-items:center;gap:12px;margin-top:30px}.note-icon{width:43px;height:43px;display:grid;place-items:center;background:#fff8e9;border:1px solid #e4d3b9;border-radius:14px;font-size:22px}
-    .note strong{display:block;font-size:13px}.note small{display:block;color:#8a7664;margin-top:3px;font-size:12px}
-    .scene{width:100%;filter:drop-shadow(0 24px 28px #6d4b3022);transform:translateY(5px)}
-    .footer{width:min(1120px,100%);border-top:1px solid #d9c7ad;padding-top:17px;display:flex;justify-content:space-between;gap:16px;color:#927d69;font-size:12px}
-    .footer strong{color:#705c4e}
-    @media(max-width:760px){.page{padding:20px 18px 24px}.topline{font-size:10px}main{grid-template-columns:1fr;gap:0;padding:48px 0 24px}.copy{text-align:center;padding:0}.lead{margin-inline:auto}.note{justify-content:center}.scene{max-width:570px;margin:-5px auto 0}.footer{font-size:11px;flex-direction:column;align-items:center;text-align:center}}
-  </style>
-</head>
-<body>
-<div class="page">
-  <header class="topline"><div class="brandmark"><span class="dot"></span> A little shop with big dreams</div><div class="pill">A new adventure is brewing</div></header>
-  <main>
-    <section class="copy">
-      <div class="eyebrow">Made from scratch. Built by you.</div>
-      <h1>My Candy<br><span>Shop.</span></h1>
-      <p class="lead">Start with one batch of homemade fudge. Dream up your own flavors, design your wrappers, welcome your first customers—and grow a tiny woodland shop into a candy empire.</p>
-      <div class="note"><div class="note-icon">🍬</div><div><strong>COMING SOON</strong><small>Our sweetest adventure is just getting started.</small></div></div>
-    </section>
-    <section aria-label="Illustration of a cozy woodland candy shop">
-      <svg class="scene" viewBox="0 0 660 560" role="img" aria-labelledby="sceneTitle sceneDesc" xmlns="http://www.w3.org/2000/svg">
-        <title id="sceneTitle">A cozy candy shop in a woodland clearing</title><desc id="sceneDesc">A warmly lit cottage candy shop with a striped awning, candy displays, trees, flowers, and a winding path.</desc>
-        <defs>
-          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#dce8d0"/><stop offset="1" stop-color="#f7dfb9"/></linearGradient>
-          <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#f4d7ad"/><stop offset="1" stop-color="#d9aa7b"/></linearGradient>
-          <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#855044"/><stop offset="1" stop-color="#57352f"/></linearGradient>
-          <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#b9d6c6"/><stop offset="1" stop-color="#6e9b83"/></linearGradient>
-          <filter id="shadow"><feGaussianBlur stdDeviation="12"/></filter>
-        </defs>
-        <ellipse cx="333" cy="493" rx="274" ry="29" fill="#80684c" opacity=".22" filter="url(#shadow)"/>
-        <path d="M0 386Q80 316 160 368T330 354T510 362T660 344V560H0Z" fill="#8fa27a"/>
-        <path d="M0 437Q120 385 226 425T440 414T660 421V560H0Z" fill="#718b68"/>
-        <g opacity=".95"><path d="M55 346V166" stroke="#70523a" stroke-width="18"/><circle cx="54" cy="150" r="76" fill="#6e8967"/><circle cx="105" cy="191" r="48" fill="#819c73"/><path d="M592 351V143" stroke="#70523a" stroke-width="20"/><circle cx="586" cy="130" r="88" fill="#718d69"/><circle cx="531" cy="186" r="50" fill="#8da47a"/></g>
-        <path d="M188 242L330 115L480 242V449H188Z" fill="url(#wall)" stroke="#754d3e" stroke-width="7" stroke-linejoin="round"/>
-        <path d="M161 247L329 94L505 247L482 260L329 129L183 260Z" fill="url(#roof)" stroke="#56382f" stroke-width="8" stroke-linejoin="round"/>
-        <path d="M251 178L329 111L408 178" fill="none" stroke="#b77b5b" stroke-width="8" opacity=".7"/>
-        <rect x="216" y="277" width="104" height="112" rx="7" fill="#f7e8ca" stroke="#875b45" stroke-width="7"/><rect x="226" y="287" width="84" height="92" rx="3" fill="url(#glass)"/>
-        <path d="M268 288V379M226 334H310" stroke="#f7e8ca" stroke-width="7"/>
-        <rect x="352" y="269" width="94" height="180" rx="5" fill="#704536" stroke="#4e342d" stroke-width="7"/><rect x="364" y="281" width="70" height="168" rx="3" fill="#956348"/>
-        <circle cx="421" cy="365" r="5" fill="#e9bd68"/>
-        <path d="M197 250H464V286H197Z" fill="#fff2d9" stroke="#875b45" stroke-width="5"/>
-        <path d="M197 250H464V278H197Z" fill="#a94761"/><path d="M197 250H230V286H197ZM263 250H296V286H263ZM329 250H362V286H329ZM395 250H428V286H395Z" fill="#f5d8b7"/>
-        <path d="M250 208Q329 165 412 208V239H250Z" fill="#f9e8ca" stroke="#875b45" stroke-width="5"/>
-        <text x="331" y="226" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#93405a">SWEET &amp; CO.</text>
-        <g><rect x="202" y="390" width="125" height="17" rx="5" fill="#754a38"/><rect x="211" y="363" width="22" height="27" rx="5" fill="#d95e7b"/><rect x="238" y="354" width="23" height="36" rx="5" fill="#e9b84e"/><rect x="267" y="360" width="22" height="30" rx="5" fill="#83a77c"/><rect x="294" y="350" width="22" height="40" rx="5" fill="#8b70a5"/></g>
-        <g fill="#fff0d4" stroke="#a65b55" stroke-width="3"><circle cx="246" cy="347" r="8"/><circle cx="273" cy="345" r="8"/><circle cx="301" cy="341" r="8"/></g>
-        <path d="M330 449Q300 488 322 560H444Q402 502 415 449Z" fill="#d8bd91" opacity=".9"/>
-        <g fill="#f4d9a7"><circle cx="100" cy="435" r="8"/><circle cx="118" cy="450" r="6"/><circle cx="548" cy="438" r="8"/><circle cx="568" cy="451" r="6"/></g>
-        <g fill="#f2c7a5"><circle cx="101" cy="435" r="3"/><circle cx="548" cy="438" r="3"/></g>
-        <g transform="translate(474 364)"><path d="M0 38Q18 6 38 38" fill="#d5a36e"/><rect x="3" y="36" width="33" height="38" rx="8" fill="#a84761"/><path d="M7 48H32" stroke="#f8e5c8" stroke-width="4"/><path d="M19 10V0M8 18L2 12M30 18L36 12" stroke="#e7b85f" stroke-width="4" stroke-linecap="round"/></g>
-        <g fill="#f7e5c6" opacity=".9"><circle cx="151" cy="300" r="4"/><circle cx="512" cy="294" r="5"/><circle cx="137" cy="376" r="3"/><circle cx="522" cy="382" r="4"/></g>
-      </svg>
-    </section>
-  </main>
-  <footer class="footer"><span><strong>MY CANDY SHOP</strong> · Make something wonderful.</span><span>One little shop. A world of possibilities.</span></footer>
-</div>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#9edaf5" />
+    <meta name="description" content="Take a little walk through Sugarbell Lane and step inside your very own candy shop." />
+    <title>My Candy Shop — Sugarbell Lane</title>
+  </head>
+  <body>
+    <main id="game" aria-label="My Candy Shop 3D game">
+      <div id="interaction" class="interaction" aria-live="polite" hidden></div>
+      <div id="transition" class="transition" aria-hidden="true"></div>
+      <div id="error" class="error" hidden></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>
+

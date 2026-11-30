@@ -36,6 +36,7 @@ export const RECIPES = {
 export const UPGRADES = {
   gummyMachine: { name: 'Gummy Bear Machine', price: 20 },
   gummyShelf: { name: 'gummy bear shelf', price: 20 },
+  flowerShop: { name: 'Flower Shop', price: 100 },
 };
 
 export const RULES = {
@@ -61,7 +62,7 @@ export function newState(profile = null) {
     bags: [],             // colours of each gummy bag being carried (same order as inv.gummyBag)
     stock: { ...RULES.shelfMax },
     restock: zeroes(Object.keys(RULES.shelfMax)),
-    owned: { gummyMachine: false, gummyShelf: false },
+    owned: { gummyMachine: false, gummyShelf: false, flowerShop: false },
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
     display: [],          // [{ sellIn }] chocolate bars on display

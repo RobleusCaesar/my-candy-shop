@@ -328,7 +328,7 @@ export const SPOTS = {
   heroStart: { x: 0, z: 30 },
   customerHomes: decor.homes.map(h => h.door), // customers walk out of these front doors
   candyShopDoor: spot(candy, 0, 2.5),
-  candyCheckout: spot(candy, 12.5, -5.6),
+  candyCheckout: spot(candy, 14.4, -9.3),
   firstCandyDisplay: spot(candy, -9, -4.4),
   displayTables: [spot(candy, -9, -9), spot(candy, -9, -18.5), spot(candy, 9, -18.5)],
   machineBays: [spot(candy, -7.5, -46.4), spot(candy, 0, -46.4), spot(candy, 7.5, -46.4)],
@@ -596,6 +596,29 @@ interactables.push({
     openPicker();
   },
 });
+// Bloom & Petal Flowers is for sale. Once it's yours, it's being got ready (no interior yet).
+interactables.push({
+  ...decor.flowerShopDoor, r: 2.6,
+  prompt() {
+    const price = Econ.UPGRADES.flowerShop.price;
+    if (state.owned.flowerShop) return { ok: true, text: 'Go inside your Flower Shop' };
+    return state.coins >= price ? { ok: true, text: `Buy Flower Shop for $${price}` } : { ok: false, text: `Buy Flower Shop for $${price} (you have $${state.coins})` };
+  },
+  use() {
+    if (state.owned.flowerShop) return toast('Getting the Flower Shop ready for you… check back soon!');
+    const r = Econ.buyUpgrade(state, 'flowerShop'); if (!r.ok) return fail(r.reason);
+    SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.flowerShop.price);
+    celebrate('Congratulations!', 'You own Bloom & Petal Flowers!');
+    changed();
+  },
+});
+const celebrateEl = document.getElementById('celebrate');
+let celebrateTimer = 0;
+function celebrate(big, small) {
+  celebrateEl.innerHTML = `<span class="burst">🌷🌸🌼</span><span class="big">${big}</span><span class="small">${small}</span>`;
+  celebrateEl.hidden = false; celebrateEl.classList.remove('show'); void celebrateEl.offsetWidth; celebrateEl.classList.add('show');
+  clearTimeout(celebrateTimer); celebrateTimer = setTimeout(() => { celebrateEl.hidden = true; }, 4200);
+}
 let gummyClock = 0, trayColors = null;
 function animateGummy(dt) {
   const owned = state.owned.gummyMachine, g = state.gummy, running = g.state === 'running', ready = g.state === 'ready';
@@ -740,9 +763,9 @@ function routeFromHome(home) {
   return pts;
 }
 const route = {
-  checkout: [{ x: -4.5, z: -48.4 }, { x: 2, z: -50.8 }, candy.toWorld(12.5, -5.5)],
-  gummyCheckout: [candy.toWorld(9, -10.5), candy.toWorld(7, -5), candy.toWorld(12.5, -5.5)],
-  home: home => [{ x: 3, z: -49 }, { x: 0, z: -46.5 }, ...routeFromHome(home).slice(0, -2).reverse()],
+  checkout: [{ x: -4.5, z: -48.4 }, { x: 2, z: -50.8 }, candy.toWorld(7.2, -5.4), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
+  gummyCheckout: [candy.toWorld(7.2, -12), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
+  home: home => [candy.toWorld(7.2, -9.4), candy.toWorld(7.2, -5.4), { x: 3, z: -49 }, { x: 0, z: -46.5 }, ...routeFromHome(home).slice(0, -2).reverse()],
 };
 // Where customers stand to look at the display (front side, then the end), so several can browse at once.
 const BROWSE_SPOTS = [
@@ -795,7 +818,7 @@ function stepCustomer(c, dt) {
     }
   } else if (c.phase === 'toCheckout') { c.phase = 'paying'; c.wait = 1.3; }
   else if (c.phase === 'paying') {
-    turnToward(c.model, Math.PI, dt, 8);
+    turnToward(c.model, 0, dt, 8);
     if ((c.wait -= dt) <= 0) {
       const gummy = c.entry.kind === 'gummy';
       const price = gummy ? Econ.pay(state, 'gummyBag', c.entry.colors) : Econ.pay(state);
@@ -881,8 +904,8 @@ function stepStroller(c, dt) {
 // ---------------------------------------------------------------------------
 const CLERK_LOOK = { hair: 'buns', hairColor: '#2b2321', eyes: '#7a4a2a', eyeStyle: 'lashes', skin: '#c98e64', blush: true, freckles: false, smile: 'grin', top: '#f9b4c6', apron: 'apron', apronColor: '#e86a92', bottoms: 'skirt', bottomsColor: '#4a4a52', shoes: '#ffffff', accessory: 'headband', accessoryColor: '#e86a92' };
 const clerk = makeCharacter(CLERK_LOOK); clerk.root.visible = false; clerk.path = []; world.add(clerk.root);
-const REGISTER = { ...candy.toWorld(12.5, -9.6), face: 0 };
-const toRegister = [candy.toWorld(7, -4.5), candy.toWorld(17.8, -4.8), candy.toWorld(17.8, -9.6), REGISTER];
+const REGISTER = { ...candy.toWorld(14.7, -5.9), face: Math.PI };
+const toRegister = [candy.toWorld(7, -4.5), candy.toWorld(14.7, -4.9), REGISTER];
 let clerkState = 'away', clerkWaveT = 0;
 function clerkCommute() {
   const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
@@ -890,7 +913,7 @@ function clerkCommute() {
   clerk.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z);
   clerk.path = [...town.route(home.node, 'SHOP_IN'), ...toRegister]; clerkState = 'arriving';
 }
-function clerkAtRegister() { clerk.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)]; clerk.root.visible = true; clerk.root.position.set(REGISTER.x, groundAt(REGISTER.x, REGISTER.z), REGISTER.z); clerk.model.rotation.y = 0; clerk.path = []; clerkState = 'working'; }
+function clerkAtRegister() { clerk.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)]; clerk.root.visible = true; clerk.root.position.set(REGISTER.x, groundAt(REGISTER.x, REGISTER.z), REGISTER.z); clerk.model.rotation.y = REGISTER.face; clerk.path = []; clerkState = 'working'; }
 function sendClerkHome(instantly = false) {
   if (instantly || !clerk.home) { clerk.root.visible = false; clerkState = 'away'; return; }
   if (clerkState === 'away' || clerkState === 'leaving') return;

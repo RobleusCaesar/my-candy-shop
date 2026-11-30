@@ -253,12 +253,9 @@ function candyShop(candy, C) {
   mesh(cylGeo, D.steel, g, 19.5, 2.0, -36.0, 0.1, 0.9, 0.1);
   cube(g, 19.25, 2.42, -36.0, 0.6, 0.08, 0.1, D.steel, false);
   // Bowls, rolling pins and trays on the counters and island.
-  for (const [x, z] of [[-18.95, -44], [-18.95, -40.5], [0.5, -36.2], [-2.8, -36.4]]) { const b = mesh(domeGeo, mat('#f6d6dd', 0.5), g, x, 1.95, z, 0.6, -0.42, 0.6); b.castShadow = true; }
-  for (const [x, z] of [[-18.95, -37], [2.6, -36.6]]) { const r = mesh(cylGeo, mat('#e2c08f'), g, x, 1.65, z, 0.18, 1.4, 0.18); r.rotation.z = Math.PI / 2; }
-  for (const [x, z] of [[-2.6, -35.6], [3.2, -35.6]]) {
-    cube(g, x, 1.59, z, 1.8, 0.04, 1.0, D.steel, false);
-    for (let i = 0; i < 6; i++) inst(g, lowCyl, D.white, x - 0.6 + (i % 3) * 0.6, 1.64, z - 0.25 + Math.floor(i / 3) * 0.5, 0.36, 0.06, 0.36, 0, '#a8754f');
-  }
+  for (const [x, z] of [[-18.95, -44], [-18.95, -40.5]]) { const b = mesh(domeGeo, mat('#f6d6dd', 0.5), g, x, 1.95, z, 0.6, -0.42, 0.6); b.castShadow = true; }
+  { const r = mesh(cylGeo, mat('#e2c08f'), g, -18.95, 1.65, -37, 0.18, 1.4, 0.18); r.rotation.z = Math.PI / 2; }
+  bakingInProgress(g);
   // Flour sacks by the bakery door.
   for (const [dx, dz, ry] of [[0, 0, 0], [1.0, 0.1, 0.3], [0.5, 0.9, -0.2]]) { const s = mesh(cylGeo, D.paper, g, -16.8 + dx, 0.8, -30 + dz, 0.85, 1.0, 0.65); s.rotation.y = ry; ball(g, -16.8 + dx, 1.35, -30 + dz, 0.32, 0.18, 0.26, D.paper); }
   candy.solid(-16.3, -29.6, 2.2, 1.8);
@@ -447,6 +444,65 @@ function storefront({ x, z, rot, w, d, h, wall, brick = false, accent, roof, sig
   props?.(s);
   return s;
 }
+// The bakery island, mid-bake: a tipped flour sack, a floured board with rolled-out dough and
+// cookies being cut, a bowl of batter with the whisk still in it, cracked eggs, a tray of raw
+// cookie-dough balls waiting for the oven and a cooling rack of finished chocolate-chip cookies.
+function bakingInProgress(g) {
+  const T = 1.555; // island worktop height
+  const dough = mat('#f1d7a4', 0.9), flour = mat('#fbf8f1', 1), baked = mat('#c98a4b', 0.8), chip = mat('#4a2a1c', 0.6);
+  const wood = mat('#d8b07a', 0.75), board = mat('#c99a62', 0.8), ceramic = mat('#fff4ea', 0.35), batter = mat('#e3bf86', 0.55), pan = mat('#8f969c', 0.35, { metalness: 0.5 });
+  // Flour sack, open at the top, with flour spilled across the worktop.
+  mesh(cylGeo, D.paper, g, -3.8, T + 0.45, -36.65, 0.8, 0.9, 0.6);
+  mesh(cylGeo, mat('#7aa6c9', 0.8), g, -3.8, T + 0.5, -36.65, 0.82, 0.24, 0.62, false);
+  ball(g, -3.8, T + 0.9, -36.65, 0.36, 0.12, 0.27, flour);
+  for (const [x, z, sx, sz] of [[-3.55, -36.05, 0.4, 0.22], [-3.2, -35.6, 0.25, 0.18], [-2.9, -36.55, 0.22, 0.15]]) ball(g, x, T + 0.005, z, sx, 0.012, sz, flour).castShadow = false;
+  // Pastry board: flour dusting, rolled-out dough with two cookies already cut out, a cutter and the rolling pin.
+  cube(g, -2.0, T + 0.04, -36.0, 2.0, 0.08, 1.4, board);
+  for (const [x, z, sx, sz] of [[-2.6, -36.4, 0.35, 0.22], [-1.3, -35.55, 0.3, 0.2], [-1.25, -36.45, 0.22, 0.16]]) ball(g, x, T + 0.085, z, sx, 0.01, sz, flour).castShadow = false;
+  mesh(cylGeo, dough, g, -2.0, T + 0.11, -35.92, 1.3, 0.05, 0.95, false);
+  for (const [x, z] of [[-2.35, -35.75], [-1.95, -35.62]]) mesh(cylGeo, board, g, x, T + 0.138, z, 0.3, 0.006, 0.3, false);
+  mesh(new THREE.TorusGeometry(0.15, 0.025, 6, 20), D.steel, g, -1.7, T + 0.16, -36.0).rotation.x = Math.PI / 2;
+  for (const [x, l, r] of [[-2.2, 1.15, 0.2], [-2.95, 0.32, 0.08], [-1.45, 0.32, 0.08]]) mesh(cylGeo, wood, g, x, T + 0.19, -36.5, r, l, r).rotation.z = Math.PI / 2;
+  // Sugar jar and a bowl of chocolate chips.
+  mesh(cylGeo, flour, g, -0.65, T + 0.24, -37.0, 0.42, 0.46, 0.42);
+  mesh(cylGeo, D.glass, g, -0.65, T + 0.33, -37.0, 0.5, 0.66, 0.5, false);
+  mesh(cylGeo, mat('#e86a92', 0.5), g, -0.65, T + 0.7, -37.0, 0.54, 0.08, 0.54);
+  mesh(domeGeo, ceramic, g, -0.75, T + 0.22, -35.55, 0.32, -0.22, 0.32);
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.05 + (i % 3) * 0.07; inst(g, lowSphere, chip, -0.75 + Math.cos(a) * r, T + 0.2 + (i % 2) * 0.03, -35.55 + Math.sin(a) * r, 0.05, 0.04, 0.05); }
+  // Mixing bowl of batter with the whisk standing in it.
+  mesh(domeGeo, ceramic, g, 0.35, T + 0.55, -36.35, 0.75, -0.55, 0.75);
+  mesh(new THREE.TorusGeometry(0.75, 0.04, 6, 32), mat('#f39bb9', 0.5), g, 0.35, T + 0.55, -36.35).rotation.x = Math.PI / 2;
+  mesh(cylGeo, batter, g, 0.35, T + 0.42, -36.35, 1.4, 0.02, 1.4, false);
+  for (let i = 0; i < 5; i++) inst(g, lowSphere, chip, 0.1 + (i % 3) * 0.22, T + 0.435, -36.5 + Math.floor(i / 3) * 0.3, 0.05, 0.03, 0.05);
+  const whisk = new THREE.Group(); whisk.position.set(0.5, T + 0.32, -36.3); whisk.rotation.set(0.25, 0, -0.55); g.add(whisk);
+  mesh(cylGeo, mat('#e86a92', 0.5), whisk, 0, 0.82, 0, 0.08, 0.5, 0.08);
+  for (let i = 0; i < 3; i++) { const loop = mesh(new THREE.TorusGeometry(0.5, 0.025, 4, 18), D.steel, whisk, 0, 0.3, 0, 0.36, 0.9, 0.36, false); loop.rotation.y = i * Math.PI / 3; }
+  // Measuring cup, an egg carton with two eggs left, and cracked shells.
+  mesh(cylGeo, D.steel, g, 0.4, T + 0.1, -35.3, 0.3, 0.2, 0.3); cube(g, 0.62, T + 0.16, -35.3, 0.2, 0.04, 0.06, D.steel, false);
+  cube(g, 1.2, T + 0.1, -37.05, 0.75, 0.2, 0.42, mat('#d9c7a8', 0.95));
+  for (const x of [0.98, 1.2]) ball(g, x, T + 0.27, -37.05, 0.09, 0.12, 0.09, mat('#f6efe2', 0.6));
+  for (const [x, z, flip] of [[1.15, -35.45, 1], [1.3, -35.75, -1]]) { const sh = mesh(domeGeo, mat('#f6efe2', 0.6), g, x, T + (flip > 0 ? 0.01 : 0.1), z, 0.11, 0.09 * flip, 0.11); sh.rotation.z = 0.4; }
+  // Baking tray on parchment: rows of raw cookie-dough balls, a few spots still empty.
+  cube(g, 2.4, T + 0.025, -36.2, 1.7, 0.05, 1.2, pan);
+  cube(g, 2.4, T + 0.055, -36.2, 1.55, 0.01, 1.05, D.paper, false);
+  for (let i = 0; i < 12; i++) {
+    if (i === 7 || i === 10 || i === 11) continue;
+    const x = 1.85 + (i % 4) * 0.37, z = -36.55 + Math.floor(i / 4) * 0.35;
+    inst(g, lowSphere, dough, x, T + 0.12, z, 0.13, 0.09, 0.13);
+    inst(g, lowSphere, chip, x + 0.05, T + 0.19, z + 0.04, 0.035, 0.03, 0.035);
+  }
+  // Cooling rack of baked chocolate-chip cookies (one already sampled — just crumbs left).
+  for (const dx of [-0.45, 0.45]) for (const dz of [-0.6, 0.6]) cube(g, 3.9 + dx, T + 0.06, -36.2 + dz, 0.05, 0.12, 0.05, D.steel, false);
+  for (let i = 0; i < 7; i++) cube(g, 3.9, T + 0.13, -36.75 + i * 0.18, 1.0, 0.015, 0.02, D.steel, false);
+  for (const dx of [-0.45, 0.45]) cube(g, 3.9 + dx, T + 0.13, -36.2, 0.03, 0.02, 1.25, D.steel, false);
+  for (let i = 0; i < 6; i++) {
+    const x = 3.65 + (i % 2) * 0.48, z = -36.6 + Math.floor(i / 2) * 0.4;
+    if (i === 3) { for (let k = 0; k < 4; k++) inst(g, lowSphere, baked, x + Math.cos(k * 1.9) * 0.08, T + 0.15, z + Math.sin(k * 1.9) * 0.08, 0.035, 0.02, 0.03); continue; }
+    mesh(cylGeo, baked, g, x, T + 0.16, z, 0.36, 0.05, 0.36);
+    for (let k = 0; k < 4; k++) inst(g, lowSphere, chip, x + Math.cos(k * 1.7 + i) * 0.09, T + 0.185, z + Math.sin(k * 1.7 + i) * 0.09, 0.035, 0.02, 0.035);
+  }
+}
+
 // Real flowers in the upper window boxes (world coords; site is rotated).
 function windowBoxFlowers(s, w, palette) {
   for (const ux of [-w / 3, 0, w / 3]) for (let i = 0; i < 6; i++) { const p = s.toWorld(ux - 0.7 + i * 0.28, 0.35); flower(p.x, p.z, palette[i % palette.length], 0.6, 7.4); }
@@ -1024,6 +1080,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   let t = 0;
   return {
     homes,
+    flowerShopDoor: flowers.toWorld(0, 2.4),
     // n: 0 = day, 1 = night. Returns the horizon colour (for fog).
     setNight(n, shopOpen) {
       LAMP_GLOW.emissiveIntensity = 0.45 + n * 2.2;

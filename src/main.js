@@ -431,9 +431,9 @@ const target=new THREE.Vector3();
 let cameraSnap=true;
 function updateCamera(dt){
   let actor=player,distance=10,height=4.4,lookAhead=0;
-  if(mode==='inside'){actor=shopActor;distance=3.7;height=3.1;lookAhead=-2.0;}
-  if(mode==='baking'){actor=bakeryActor;distance=3.1;height=2.7;lookAhead=-1.5;}
-  if(mode==='ingredients'){actor=ingredientActor;distance=3.7;height=3.1;lookAhead=-1.5;}
+  if(mode==='inside'){actor=shopActor;distance=4.6;height=3.5;lookAhead=-3.2;}
+  if(mode==='baking'){actor=bakeryActor;distance=4.2;height=3.1;lookAhead=-2.6;}
+  if(mode==='ingredients'){actor=ingredientActor;distance=4.6;height=3.5;lookAhead=-2.8;}
   actor.getWorldPosition(target);target.y=1.35;
   const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*distance,target.y+height,target.z+Math.cos(camYaw)*distance);
   if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else{const blend=1-Math.exp(-(mode==='outside'?7:5)*dt);camera.position.lerp(desired,blend);}
@@ -464,9 +464,10 @@ function transition(next){
     }
     if(next==='inside'){
       if(previous==='baking')shopActor.position.set(0,0,-8.2);else shopActor.position.set(0,0,7.6);
+      shopAvatar.rotation.y=Math.PI;
     }
-    if(next==='baking')bakeryActor.position.set(0,0,7.6);
-    if(next==='ingredients')ingredientActor.position.set(0,0,7.6);
+    if(next==='baking'){bakeryActor.position.set(0,0,7.6);bakeryAvatar.rotation.y=Math.PI;}
+    if(next==='ingredients'){ingredientActor.position.set(0,0,7.6);ingredientAvatar.rotation.y=Math.PI;}
     camYaw=0;mode=next;cameraSnap=true;
   });
 }

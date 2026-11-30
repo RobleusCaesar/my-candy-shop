@@ -414,7 +414,7 @@ function updateCamera(dt){
   if(mode==='baking'){actor=bakeryActor;distance=3.1;height=2.7;lookAhead=-1.5;}
   target.set(actor.position.x,1.35,actor.position.z);
   const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*distance,target.y+height,target.z+Math.cos(camYaw)*distance);
-  const blend=1-Math.exp((mode==='outside'?7:5)*dt);camera.position.lerp(desired,blend);camera.lookAt(target.x,1.1,target.z+lookAhead);
+  const blend=1-Math.exp(-(mode==='outside'?7:5)*dt);camera.position.lerp(desired,blend);camera.lookAt(target.x,1.1,target.z+lookAhead);
 }
 function nearestCandy(){return Math.hypot(player.position.x,player.position.z+31.7)<3.1;}
 function nearestIngredients(){return Math.hypot(player.position.x-20.5,player.position.z-17.45)<3.25;}

@@ -24,6 +24,7 @@ export const ITEMS = {
   chocolate: { name: 'Chocolate', plural: 'Chocolate', buyPrice: 2 },
   sugar: { name: 'Sugar', plural: 'Sugar', buyPrice: 1 },
   gelatin: { name: 'Gelatin', plural: 'Gelatin', buyPrice: 2 },
+  gumballs: { name: 'Bag of gumballs', plural: 'Gumballs', buyPrice: 5 },
   ...Object.fromEntries(GUMMY_COLORS.map(c => [c.id, { name: `${c.name} food coloring`, plural: `${c.name} coloring`, buyPrice: 1, hex: c.hex }])),
   chocolateBar: { name: 'Chocolate bar', plural: 'Chocolate bars', sellPrice: 8 },
   gummyBag: { name: 'Bag of gummy bears', plural: 'Gummy bags', sellPrice: 15 },
@@ -36,7 +37,22 @@ export const RECIPES = {
   lollipop: { inputs: { sugar: 1 }, seconds: 10, makes: 3 },    // plus one food colouring
 };
 
+// Marketing brings more townsfolk into the shop: each one speeds up sales by its boost.
+export const MARKETING = [
+  { id: 'mk_sandwich', name: 'Sandwich board', price: 10, boost: 0.15, blurb: 'A big, bright chalkboard sign by your door', icon: '🪧' },
+  { id: 'mk_flags', name: 'Town flags', price: 40, boost: 0.2, blurb: 'Candy-coloured flags strung across the streets', icon: '🎏' },
+  { id: 'mk_dancer', name: 'Candy mascot', price: 100, boost: 0.3, blurb: 'A dancing wrapped candy waving a sign at the park', icon: '🍬' },
+  { id: 'mk_balloon', name: 'Hot-air balloon', price: 250, boost: 0.45, blurb: "Your shop's name floating high over Sugarbell", icon: '🎈' },
+];
+export const salePace = s => 1 + MARKETING.reduce((a, m) => a + (s.owned[m.id] ? m.boost : 0), 0);
+// Gumball machines by the door: $1 a gumball, 10 to a machine, refilled with a bag from Sugar & Spice.
+export const GUMBALL = { cap: 10, price: 1 };
+
 export const UPGRADES = {
+  ...Object.fromEntries(MARKETING.map(m => [m.id, { name: m.name, price: m.price }])),
+  gumball0: { name: 'gumball machine', price: 10 },
+  gumball1: { name: 'gumball machine', price: 10 },
+  bookShop: { name: 'Bookstore', price: 150 },
   lollipopMachine: { name: 'Lollipop Machine', price: 10 },
   lollyStand0: { name: 'lollipop stand', price: 10 },
   lollyStand1: { name: 'lollipop stand', price: 10 },
@@ -49,12 +65,12 @@ export const UPGRADES = {
 export const RULES = {
   startCoins: 10,       // enough for three chocolate + three sugar, with a dollar left
   inventoryCap: 20,     // total items the hero can carry
-  shelfMax: { chocolate: 7, sugar: 7, gelatin: 6, ...Object.fromEntries(COLOR_IDS.map(id => [id, 5])) },
+  shelfMax: { chocolate: 7, sugar: 7, gelatin: 6, gumballs: 6, ...Object.fromEntries(COLOR_IDS.map(id => [id, 5])) },
   restockSeconds: 30,   // each ingredient shelf refills one unit this often
   displaySlots: 4,      // chocolate bar display
   gummySlots: 4,        // gummy bear shelf
   lollySlots: 8,        // each lollipop stand
-  saleSeconds: [60, 120], // a displayed candy sells this long after it is put out
+  saleSeconds: [75, 140], // a displayed candy sells about this long after it is put out (marketing makes it sooner)
 };
 
 const SAVE_KEY = 'my-candy-shop.save.v1';
@@ -66,13 +82,14 @@ export function newState(profile = null) {
     day: 1,               // day counter (daynight.js)
     clock: 0,             // seconds since 6 AM of the current day
     coins: RULES.startCoins,
-    inv: { chocolate: 0, sugar: 0, gelatin: 0, ...zeroes(COLOR_IDS), chocolateBar: 0, gummyBag: 0, lollipop: 0 },
+    inv: { chocolate: 0, sugar: 0, gelatin: 0, gumballs: 0, ...zeroes(COLOR_IDS), chocolateBar: 0, gummyBag: 0, lollipop: 0 },
     bags: [],             // colours of each gummy bag being carried (same order as inv.gummyBag)
     lollies: [],          // colour of each lollipop being carried (same order as inv.lollipop)
     stock: { ...RULES.shelfMax },
     restock: zeroes(Object.keys(RULES.shelfMax)),
     owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false, coffeeShop: false },
     homes: { [STARTING_HOME]: true }, // houses you own (by name)
+    gumball: [0, 0],      // gumballs left in each machine by the door
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
     lolly: { state: 'idle', t: 0, color: null },
@@ -104,11 +121,31 @@ export function buy(s, item) {
 // Houses: you start with one; the others are $50 each.
 export const STARTING_HOME = '6 Maple Street';
 export const HOME_PRICE = 50;
+export const homePrice = name => (name === 'Maple Manor' ? 150 : HOME_PRICE);
 export function buyHome(s, name) {
+  const price = homePrice(name);
   if (s.homes[name]) return fail(`You already own ${name}`);
-  if (s.coins < HOME_PRICE) return fail(`${name} costs $${HOME_PRICE} — keep selling to save up`);
-  s.coins -= HOME_PRICE; s.homes[name] = true;
+  if (s.coins < price) return fail(`${name} costs $${price} — keep selling to save up`);
+  s.coins -= price; s.homes[name] = true;
   return { ok: true };
+}
+
+export function buyGumballMachine(s, k) {
+  const r = buyUpgrade(s, `gumball${k}`);
+  if (r.ok) s.gumball[k] = GUMBALL.cap; // it comes full
+  return r;
+}
+export function refillGumball(s, k) {
+  if (!s.owned[`gumball${k}`]) return fail('Buy this gumball machine first');
+  if (s.gumball[k] >= GUMBALL.cap) return fail("It's already full");
+  if (s.inv.gumballs < 1) return fail('You need a bag of gumballs — Sugar & Spice sells them');
+  s.inv.gumballs -= 1; s.gumball[k] = GUMBALL.cap;
+  return { ok: true };
+}
+export function sellGumball(s, k) {
+  if (s.gumball[k] <= 0) return 0;
+  s.gumball[k] -= 1; s.coins += GUMBALL.price; s.earned += GUMBALL.price;
+  return GUMBALL.price;
 }
 
 export function buyUpgrade(s, id) {
@@ -287,7 +324,8 @@ export function tick(s, dt, { open = true } = {}) {
     L.t += dt;
     if (L.t >= RECIPES.lollipop.seconds) { L.state = 'ready'; events.push({ type: 'machineDone', item: 'lollipop' }); }
   }
-  if (open) for (const d of [...s.display, ...s.gummyDisplay, ...s.lollyDisplay]) d.sellIn = Math.max(0, d.sellIn - dt); // sales wait while the shop is closed
+  const pace = salePace(s);
+  if (open) for (const d of [...s.display, ...s.gummyDisplay, ...s.lollyDisplay]) d.sellIn = Math.max(0, d.sellIn - dt * pace); // sales wait while the shop is closed
   return events;
 }
 
@@ -329,6 +367,7 @@ export function load() {
       inv, bags, lollies, lolly,
       stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
       owned: { ...base.owned, ...data.owned },
+      gumball: Array.isArray(data.gumball) ? [0, 1].map(k => Math.max(0, Math.min(GUMBALL.cap, Math.floor(Number(data.gumball[k]) || 0)))) : [0, 0],
       homes: { ...base.homes, ...(data.homes && typeof data.homes === 'object' ? data.homes : {}) },
       machine: { ...base.machine, ...data.machine },
       gummy: { ...base.gummy, ...data.gummy, colors: data.gummy ? validColors(data.gummy.colors) : [] },

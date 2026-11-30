@@ -79,7 +79,7 @@ export const sanitizeLook = look => {
   const out = { ...DEFAULT_LOOK };
   if (look && typeof look === 'object') for (const k of Object.keys(DEFAULT_LOOK)) if (typeof look[k] === typeof DEFAULT_LOOK[k]) out[k] = look[k];
   for (const k of ID_KEYS) if (!OPTIONS[k].some(o => o.id === out[k])) out[k] = DEFAULT_LOOK[k];
-  if (!['none', ...COSTUMES].includes(out.costume)) out.costume = 'none';
+  if (!['none', ...COSTUMES, 'candy'].includes(out.costume)) out.costume = 'none';
   return out;
 };
 
@@ -411,9 +411,40 @@ function buildAccessory(head, look) {
 const hoodBack = new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.95, Math.PI * 1.1, 0, Math.PI * 0.85);
 // Banana suit: a tall shell open at the front (phi 0.75π..2.25π wraps the sides and back).
 const bananaShell = new THREE.SphereGeometry(1, 28, 18, Math.PI * 0.72, Math.PI * 1.56, 0, Math.PI);
+// The candy mascot's suit: a shiny wrapped sweet with a candy swirl.
+let swirlMat = null;
+function candySwirl() {
+  if (swirlMat) return swirlMat;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff6fa'; ctx.fillRect(0, 0, 512, 256);
+  const cols = ['#ff5f97', '#ff9ec0', '#ffd166'];
+  for (let i = -8; i < 20; i++) { ctx.fillStyle = cols[((i % 3) + 3) % 3]; ctx.beginPath(); ctx.moveTo(i * 40, 0); ctx.lineTo(i * 40 + 22, 0); ctx.lineTo(i * 40 + 22 + 120, 256); ctx.lineTo(i * 40 + 120, 256); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.arc((i * 97) % 512, (i * 53) % 256, 3 + (i % 3), 0, Math.PI * 2); ctx.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  swirlMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0.05 });
+  return swirlMat;
+}
 function buildCostume(model, head, kind) {
   const H = 2.38; // head centre height
   switch (kind) {
+    case 'candy': {
+      const wrap = candySwirl(), foil = m('#ff7aa8', 0.25, { metalness: 0.35 }), gold = m('#ffd166', 0.3, { metalness: 0.4 });
+      sph(model, 0, 1.42, 0, 0.98, 0.78, 0.82, wrap);                              // the round sweet
+      mesh(hoodBack, wrap, model, 0, H + 0.02, -0.02, 0.92, 0.9, 0.86);            // hood in the same wrapper
+      add(cached('candyFace', () => new THREE.TorusGeometry(0.66, 0.06, 10, 36)), gold, model, 0, H - 0.02, 0.32, 1, 1.02, 1);
+      for (const sx of [-1, 1]) {                                                  // twisted wrapper ends
+        const tw = add(coneGeo, foil, model, sx * 1.06, 1.42, 0, 0.16, 0.34, 0.16); tw.rotation.z = sx * Math.PI / 2;
+        const fan = add(coneGeo, foil, model, sx * 1.42, 1.42, 0, 0.5, 0.5, 0.5); fan.rotation.z = sx * Math.PI / 2;
+        const rim = add(cached('candyRim', () => new THREE.TorusGeometry(0.5, 0.05, 8, 24)), gold, model, sx * 1.67, 1.42, 0); rim.rotation.y = Math.PI / 2;
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; sph(model, sx * 1.68, 1.42 + Math.cos(a) * 0.48, Math.sin(a) * 0.48, 0.05, 0.12, 0.12, foil); }
+      }
+      // A big bow on top, and white gloves.
+      for (const sx of [-1, 1]) { const l = sph(model, sx * 0.22, H + 0.78, 0, 0.2, 0.12, 0.1, foil); l.rotation.z = sx * 0.4; }
+      sph(model, 0, H + 0.76, 0.02, 0.08, 0.08, 0.08, gold);
+      break;
+    }
     case 'bunny': {
       const fur = m('#f1eef0', 0.95), pink = m('#f6a9bd', 0.8);
       mesh(capsuleGeo, fur, model, 0, 1.25, -0.02, 0.86, 0.7, 0.68);

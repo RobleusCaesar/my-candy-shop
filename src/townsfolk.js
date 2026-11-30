@@ -55,7 +55,7 @@ export const POIS = {
   WS_FLOWERS: { face: WEST, wait: [3, 6] }, WS_BOOKS: { face: WEST, wait: [4, 7] },
   SI_BARRELS: { face: WEST, wait: [4, 7] }, SI_LOLLI: { face: EAST, wait: [4, 7] },
 };
-const OUTDOOR = ['F_C', 'CH', 'TH', 'SS_LOOK', 'P_FOUNT', 'P_BENCH', 'P_S', 'GAZEBO', 'WS_FLOWERS', 'WS_BOOKS', 'CITY_STEPS', 'CITY_IN'];
+const OUTDOOR = ['F_C', 'CH', 'TH', 'SS_LOOK', 'P_FOUNT', 'P_BENCH', 'P_S', 'GAZEBO', 'CITY_STEPS', 'CITY_IN']; // the boarded-up shops get no visitors
 
 export function buildTown(homes) {
   const pos = Object.fromEntries(Object.entries(N).map(([k, [x, z]]) => [k, { x, z }]));
@@ -93,11 +93,11 @@ export function buildTown(homes) {
   }
 
   // A day out: 2–4 stops, and roughly half of townsfolk pop into the candy shop.
-  function planOuting(random = Math.random) {
+  function planOuting(random = Math.random, shopChance = 0.55) {
     const stops = [], n = 2 + Math.floor(random() * 3);
     const pool = [...OUTDOOR];
     for (let i = 0; i < n; i++) stops.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-    if (random() < 0.55) stops.splice(Math.floor(random() * (stops.length + 1)), 0, 'SHOP');
+    if (random() < shopChance) stops.splice(Math.floor(random() * (stops.length + 1)), 0, 'SHOP');
     return stops;
   }
   return { pos, route, planOuting };

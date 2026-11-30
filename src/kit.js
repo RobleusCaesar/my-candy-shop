@@ -96,6 +96,7 @@ export const raised = [];      // walkable surfaces above the grass: {x,z,w,d,y}
 export const rooms = [];       // interiors: when the hero is inside, that building's roof and facade hide ([y0,y1): one floor; hide: groups to hide)
 export const doors = [];       // automatic doors
 export const wallMeshes = [];  // used to keep the camera from clipping through walls
+export const seats = [];       // benches you can sit on: {x, z, rot, y} (you face local +z)
 
 export const block = (x, z, w, d) => colliders.push({ x, z, w, d });
 export function slab(x, z, w, d, top, material) { // world-space raised surface (sidewalks, paths)
@@ -259,12 +260,12 @@ export function table(site, x, z, w, d, legs, top) {
   site.solid(x, z, w, d);
 }
 // Floor marking for spots reserved for next sprint's machines and displays.
-export function reservedSpot(site, x, z, w, d, text, color = '#e6b74f') {
+export function reservedSpot(site, x, z, w, d, text, color = '#e6b74f', flip = false) {
   const m = mat(color, 0.6);
   site.box(x, 0.31, z, w, 0.02, d, mat('#fff6dc', 0.7), { cast: false });
   for (const [px, pz, pw, pd] of [[x, z - d / 2, w, 0.14], [x, z + d / 2, w, 0.14], [x - w / 2, z, 0.14, d], [x + w / 2, z, 0.14, d]]) site.box(px, 0.325, pz, pw, 0.02, pd, m, { cast: false });
-  const l = label(site.g, text, x, 0.34, z + d / 2 - 0.55, Math.min(w - 0.4, 4.2), 0.6, null, color, 800);
-  l.rotation.x = -Math.PI / 2;
+  const l = label(site.g, text, x, 0.34, flip ? z - d / 2 + 0.55 : z + d / 2 - 0.55, Math.min(w - 0.4, 4.2), 0.6, null, color, 800);
+  l.rotation.x = -Math.PI / 2; if (flip) l.rotation.z = Math.PI; // flip: reads from the -z side
 }
 export function awning(parent, x, y, z, w, depth, a, b, stripes) {
   const sw = w / stripes;
@@ -385,6 +386,7 @@ export function bench(x, z, rot, y = SW) {
   }
   const turned = Math.abs(Math.sin(rot)) > 0.5;
   block(x, z, turned ? 0.9 : 2.4, turned ? 2.4 : 0.9);
+  seats.push({ x, z, rot, y });
 }
 export function trashcan(x, z, y = SW) {
   const b = new THREE.Group(); b.position.set(x, y, z); world.add(b);

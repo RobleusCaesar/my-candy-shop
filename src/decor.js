@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mapleManor, cityHall, rundownCoffeeShop, lockDoor } from './buildings.js';
+import { mapleManor, cityHall, boardedUp, lockDoor } from './buildings.js';
 import {
   SW, mat, M, boxGeo, sphereGeo, cylGeo, coneGeo, domeGeo, lowSphere, midSphere, lowCyl, lowCone, mesh, cube, ball, label, paver, rand,
   world, colliders, raised, block, slab, Site, gableRoof, awning, lantern, flower, PALETTES, tree, bush, bench, lamp,
@@ -173,10 +173,6 @@ function candyShop(candy, C) {
     cube(g, x, 1.72, z + 0.39, 0.22, 0.14, 0.02, D.brass, false);
     mesh(sphereGeo, D.glass, g, x, 2.45, z, 0.55, 0.55, 0.55, false);
     mesh(cylGeo, D.red, g, x, 3.0, z, 0.5, 0.16, 0.5);
-    for (let i = 0; i < 30; i++) {
-      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.4, h = 2.05 + rand() * 0.45;
-      inst(g, lowSphere, D.white, x + Math.cos(a) * r, h, z + Math.sin(a) * r, 0.11, 0.11, 0.11, 0, pick(CANDY));
-    }
     candy.solid(x, z, 0.9, 0.9);
   }
   // The two lollipop stands in the middle of the shop are bought and stocked by the player (main.js).
@@ -224,8 +220,9 @@ function candyShop(candy, C) {
   // Bakery: canister shelves over the counters, utensil pegboards, oven, sink, bowls, clock.
   for (const sx of [-1, 1]) {
     for (const y of [4.3, 5.5]) {
-      cube(g, sx * 19.4, y, -39.5, 0.7, 0.08, 13, C.steel, false);
-      for (let i = 0; i < 12; i++) tin(g, sx * 19.35, y + 0.04, -45.3 + i * 1.05, pick(['#ffffff', '#f6d6dd', '#d7eeee', '#ffe9b0']), 1.05);
+      const z0 = sx > 0 ? -40.4 : -45.3, n = sx > 0 ? 7 : 12, len = sx > 0 ? 7.6 : 13, zc = sx > 0 ? -36.75 : -39.5;
+      cube(g, sx * 19.4, y, zc, 0.7, 0.08, len, C.steel, false);
+      for (let i = 0; i < n; i++) tin(g, sx * 19.35, y + 0.04, z0 + i * 1.05, pick(['#ffffff', '#f6d6dd', '#d7eeee', '#ffe9b0']), 1.05);
     }
     // Pegboard of utensils above each back shelf.
     const pb = new THREE.Group(); pb.position.set(sx * 14, 5.75, -49.66); candy.g.add(pb);
@@ -944,7 +941,9 @@ function buildSky(scene) {
 // ---------------------------------------------------------------------------
 // Landscaping
 // ---------------------------------------------------------------------------
+const townFlags = new THREE.Group();
 function landscaping() {
+  world.add(townFlags); townFlags.visible = false;
   // Street trees and flanking greenery around the candy shop square.
   for (const [x, z, s] of [[-26, -60, 1.15], [26, -62, 1.2], [-27, -80, 1.1], [27, -82, 1.05], [-26, -94, 1.0], [26, -94, 1.1]]) tree(x, z, s);
   for (const [x, z] of [[-23.5, -70], [23.5, -72], [-23.5, -88], [23.5, -88]]) bush(x, z, 1);
@@ -963,16 +962,15 @@ function landscaping() {
   for (const [x, z] of [[17, 47.5], [27, 47.5], [34.5, 37], [34.5, 28]]) lamp(x, z, SW);
   for (const [x, z, s] of [[48.5, 36, 0.9], [20, 49, 0.7], [44, 61.5, 0.8], [28.5, 63, 0.7]]) rock(x, z, s);
   // Festival bunting zig-zagging across the lane, and a banner at the corner.
-  for (const [z0, z1] of [[-24, -21], [-6, -3], [28, 31], [46, 49], [64, 67]]) bunting(world, { x: -9.2, y: 5.7, z: z0 }, { x: 9.2, y: 5.7, z: z1 }, 1.1, CANDY);
-  bunting(world, { x: -24, y: 6.3, z: -38 }, { x: 24, y: 6.3, z: -38 }, 1.3, CANDY);
+  // Town flags (marketing): strung across the streets once you buy them.
+  for (const [z0, z1] of [[-24, -21], [-6, -3], [28, 31], [46, 49], [64, 67]]) bunting(townFlags, { x: -9.2, y: 5.7, z: z0 }, { x: 9.2, y: 5.7, z: z1 }, 1.1, CANDY);
+  bunting(townFlags, { x: -24, y: 6.3, z: -38 }, { x: 24, y: 6.3, z: -38 }, 1.3, CANDY);
+  for (const x of [-44, -28, 28, 44]) bunting(townFlags, { x: x - 2, y: 6.0, z: 3.2 }, { x: x + 2, y: 6.0, z: 20.8 }, 1.2, CANDY);
   const banner = new THREE.Group(); banner.position.set(0, 0, 25.6); world.add(banner);
   for (const sx of [-1, 1]) { mesh(cylGeo, M.white, banner, sx * 12.4, 4.6, 0, 0.26, 9.2, 0.26); ball(banner, sx * 12.4, 9.3, 0, 0.3, 0.3, 0.3, D.gold); block(sx * 12.4, 25.6, 0.5, 0.5); }
   board(banner, [{ text: 'SUGARBELL CANDY FESTIVAL', size: 0.68, color: '#c2456b', font: 'Georgia, serif' }, { text: 'All week on Sugarbell Lane', size: 0.46 }], 0, 7.4, 0, 16, 2.0, '#fff8ec', '#6a463e', { frame: '#f37c9c' });
   for (const sx of [-1, 1]) { const rope = mesh(cylGeo, D.rope, banner, sx * 10.2, 7.4, 0, 0.05, 4.4, 0.05); rope.rotation.z = Math.PI / 2; }
   // Sandwich board and bike rack on the candy shop forecourt.
-  const sb = new THREE.Group(); sb.position.set(-5.2, SW, -38.6); sb.rotation.y = 0.35; world.add(sb);
-  aFrame(sb, [{ text: 'FRESH TODAY', size: 0.58, color: '#ffd1dc' }, { text: 'Chocolate', size: 0.5 }, { text: 'Bars · $8', size: 0.5 }], true);
-  block(-5.2, -38.6, 1.4, 1.2);
   const rack = new THREE.Group(); rack.position.set(17.8, SW, -44.4); world.add(rack);
   for (let i = 0; i < 4; i++) { const h = mesh(new THREE.TorusGeometry(0.6, 0.06, 6, 16, Math.PI), D.iron, rack, -1.2 + i * 0.8, 0.3, 0); h.rotation.y = Math.PI / 2; }
   const bike = new THREE.Group(); bike.position.set(0.2, 0, 0.5); bike.rotation.z = 0.06; rack.add(bike);
@@ -1015,36 +1013,15 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   sugarAndSpice(spice, S, prices);
 
   // West-side shops, now two storeys with brick or clapboard and their own props.
-  const flowers = storefront({ x: -16, z: -15, rot: Math.PI / 2, w: 18, d: 12, h: 10, wall: '#b7d3ea', accent: mat('#e87991'), roof: mat('#cc855f'), sign: 'Bloom & Petal Flowers', awningColor: M.pink });
-  windowBoxFlowers(flowers, 18, PALETTES.pink);
-  {
-    // Tiered stand of flower buckets on the front walk.
-    for (const side of [-1, 1]) {
-      const cx = side * 5.6;
-      for (const [step, h] of [[0, 0.5], [1, 1.0]]) cube(flowers.g, cx, SW + h / 2, 1.2 - step * 0.6, 3.0, h, 0.6, M.wood);
-      for (const [step, h] of [[0, 0.5], [1, 1.0]]) for (let i = 0; i < 4; i++) {
-        const lx = cx - 1.1 + i * 0.73, lz = 1.2 - step * 0.6;
-        mesh(cylGeo, D.steel, flowers.g, lx, SW + h + 0.25, lz, 0.5, 0.5, 0.5);
-        const p = flowers.toWorld(lx, lz), color = PALETTES.candy[(i + step + (side > 0 ? 2 : 0)) % 5];
-        for (let k = 0; k < 6; k++) flower(p.x + Math.cos(k) * 0.12, p.z + Math.sin(k) * 0.12, color, 0.7, SW + h + 0.45);
-      }
-      flowers.solid(cx, 0.9, 3.1, 1.4);
-    }
-  }
+  // Bloom & Petal Flowers: closed down and boarded up, for sale.
+  const flowers = storefront({ x: -16, z: -15, rot: Math.PI / 2, w: 18, d: 12, h: 10, wall: '#a9bccb', accent: mat('#9a7a82', 0.95), roof: mat('#9a7a62'), sign: 'Bloom & Petal Flowers', awningColor: mat('#c4aab0', 0.95) });
+  boardedUp(flowers, 18, { sign: 'FL  WERS', price: 100 });
   // The old coffee shop (it used to be the post office): boarded up and for sale.
   const coffee = storefront({ x: -16, z: 34, rot: Math.PI / 2, w: 16, d: 12, h: 9.6, wall: '#a8957e', brick: true, accent: mat('#6b5e52', 0.95), roof: mat('#55504a'), sign: 'Coffee Shop', awningColor: mat('#9a8a78', 0.95) });
-  rundownCoffeeShop(coffee, 16);
-  const books = storefront({ x: -16, z: 54, rot: Math.PI / 2, w: 14, d: 11, h: 10, wall: '#cfe3c6', accent: mat('#4d8d82'), roof: mat('#6c7d9a'), sign: 'Chapter & Verse Books', awningColor: M.blue });
-  windowBoxFlowers(books, 14, PALETTES.cool);
-  {
-    // Bargain book cart and a reading bench.
-    const cart = new THREE.Group(); cart.position.set(-4.4, SW, 1.6); books.g.add(cart);
-    cube(cart, 0, 0.9, 0, 2.4, 0.1, 0.9, M.wood); cube(cart, 0, 0.45, 0, 2.2, 0.08, 0.8, M.wood);
-    for (const sx of [-1.1, 1.1]) for (const sz of [-0.35, 0.35]) cube(cart, sx, 0.45, sz, 0.08, 0.9, 0.08, M.darkWood);
-    for (let i = 0; i < 14; i++) inst(cart, boxGeo, D.white, -1.05 + i * 0.16, 1.2, 0, 0.13, 0.5 + (i % 3) * 0.06, 0.6, 0, pick(['#c95367', '#4d8d82', '#dda951', '#6c7d9a', '#7a4a32', '#fffaf0']));
-    board(cart, [{ text: 'BARGAIN BOOKS · $1', size: 0.6 }], 0, 0.65, 0.42, 1.8, 0.4, '#fff8ec', '#4d8d82');
-    books.solid(-4.4, 1.6, 2.5, 1.0);
-  }
+  boardedUp(coffee, 16, { sign: 'C  FFEE', price: 250 });
+  // Chapter & Verse Books: boarded up, for sale.
+  const books = storefront({ x: -16, z: 54, rot: Math.PI / 2, w: 14, d: 11, h: 10, wall: '#b5c4ae', accent: mat('#6f8a84', 0.95), roof: mat('#7a8296'), sign: 'Chapter & Verse Books', awningColor: mat('#9fb0c4', 0.95) });
+  boardedUp(books, 14, { sign: 'B  OKS', price: 150 });
 
   // Houses along Maple Street, front porches facing the street. Their doors are where
   // customers come from and go home to.
@@ -1077,6 +1054,8 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
     homes, cityHall: hall,
     flowerShopDoor: flowers.toWorld(0, 2.4),
     coffeeShopDoor: coffee.toWorld(0, 2.4),
+    bookShopDoor: books.toWorld(0, 2.4),
+    townFlags,
     // n: 0 = day, 1 = night. Returns the horizon colour (for fog).
     setNight(n, shopOpen) {
       LAMP_GLOW.emissiveIntensity = 0.45 + n * 2.2;

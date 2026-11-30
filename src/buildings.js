@@ -520,7 +520,7 @@ export function cityHall({ x, z }) {
 // ---------------------------------------------------------------------------
 // The old coffee shop (was the post office): boarded up, faded, for sale.
 // ---------------------------------------------------------------------------
-export function rundownCoffeeShop(s, w) {
+export function boardedUp(s, w, { sign = 'C  FFEE', price = 250 } = {}) {
   const plank = mat('#9a7a5a', 0.95), plank2 = mat('#866849', 0.95), grime = mat('#6b5e52', 1, { transparent: true, opacity: 0.35 });
   const ww = (w - 4.4) / 2 - 0.6;
   for (const sx of [-1, 1]) {
@@ -533,9 +533,9 @@ export function rundownCoffeeShop(s, w) {
   }
   // Boards across the door's glass, a crooked "COFFEE" sign, a FOR SALE sign.
   for (const r of [0.5, -0.5]) { const b = cube(s.g, 0, 3.15, 0.18, 1.9, 0.26, 0.06, plank); b.rotation.z = r; }
-  const sign = board(s.g, [{ text: 'C  FFEE', size: 0.8, color: '#7a5a3a', font: 'Georgia, serif' }], 0, 7.4, 0.35, 4.6, 1.0, '#d8c7a6', '#7a5a3a', { frame: '#8a6a4a' });
-  sign.rotation.z = 0.12;
-  board(s.g, [{ text: 'FOR SALE', size: 0.7, color: '#c2453c' }, { text: '$250 · ask at the door', size: 0.45 }], 3.6, 2.2, 0.42, 1.9, 1.0, '#fffaf0', '#4a3a40', { frame: '#c2453c' });
+  const old = board(s.g, [{ text: sign, size: 0.8, color: '#7a5a3a', font: 'Georgia, serif' }], 0, 7.4, 0.35, 4.6, 1.0, '#d8c7a6', '#7a5a3a', { frame: '#8a6a4a' });
+  old.rotation.z = 0.12;
+  board(s.g, [{ text: 'FOR SALE', size: 0.7, color: '#c2453c' }, { text: `$${price} · ask at the door`, size: 0.45 }], 3.6, 2.2, 0.42, 1.9, 1.0, '#fffaf0', '#4a3a40', { frame: '#c2453c' });
   // Cobwebs in the doorway corners and weeds along the wall.
   for (const sx of [-1, 1]) { const web = cube(s.g, sx * 1.2, 4.6, 0.16, 0.7, 0.02, 0.02, mat('#f4f4f4', 1, { transparent: true, opacity: 0.6 }), false); web.rotation.z = sx * 0.78; }
   for (let i = 0; i < 18; i++) { const lx = -w / 2 + 0.6 + i * (w - 1.2) / 17; const q = s.toWorld(lx, 0.45 + (i % 2) * 0.2); mesh(coneGeo, mat(i % 3 ? '#6f8a4a' : '#8a9a5a'), world, q.x, SW + 0.25, q.z, 0.12, 0.5 + (i % 3) * 0.15, 0.12, false); }

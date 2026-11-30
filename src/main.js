@@ -5,9 +5,9 @@ import {
   SCALE, SW, mat, M, boxGeo, sphereGeo, cylGeo, capsuleGeo, domeGeo, coneGeo, mesh, cube, ball, label, tileMaterial, paver, rand,
   world, colliders, raised, rooms, doors, wallMeshes, block, slab, Site, quad, gableRoof, shelfUnit, counter, table, reservedSpot,
   awning, lantern, flower, flowerBed, flowerCircle, buildFlowers, PALETTES,
-  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial,
+  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats,
 } from './kit.js';
-import { decorateTown } from './decor.js';
+import { decorateTown, board } from './decor.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
@@ -209,7 +209,7 @@ cube(candy.g, 0, 4, -49.72, 39.4, 8, 0.06, C.blueWall, false);
 for (const sx of [-1, 1]) cube(candy.g, sx * 12.4, 4, -28.23, 14.7, 8, 0.06, C.blueWall, false);
 for (const sx of [-1, 1]) cube(candy.g, sx * 19.72, 0.75, -39, 0.08, 0.9, 21.5, C.blueTrim, false);
 counter(candy, -18.95, -39.5, 1.6, 15, C.blueTrim, C.steel);
-counter(candy, 18.95, -39.5, 1.6, 15, C.blueTrim, C.steel);
+counter(candy, 18.95, -36.5, 1.6, 9, C.blueTrim, C.steel);   // shorter: the marketing board is beside it
 counter(candy, 0, -36.2, 9, 2.4, C.blueTrim, C.steel);
 shelfUnit(candy, -14, -49.15, 6, 0, C.blueTrim, C.steel);
 shelfUnit(candy, 14, -49.15, 6, 0, C.blueTrim, C.steel);
@@ -405,7 +405,23 @@ for (const c of COLOR_COLUMNS) {
   }
 }
 label(spice.g, `FOOD COLORING · $${Econ.ITEMS.colorRed.buyPrice} EACH`, 8.52, 4.0, -11, 3.6, 0.36, '#fff2d8', '#31685f').rotation.y = -Math.PI / 2;
-for (const [item, shelfX, shelfZ, r] of [['chocolate', -5, -13.1, 2.7], ['sugar', 5, -13.1, 2.7], ['gelatin', 0.4, -8.6, 2.0],
+// Bags of gumballs on a little round table by the bulk bins (to refill your gumball machines).
+{
+  const t = spice.toWorld(0, 0); void t;
+  mesh(cylGeo, mat('#d8b07a', 0.7), spice.g, -5.4, 1.35, -4.6, 1.6, 0.1, 1.6); mesh(cylGeo, mat('#8a5a3c'), spice.g, -5.4, 0.8, -4.6, 0.16, 1.0, 0.16); mesh(cylGeo, mat('#8a5a3c'), spice.g, -5.4, 0.33, -4.6, 0.8, 0.06, 0.8);
+  spice.solid(-5.4, -4.6, 1.6, 1.6);
+  shelfVisuals.gumballs = [];
+  const film = new THREE.MeshStandardMaterial({ color: '#eef8ff', roughness: 0.1, transparent: true, opacity: 0.4, depthWrite: false });
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, bag = new THREE.Group(); bag.position.set(-5.4 + Math.cos(a) * 0.48, 1.4, -4.6 + Math.sin(a) * 0.48); spice.g.add(bag);
+    mesh(boxGeo, film, bag, 0, 0.28, 0, 0.36, 0.56, 0.22, false);
+    for (let k = 0; k < 6; k++) ball(bag, -0.09 + (k % 2) * 0.18, 0.1 + Math.floor(k / 2) * 0.15, 0, 0.08, 0.08, 0.08, mat(['#f37c9c', '#ffd166', '#7bd389', '#8fb8ff', '#c98bdb', '#ff9f80'][(k + i) % 6], 0.35));
+    cube(bag, 0, 0.6, 0, 0.2, 0.06, 0.12, mat('#e0457d'));
+    shelfVisuals.gumballs.push(bag);
+  }
+  label(spice.g, `GUMBALLS · $${Econ.ITEMS.gumballs.buyPrice} A BAG`, -5.4, 2.55, -3.75, 2.4, 0.4, '#31685f', '#fff1d2');
+}
+for (const [item, shelfX, shelfZ, r] of [['chocolate', -5, -13.1, 2.7], ['sugar', 5, -13.1, 2.7], ['gelatin', 0.4, -8.6, 2.0], ['gumballs', -5.4, -2.9, 1.5],
   ...COLOR_COLUMNS.map(c => [c.id, 7.95, c.z, 1.1])]) {
   const p = spice.toWorld(shelfX, shelfZ);
   interactables.push({
@@ -627,12 +643,12 @@ for (const h of decor.homes) {
     ...h.site.toWorld(0, 2.2), r: 2.4,
     when: () => !ownsHome(h),
     prompt() {
-      const price = Econ.HOME_PRICE;
+      const price = Econ.homePrice(h.name);
       return state.coins >= price ? { ok: true, text: `Buy ${h.name} for $${price}` } : { ok: false, text: `${h.name} is for sale — $${price} (you have $${state.coins})` };
     },
     use() {
       const r = Econ.buyHome(state, h.name); if (!r.ok) return fail(r.reason);
-      SOUNDS.machineDone(); floatCoins(-Econ.HOME_PRICE); syncHomeLocks();
+      SOUNDS.machineDone(); floatCoins(-Econ.homePrice(h.name)); syncHomeLocks();
       celebrate('Congratulations!', `${h.name} is yours! Come on in.`, '🏡💖🔑');
       changed();
     },
@@ -702,7 +718,7 @@ function openPicker(mode = 'gummy') {
   picked = new Set(mode === 'lolly' ? Econ.colorsCarried(state).slice(0, 1) : Econ.colorsCarried(state));
   pickerOpen = true; picker.hidden = false; renderPicker(); releaseAll();
 }
-function closePicker() { pickerOpen = false; picker.hidden = true; }
+function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; }
 picker.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.color && pickerMode === 'lolly') { picked = new Set([b.dataset.color]); return renderPicker(); }
@@ -955,8 +971,8 @@ function syncLollyStands(dt = 0) {
 
 // Two more machine spots, either side of the way into the bakery, for machines still to come.
 for (const sx of [-1, 1]) {
-  reservedSpot(candy, sx * 9.6, -31.6, 4.4, 3.4, 'COMING SOON', '#2f8794');
-  const post = new THREE.Group(); post.position.set(sx * 9.6, 0.3, -32.9); candy.g.add(post);
+  reservedSpot(candy, sx * 9.6, -31.6, 4.4, 3.4, 'COMING SOON', '#2f8794', true);
+  const post = new THREE.Group(); post.position.set(sx * 9.6, 0.3, -30.3); post.rotation.y = Math.PI; candy.g.add(post); // faces into the bakery
   mesh(cylGeo, M.dark, post, 0, 0.7, 0, 0.08, 1.4, 0.08);
   label(post, 'NEW MACHINE', 0, 1.65, 0.05, 1.9, 0.38, '#fff8ec', '#2f8794');
   label(post, 'COMING SOON', 0, 1.25, 0.05, 1.9, 0.34, '#2f8794', '#ffffff');
@@ -1072,8 +1088,8 @@ const LOLLY_SPOTS = [
   [{ ...candy.toWorld(5.4, -11.3), face: Math.PI }, { ...candy.toWorld(3.5, -13.2), face: Math.PI / 2 }],
   [{ ...candy.toWorld(-5.4, -11.9), face: Math.PI }, { ...candy.toWorld(-3.5, -13.8), face: -Math.PI / 2 }],
 ];
-const spotsFor = entry => entry.kind === 'gummy' ? GUMMY_SPOTS : entry.kind === 'lolly' ? LOLLY_SPOTS[entry.stand] : BROWSE_SPOTS;
-const allEntries = () => [...state.display, ...state.gummyDisplay, ...state.lollyDisplay];
+const spotsFor = entry => entry.kind === 'gummy' ? GUMMY_SPOTS : entry.kind === 'lolly' ? LOLLY_SPOTS[entry.stand] : entry.kind === 'gumball' ? GUM_BROWSE[entry.machine] : BROWSE_SPOTS;
+const allEntries = () => [...state.display, ...state.gummyDisplay, ...state.lollyDisplay, ...gumEntries.filter(e => state.owned[`gumball${e.machine}`] && state.gumball[e.machine] > 0)];
 const pathLength = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
 const travelTime = (home, entry) => pathLength([...routeFromHome(home), spotsFor(entry)[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
 // Customers get a random look from the same options the player chooses from.
@@ -1105,6 +1121,7 @@ function stepCustomer(c, dt) {
   else if (c.phase === 'browsing') {
     turnToward(c.model, c.browse.face, dt, 8);
     if ((c.wait -= dt) <= 0) {
+      if (c.entry.kind === 'gumball') return buyGumball(c);
       Econ.takeFromDisplay(state, c.entry); changed();
       if (c.entry.kind === 'gummy') { c.carry = gummyBagModel(c.entry.colors, 0.7); c.carry.position.set(0.02, -0.95, 0.18); c.hand.parent.add(c.carry); }
       else if (c.entry.kind === 'lolly') { c.carry = makeLolly(c.entry.color, 0.6); c.carry.position.set(0.02, -1.0, 0.12); c.hand.parent.add(c.carry); }
@@ -1149,7 +1166,7 @@ function spawnStroller() {
   const look = nextLook();
   const ch = makeCharacter(look);
   ch.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z); world.add(ch.root);
-  const c = { ...ch, kind: 'stroller', home, at: home.node, plan: town.planOuting(), path: [], phase: 'walk', wait: 0 };
+  const c = { ...ch, kind: 'stroller', home, at: home.node, plan: town.planOuting(Math.random, Math.min(0.85, 0.36 * Econ.salePace(state))), path: [], phase: 'walk', wait: 0 };
   // Now and then someone is out walking their dog (dogs wait outside, so no shop visits).
   if ((!look.costume || look.costume === 'none') && Math.random() < 0.22) {
     c.plan = c.plan.filter(stop => stop !== 'SHOP' && stop !== 'SS_LOOK');
@@ -1261,8 +1278,9 @@ function updateCustomers(dt) {
   if (open) {
     if (morningCrowd > 0 && (crowdTimer -= dt) <= 0) { spawnStroller(); morningCrowd--; crowdTimer = 3 + Math.random() * 3; }
     if ((ambientTimer -= dt) <= 0) {
-      ambientTimer = 28 + Math.random() * 22;
-      if (customers.filter(c => c.kind === 'stroller').length < 4) spawnStroller();
+      const pace = Econ.salePace(state);
+      ambientTimer = (30 + Math.random() * 24) / pace;
+      if (customers.filter(c => c.kind === 'stroller').length < Math.round(3 * pace)) spawnStroller();
     }
   }
   updateClerk(dt);
@@ -1294,7 +1312,7 @@ function clearCustomers() {
   sendClerkHome(true);
 }
 function onMorning(fromSleep) {
-  morningCrowd = 5; crowdTimer = fromSleep ? 2.5 : 1; ambientTimer = 35;
+  morningCrowd = 3 + Math.round(2 * Econ.salePace(state)); crowdTimer = fromSleep ? 2.5 : 1; ambientTimer = 35;
   clerkCommute();
   changed();
 }
@@ -1410,6 +1428,266 @@ for (const h of decor.homes) for (const tv of h.tvs) {
 }
 
 // ---------------------------------------------------------------------------
+// The bookstore is for sale too ($150) — boarded up for now.
+// ---------------------------------------------------------------------------
+interactables.push({
+  ...decor.bookShopDoor, r: 2.6,
+  prompt() {
+    const price = Econ.UPGRADES.bookShop.price;
+    if (state.owned.bookShop) return { ok: true, text: 'Go inside your Bookstore' };
+    return state.coins >= price ? { ok: true, text: `Buy the Bookstore for $${price}` } : { ok: false, text: `Buy the Bookstore for $${price} (you have $${state.coins})` };
+  },
+  use() {
+    if (state.owned.bookShop) return toast('Getting the Bookstore ready for you… check back soon!');
+    const r = Econ.buyUpgrade(state, 'bookShop'); if (!r.ok) return fail(r.reason);
+    SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.bookShop.price);
+    celebrate('Congratulations!', 'You own Chapter & Verse Books!', '📚✨📖');
+    changed();
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Benches: press E to sit down on any street or park bench.
+// ---------------------------------------------------------------------------
+let seated = null;
+function sitOnBench(b) {
+  seated = b;
+  const fx = Math.sin(b.rot), fz = Math.cos(b.rot);
+  player.position.set(b.x + fx * 0.12, b.y + 0.02, b.z + fz * 0.12);
+  avatar.rotation.set(0, b.rot, 0); avatar.position.y = 0;
+  hero.limbs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.45 : -0.3; });
+}
+function standFromBench() {
+  const b = seated; if (!b) return;
+  seated = null;
+  for (const l of hero.limbs) l.rotation.x = 0;
+  const x = b.x + Math.sin(b.rot) * 1.15, z = b.z + Math.cos(b.rot) * 1.15;
+  player.position.set(x, groundAt(x, z, b.y + 0.5), z);
+}
+for (const b of seats) {
+  interactables.push({
+    x: b.x + Math.sin(b.rot) * 1.0, z: b.z + Math.cos(b.rot) * 1.0, r: 1.5,
+    prompt() { return seated === b ? { ok: true, text: 'Get up' } : { ok: true, text: 'Sit on the bench' }; },
+    use() { if (seated === b) standFromBench(); else if (!seated && !watching && !resting && !peering) sitOnBench(b); },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Gumball machines by the door ($10 each, they come full). Now and then a townsperson pops
+// in for a $1 gumball. When one runs dry, buy a bag of gumballs at Sugar & Spice to refill it.
+// ---------------------------------------------------------------------------
+const GUM_POS = [-1, 1].map(sx => ({ x: sx * 4.3, z: -0.95 }));
+const GUM_BROWSE = GUM_POS.map(p => [{ ...candy.toWorld(p.x, p.z - 1.6), face: 0 }]);
+const gumEntries = GUM_POS.map((p, k) => ({ kind: 'gumball', machine: k, sellIn: 40 + Math.random() * 40, customer: null }));
+const GUM_COLS = ['#f37c9c', '#ffd166', '#7bd389', '#8fb8ff', '#c98bdb', '#ff9f80', '#5cc8c8', '#fffaf0'].map(c => mat(c, 0.3));
+const gumMachines = GUM_POS.map((p, k) => {
+  // Gumballs fill the glass globe from the bottom up.
+  const balls = [];
+  for (let layer = 0, i = 0; layer < 6; layer++) {
+    const y = 2.04 + layer * 0.15, R = Math.sqrt(Math.max(0, 0.41 * 0.41 - (y - 2.45) ** 2)) - 0.03;
+    const n = Math.max(1, Math.floor(2 * Math.PI * R / 0.23));
+    for (let j = 0; j < n; j++, i++) { const a = j / n * Math.PI * 2 + layer; balls.push(ball(candy.g, p.x + Math.cos(a) * R * 0.85, y, p.z + Math.sin(a) * R * 0.85, 0.1, 0.1, 0.1, GUM_COLS[i % GUM_COLS.length])); }
+    if (R > 0.25) { balls.push(ball(candy.g, p.x, y, p.z, 0.1, 0.1, 0.1, GUM_COLS[(i++) % GUM_COLS.length])); }
+  }
+  const forSale = new THREE.Group(); forSale.position.set(p.x, 0.3, p.z - 0.9); candy.g.add(forSale);
+  mesh(cylGeo, M.dark, forSale, 0, 0.55, 0, 0.06, 1.1, 0.06);
+  label(forSale, 'GUMBALL MACHINE', 0, 1.35, 0.04, 1.6, 0.3, '#fff8ec', '#c2456b');
+  label(forSale, `$${Econ.UPGRADES.gumball0.price}`, 0, 1.0, 0.04, 0.8, 0.34, '#e86a92', '#ffffff');
+  forSale.rotation.y = Math.PI;
+  const empty = label(candy.g, 'EMPTY', p.x, 3.35, p.z, 0.9, 0.3, '#d4544c', '#ffffff'); empty.rotation.y = Math.PI;
+  return { balls, forSale, empty, shown: -1 };
+});
+function buyGumball(c) {
+  const k = c.entry.machine, got = Econ.sellGumball(state, k);
+  if (got) {
+    SOUNDS.place(); floatCoins(got);
+    if (state.gumball[k] === 0) {
+      toast('A gumball machine is empty! Buy a bag of gumballs at Sugar & Spice to refill it.', 'bad');
+      notice('Gumball machine empty: buy a bag of gumballs at Sugar & Spice, then press E at the machine to refill it.');
+    }
+    changed();
+  }
+  c.entry.customer = null; c.entry.sellIn = 45 + Math.random() * 45;
+  c.phase = 'leaving'; c.path = route.home(c.home).slice(2);
+}
+function updateGumballs(dt) {
+  const open = DN.isOpen(state.clock), pace = Econ.salePace(state);
+  gumMachines.forEach((g, k) => {
+    const owned = !!state.owned[`gumball${k}`], n = owned ? state.gumball[k] : 0, e = gumEntries[k];
+    if (open && n > 0 && !e.customer) e.sellIn = Math.max(0, e.sellIn - dt * pace); // time until someone wants a gumball
+    g.forSale.visible = !owned; g.empty.visible = owned && n === 0;
+    const show = Math.round(n / Econ.GUMBALL.cap * g.balls.length);
+    if (show !== g.shown) { g.shown = show; g.balls.forEach((b, i) => { b.visible = i < show; }); }
+  });
+}
+GUM_POS.forEach((p, k) => {
+  const id = `gumball${k}`;
+  interactables.push({
+    ...candy.toWorld(p.x, p.z - 1.7), r: 1.5,
+    prompt() {
+      const price = Econ.UPGRADES[id].price, n = state.gumball[k], cap = Econ.GUMBALL.cap;
+      if (!state.owned[id]) return state.coins >= price ? { ok: true, text: `Buy a gumball machine — $${price} (sells $1 gumballs)` } : { ok: false, text: `Gumball machine — $${price} (you have $${state.coins})` };
+      if (n < cap && state.inv.gumballs > 0) return { ok: true, text: `Refill the gumball machine (uses 1 bag) · ${n}/${cap}` };
+      if (n === 0) return { ok: false, text: 'Empty! Buy a bag of gumballs at Sugar & Spice to refill it' };
+      return { ok: false, text: `Gumball machine · ${n}/${cap} gumballs · $1 each` };
+    },
+    use() {
+      if (!state.owned[id]) {
+        const r = Econ.buyGumballMachine(state, k); if (!r.ok) return fail(r.reason);
+        SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES[id].price);
+        toast('Your gumball machine is full and ready! Townsfolk will pop in for $1 gumballs.', 'good');
+        return changed();
+      }
+      const r = Econ.refillGumball(state, k); if (!r.ok) return fail(r.reason);
+      SOUNDS.place(); toast('Refilled! 10 fresh gumballs.', 'good'); changed();
+    },
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Marketing: a chalkboard on the bakery wall with four ways to bring in more customers.
+// ---------------------------------------------------------------------------
+const mkCanvas = document.createElement('canvas'); mkCanvas.width = 1024; mkCanvas.height = 820;
+const mkTex = new THREE.CanvasTexture(mkCanvas); mkTex.colorSpace = THREE.SRGBColorSpace; mkTex.anisotropy = 4;
+function drawMarketingBoard() {
+  const ctx = mkCanvas.getContext('2d');
+  ctx.fillStyle = '#2f3b36'; ctx.fillRect(0, 0, 1024, 820);
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 30; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0, 120 + i * 130); ctx.lineTo(1024, 90 + i * 140); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.fillStyle = '#ffd1dc'; ctx.font = '900 86px Fredoka, Arial'; ctx.fillText('MARKETING', 512, 100);
+  ctx.font = '600 34px Fredoka, Arial'; ctx.fillStyle = '#cfe8d8'; ctx.fillText('Bring more customers to your shop!', 512, 150);
+  Econ.MARKETING.forEach((mk, i) => {
+    const y = 235 + i * 150, owned = state.owned[mk.id];
+    ctx.textAlign = 'left'; ctx.font = '72px serif'; ctx.fillText(mk.icon, 50, y + 30);
+    ctx.font = '800 54px Fredoka, Arial'; ctx.fillStyle = owned ? '#7bd389' : '#fff8ec'; ctx.fillText(mk.name, 160, y + 14);
+    ctx.font = '600 32px Fredoka, Arial'; ctx.fillStyle = '#cfe8d8'; ctx.fillText(`+${Math.round(mk.boost * 100)}% customers`, 160, y + 58);
+    ctx.textAlign = 'right'; ctx.font = '900 60px Fredoka, Arial'; ctx.fillStyle = owned ? '#7bd389' : '#ffd166'; ctx.fillText(owned ? '✓' : `$${mk.price}`, 970, y + 30);
+    ctx.strokeStyle = 'rgba(255,248,236,.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(60, y + 85); ctx.lineTo(964, y + 85); ctx.stroke();
+  });
+  mkTex.needsUpdate = true;
+}
+{
+  const g = new THREE.Group(); g.position.set(19.5, 0, -44.6); g.rotation.y = -Math.PI / 2; candy.g.add(g);
+  cube(g, 0, 3.6, -0.06, 5.9, 4.9, 0.12, mat('#8a5a3c'));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4.4), new THREE.MeshStandardMaterial({ map: mkTex, roughness: 0.9 })); m.position.set(0, 3.6, 0.02); g.add(m);
+  cube(g, 0, 1.25, 0.12, 5.6, 0.12, 0.3, mat('#8a5a3c')); for (let i = 0; i < 4; i++) cube(g, -2 + i * 0.4, 1.34, 0.12, 0.25, 0.06, 0.06, mat(['#ffffff', '#ffd1dc', '#ffd166', '#bfe6d9'][i]), false);
+  drawMarketingBoard();
+}
+const mkPanel = document.createElement('div'); mkPanel.className = 'picker'; mkPanel.hidden = true; document.querySelector('#game').append(mkPanel);
+function renderMarketing() {
+  const pace = Econ.salePace(state);
+  mkPanel.innerHTML = `<div class="picker-card mk-card" role="dialog" aria-label="Marketing">
+    <h2>Marketing</h2>
+    <p>Spread the word about your shop! ${pace > 1 ? `Customers already come <span class="mk-pace">${Math.round((pace - 1) * 100)}% more often</span>.` : 'Each one brings townsfolk into your shop more often.'}</p>
+    <div class="mk-grid">${Econ.MARKETING.map(mk => { const owned = state.owned[mk.id]; return `<div class="mk-item${owned ? ' owned' : ''}"><span class="mk-icon">${mk.icon}</span><b>${mk.name}</b><small>${mk.blurb}</small><span class="mk-boost">+${Math.round(mk.boost * 100)}% customers</span>${owned ? '<span class="mk-owned">✓ Running</span>' : `<button data-buy="${mk.id}" ${state.coins >= mk.price ? '' : 'disabled'}>Buy · $${mk.price}</button>`}</div>`; }).join('')}</div>
+    <div class="picker-actions"><button data-act="close" class="primary">Done</button></div></div>`;
+}
+function openMarketing() { pickerOpen = true; mkPanel.hidden = false; renderMarketing(); releaseAll(); }
+mkPanel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.act === 'close') return closePicker();
+  const mk = Econ.MARKETING.find(m => m.id === b.dataset.buy); if (!mk) return;
+  const r = Econ.buyUpgrade(state, mk.id); if (!r.ok) return fail(r.reason);
+  SOUNDS.machineDone(); floatCoins(-mk.price); changed();
+  syncMarketing(); drawMarketingBoard(); renderMarketing();
+  celebrate(`${mk.name}!`, 'More townsfolk will come to your shop.', `${mk.icon}✨${mk.icon}`);
+});
+interactables.push({
+  ...candy.toWorld(17.0, -44.6), r: 2.6,
+  prompt() { const left = Econ.MARKETING.filter(m => !state.owned[m.id]).length; return { ok: true, text: left ? 'Marketing board · spread the word' : 'Marketing board · everything is running!' }; },
+  use() { openMarketing(); },
+});
+
+// The sandwich board: big, bright and topped with a giant lollipop and balloons.
+const sandwich = new THREE.Group(); sandwich.position.set(-6.4, SW, -37.6); sandwich.rotation.y = 0.35; sandwich.scale.setScalar(1.2); world.add(sandwich);
+const sandwichBlock = { x: -6.4, z: -37.6, w: 2.4, d: 2.0, off: true }; colliders.push(sandwichBlock);
+{
+  const frame = mat('#e86a92', 0.6), trim = mat('#ffd166', 0.5);
+  for (const k of [1, -1]) {
+    const leaf = new THREE.Group(); leaf.position.z = k * 0.68; leaf.rotation.x = -k * 0.2; sandwich.add(leaf); // the two panels meet just above the top
+    cube(leaf, 0, 1.6, 0, 2.3, 3.2, 0.12, frame);
+    board(leaf, [{ text: 'SWEET DEALS', size: 0.62, color: '#ffd1dc' }, { text: 'INSIDE!', size: 0.7, color: '#ffd166' }, { text: 'Chocolate · Gummies', size: 0.42 }, { text: 'Lollipops · Gumballs', size: 0.42 }, { text: 'Come on in! ➜', size: 0.5, color: '#bfe6d9' }], 0, 1.65, k * 0.07, 1.95, 2.8, '#2f3b36', '#fff8ec').rotation.y = k > 0 ? 0 : Math.PI;
+    for (const sx of [-1, 1]) mesh(cylGeo, trim, leaf, sx * 1.15, 1.6, 0, 0.12, 3.2, 0.12);
+  }
+  mesh(cylGeo, mat('#fffaf0'), sandwich, 0, 3.9, 0, 0.1, 1.2, 0.1);
+  const pop = new THREE.Group(); pop.position.set(0, 4.8, 0); sandwich.add(pop);
+  mesh(cylGeo, mat('#ff5f97', 0.3), pop, 0, 0, 0, 1.2, 0.18, 1.2).rotation.x = Math.PI / 2;
+  for (const [r, c] of [[0.42, '#ffffff'], [0.24, '#ffd166']]) mesh(new THREE.TorusGeometry(r, 0.06, 8, 24), mat(c, 0.3), pop, 0, 0, 0.1);
+  sandwich.userData.pop = pop;
+  sandwich.userData.balloons = ['#8fb8ff', '#7bd389', '#c98bdb'].map((c, i) => {
+    const b = new THREE.Group(); b.position.set(-1.0 + i * 1.0, 0, 0.6); sandwich.add(b);
+    ball(b, 0, 4.6 + i * 0.3, 0, 0.32, 0.4, 0.32, mat(c, 0.3));
+    const str = cube(b, 0, 3.6 + i * 0.15, 0, 0.02, 2.0 + i * 0.3, 0.02, mat('#ffffff'), false); void str;
+    return b;
+  });
+}
+
+// The candy mascot: a dancing wrapped sweet on the corner by the park, waving a sign.
+const mascot = makeCharacter({ ...randomLook(), costume: 'candy' });
+mascot.root.position.set(14.6, SW, 25.6); world.add(mascot.root);
+const mascotBlock = { x: 14.6, z: 25.6, w: 2.0, d: 2.0, off: true }; colliders.push(mascotBlock);
+const MASCOT_FACE = Math.atan2(-14.6, -13.6);
+const mascotSign = new THREE.Group(); mascotSign.position.set(0.95, 0, 0.5); mascot.model.add(mascotSign); // held off to one side
+mesh(cylGeo, mat('#fffaf0'), mascotSign, 0, 2.1, 0, 0.08, 2.6, 0.08);
+cube(mascotSign, 0, 3.4, 0, 2.2, 1.3, 0.1, mat('#ff5f97'));
+const mascotBoard = board(mascotSign, [{ text: 'CANDY!', size: 0.7, color: '#c2456b' }, { text: 'Sweet treats this way ➜', size: 0.42 }], 0, 3.4, 0.06, 2.0, 1.1, '#fff8ec', '#6a463e');
+board(mascotSign, [{ text: 'CANDY!', size: 0.7, color: '#c2456b' }, { text: 'Sweet treats this way ➜', size: 0.42 }], 0, 3.4, -0.06, 2.0, 1.1, '#fff8ec', '#6a463e').rotation.y = Math.PI;
+void mascotBoard;
+
+// The hot-air balloon: candy-striped, drifting slowly round above the town.
+const balloon = new THREE.Group(); world.add(balloon);
+{
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+  const ctx = c.getContext('2d'); const cols = ['#ff5f97', '#fffaf0', '#ffd166', '#fffaf0', '#8fb8ff', '#fffaf0'];
+  for (let i = 0; i < 12; i++) { ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(i * 512 / 12, 0, 512 / 12 + 1, 64); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const env = mesh(new THREE.SphereGeometry(1, 36, 24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), balloon, 0, 9, 0, 6, 6.8, 6, false);
+  void env;
+  mesh(new THREE.CylinderGeometry(2.0, 0.9, 3, 24, 1, true), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, side: THREE.DoubleSide }), balloon, 0, 2.2, 0, 1, 1, 1, false);
+  cube(balloon, 0, -1.2, 0, 1.8, 1.2, 1.8, mat('#a0673f', 0.9), false);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const r = cube(balloon, sx * 0.85, 0.3, sz * 0.85, 0.05, 2.6, 0.05, mat('#5a4030'), false); r.rotation.set(sz * 0.08, 0, -sx * 0.08); }
+  balloon.userData.banner = null;
+}
+function balloonBanner() {
+  if (balloon.userData.banner) balloon.remove(balloon.userData.banner);
+  const name = state.profile?.name ? `${state.profile.name}'s Candy Shop` : 'the Candy Shop';
+  const g = new THREE.Group(); g.position.set(0, -4.2, 0); balloon.add(g);
+  for (const sx of [-1, 1]) cube(g, sx * 3.2, 1.6, 0, 0.04, 3.0, 0.04, mat('#5a4030'), false);
+  board(g, [{ text: `Visit ${name}!`, size: 0.6, color: '#c2456b' }, { text: 'On Sugarbell Lane', size: 0.42 }], 0, 0, 0, 7, 1.8, '#fff8ec', '#6a463e', { frame: '#ff5f97' });
+  balloon.userData.banner = g; balloon.userData.bannerName = name;
+}
+
+function syncMarketing() {
+  sandwich.visible = !!state.owned.mk_sandwich; sandwichBlock.off = !state.owned.mk_sandwich;
+  decor.townFlags.visible = !!state.owned.mk_flags;
+  mascot.root.visible = !!state.owned.mk_dancer; mascotBlock.off = !state.owned.mk_dancer;
+  balloon.visible = !!state.owned.mk_balloon;
+  if (balloon.visible && balloon.userData.bannerName !== (state.profile?.name ? `${state.profile.name}'s Candy Shop` : 'the Candy Shop')) balloonBanner();
+}
+let mkClock = 0;
+function updateMarketing(dt) {
+  mkClock += dt;
+  if (sandwich.visible) {
+    sandwich.userData.pop.rotation.z = Math.sin(mkClock * 1.5) * 0.15;
+    sandwich.userData.balloons.forEach((b, i) => { b.position.y = Math.sin(mkClock * 1.8 + i) * 0.15; b.rotation.z = Math.sin(mkClock * 1.2 + i * 2) * 0.12; });
+  }
+  if (mascot.root.visible) { // a happy little dance: bounce, sway, wave the sign
+    const t = mkClock * 3.2;
+    mascot.model.position.y = Math.abs(Math.sin(t)) * 0.35;
+    mascot.model.rotation.y = MASCOT_FACE + Math.sin(t * 0.5) * 0.6;
+    mascot.model.rotation.z = Math.sin(t) * 0.12;
+    mascot.limbs[0].rotation.x = Math.sin(t) * 0.5; mascot.limbs[1].rotation.x = -Math.sin(t) * 0.5;
+    mascot.limbs[2].rotation.x = -1.2 + Math.sin(t * 2) * 0.3; mascot.limbs[3].rotation.x = -1.3 - Math.sin(t * 2) * 0.3;
+    mascotSign.rotation.z = Math.sin(t) * 0.25; mascotSign.position.y = Math.sin(t * 2) * 0.12;
+  }
+  if (balloon.visible) {
+    const a = mkClock * 0.035;
+    balloon.position.set(Math.cos(a) * 42, 34 + Math.sin(mkClock * 0.4) * 1.5, 10 + Math.sin(a) * 42);
+    balloon.rotation.y = -a;
+  }
+}
+syncMarketing();
+
+// ---------------------------------------------------------------------------
 // The telescope in Maple Manor's front bedroom: zoom in on the town and the hills.
 // ---------------------------------------------------------------------------
 let peering = null, fovBeforeScope = 50;
@@ -1464,11 +1742,11 @@ const menus = createMenus({
   onStart(profile, isNew) {
     if (isNew) { resetGame(profile); onMorning(false); }
     else { state.profile = profile; changed(); placeHeroAtShop(); }
-    setLook(hero, profile.look);
+    setLook(hero, profile.look); syncHomeLocks(); syncMarketing(); drawMarketingBoard();
     toast(isNew ? `Welcome to Sugarbell, ${profile.name}! Start by buying chocolate and sugar at Sugar & Spice.` : `Looking sweet, ${profile.name}!`, 'good');
   },
   onResume(fromPause) {
-    setLook(hero, state.profile?.look ?? DEFAULT_LOOK);
+    setLook(hero, state.profile?.look ?? DEFAULT_LOOK); syncHomeLocks(); syncMarketing(); drawMarketingBoard();
     if (fromPause) { cameraSnap = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
     else { placeHeroAtShop(); if (DN.isOpen(state.clock)) { morningCrowd = 3; crowdTimer = 1; clerkAtRegister(); } }
   },
@@ -1684,7 +1962,8 @@ function walkHero(dx, dz) {
   }
 }
 function moveHero(dt) {
-  if (pickerOpen || watching || resting || peering) heroVel.x = heroVel.z = 0;
+  if (pickerOpen || watching || resting || peering || seated) heroVel.x = heroVel.z = 0;
+  if (seated) { if (['up', 'down', 'left', 'right'].some(heldDir)) standFromBench(); return; }
   if (peering) { animateWalk(hero, false, dt); if (['up', 'down', 'left', 'right'].some(heldDir)) stopPeering(); return; }
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
   if (watching) {
@@ -1789,6 +2068,8 @@ function frame(dt) {
   }
   updateCustomers(gdt);
   updateHallWorkers(gdt);
+  updateGumballs(gdt);
+  updateMarketing(gdt);
   animateMachine(gdt);
   animateGummy(gdt);
   animateLolly(gdt);

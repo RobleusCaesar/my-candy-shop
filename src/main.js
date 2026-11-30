@@ -46,21 +46,32 @@ function label(parent,text,x,y,z,width,height,bg,fg,font='700 72px "Playfair Dis
 
 const world = new THREE.Group(); scene.add(world);
 cube(world,0,-.33,0,100,.6,100,M.grass,false);
-// A winding little town street with broad, cream colored walks.
-cube(world,0,-.02,8,17,.16,64,M.road,false);
-cube(world,0,.055,8,18.5,.08,65,M.roadEdge,false);
-cube(world,0,.11,8,17,.08,64,M.road,false);
-for(let z=-22;z<41;z+=7){cube(world,0,.16,z,.18,.025,2.5,mat('#d8d2c5'),false);}
-for(const side of [-1,1]) cube(world,side*11,.04,8,4,.18,65,M.stone,false);
+// Sugarbell Lane stays clear of the candy-shop lot, then runs out at the far edge.
+cube(world,0,-.02,8,17,.16,64,M.road,false);cube(world,0,.055,8,18.5,.08,65,M.roadEdge,false);cube(world,0,.11,8,17,.08,64,M.road,false);
+cube(world,0,-.02,49,17,.16,22,M.road,false);cube(world,0,.055,49,18.5,.08,22,M.roadEdge,false);cube(world,0,.11,49,17,.08,22,M.road,false);
+for(let z=-22;z<60;z+=7)cube(world,0,.16,z,.18,.025,2.5,mat('#d8d2c5'),false);
+for(const side of [-1,1]){cube(world,side*11,.04,8,4,.18,65,M.stone,false);cube(world,side*11,.04,49,4,.18,22,M.stone,false);}
+// Two cross streets make a small grid and visibly continue beyond the town.
+for(const z of [-5,33]){
+  cube(world,0,-.02,z,104,.16,15,M.road,false);
+  cube(world,0,.055,z,105,.08,16.5,M.roadEdge,false);
+  cube(world,0,.11,z,104,.08,15,M.road,false);
+  for(let x=-50;x<51;x+=7)cube(world,x,.16,z,.18,.025,2.5,mat('#d8d2c5'),false);
+}
+for(const z of [-5,33])for(let i=0;i<6;i++)cube(world,0,.205,z-2.5+i,2.6,.035,.48,M.white,false);
 // Small pebbled pavers along the street edge.
 for(let z=-24;z<41;z+=3.2) for(const side of [-1,1]) cube(world,side*9.25,.155,z,3.2,.035,2.95,mat((Math.floor(z)%2)?'#e6dbc6':'#d9cdb7'),false);
+for(let z=41;z<59;z+=3.2)for(const side of [-1,1])cube(world,side*9.25,.155,z,3.2,.035,2.95,mat((Math.floor(z)%2)?'#e6dbc6':'#d9cdb7'),false);
 
 // Rolling distant hills soften the horizon.
 for(let i=0;i<13;i++){const x=-58+i*9;const h=8+(i*7%13);const hill=ball(world,x,h*.36,-48,12,h,8,i%2?M.leaf:M.grass2);hill.castShadow=false;}
 
 // Candy shop sits on a grassy north-side lot, set back from the roadway.
 const shop = new THREE.Group(); shop.position.set(0,0,-37); world.add(shop);
-cube(shop,0,4,0,15,8,8,M.cream);
+// An enlarged shell leaves room for a broad, real walk-in floor behind the facade.
+cube(shop,0,4,-20,24,8,.55,M.cream);
+cube(shop,-11.72,4,-8,.56,8,24,M.cream);cube(shop,11.72,4,-8,.56,8,24,M.cream);
+cube(shop,-9.5,4,4,5,8,.5,M.cream);cube(shop,9.5,4,4,5,8,.5,M.cream);
 // rosy corner pilasters and roof band
 for(const x of [-7.35,7.35]) cube(shop,x,4.15,4.08,.42,8.3,.38,M.pink);
 cube(shop,0,8.05,4.1,15.6,.52,.65,M.deepPink);
@@ -97,18 +108,18 @@ for(const x of [-4.6,4.6]){
   }
 }
 // Central door, brass handle and tiny transom.
-cube(shop,0,2.1,4.16,2.05,4.2,.2,M.wood);
-cube(shop,0,2.17,4.3,1.72,3.75,.12,M.pink);
-cube(shop,0,3.8,4.39,1.58,.5,.08,M.glass,false);
-ball(shop,.61,1.65,4.45,.1,.1,.08,M.gold);
+const shopFrontDoor=new THREE.Group();shopFrontDoor.position.set(-1.025,0,4.16);shop.add(shopFrontDoor);
+cube(shopFrontDoor,1.025,2.1,0,2.05,4.2,.2,M.wood);
+cube(shopFrontDoor,1.025,2.17,.14,1.72,3.75,.12,M.pink);
+cube(shopFrontDoor,1.025,3.8,.23,1.58,.5,.08,M.glass,false);
+ball(shopFrontDoor,1.63,1.65,.29,.1,.1,.08,M.gold);
 cube(shop,0,.18,5.42,3.6,.36,2.7,M.stone,false);
 cube(shop,0,7.12,4.17,5.25,.95,.28,M.white);
 label(shop,'SWEET SHOP',0,7.12,4.34,4.8,.68,'#fff8ec','#b94f70','800 49px "DM Sans", Arial');
 // Roof gable gives the shop a cozy, storybook silhouette.
-const gableGeo=new THREE.ConeGeometry(8.6,4.1,4);const gable=mesh(gableGeo,M.pink,shop,0,9.85,-.35,1,1,1);gable.rotation.y=Math.PI/4;
+const gableGeo=new THREE.ConeGeometry(8.6,4.1,4);const gable=mesh(gableGeo,M.pink,shop,0,9.85,-8,1.45,1,1.45);gable.rotation.y=Math.PI/4;
 cube(shop,0,8.5,3.72,15.5,.18,.25,M.white);
-// Side windows and candy barrels add depth.
-for(const x of [-6.5,6.5]){cube(shop,x,3.8,-4.12,1.6,2.1,.12,M.wood);cube(shop,x,3.8,-4.02,1.25,1.7,.12,M.glass,false);}
+cube(shop,0,8.5,-8,24,.25,24,M.pink);
 
 // A short flagstone walk connects the shop's front steps to the end of the street.
 cube(world,0,.09,-28.8,5.8,.14,12.0,M.roadEdge,false);
@@ -117,8 +128,8 @@ for(let i=0;i<6;i++)cube(world,0,.215,-34+i*1.75,4.8,.025,.08,mat(i%2?'#c9bba4':
 
 // Neighboring bakery, florist and homes.
 function building(x,z,color,roofColor,name,scale=1){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);cube(g,0,2.7,0,11*scale,5.4*scale,7*scale,color);cube(g,0,5.48,3.56*scale,11.6*scale,.35*scale,.35*scale,roofColor);const roof=mesh(new THREE.ConeGeometry(7.2*scale,3.3*scale,4),roofColor,g,0,7,0);roof.rotation.y=Math.PI/4;for(const wx of [-3.2,3.2]){cube(g,wx,3.1,3.55*scale,1.8*scale,2*scale,.16,M.wood);cube(g,wx,3.1,3.66*scale,1.48*scale,1.65*scale,.1,M.glass,false);cube(g,wx,3.1,3.75*scale,.1,.0+2*scale,.1,M.white,false);}cube(g,0,1.65,3.72*scale,1.6*scale,3.3*scale,.18,M.wood);cube(g,0,1.7,3.85*scale,1.25*scale,3*scale,.12,M.pink);cube(g,0,5.05,3.78*scale,4.2*scale,.7*scale,.2,M.white);label(g,name,0,5.06,3.9*scale,3.8*scale,.48*scale,'#fff8ec','#76524a','800 38px "DM Sans", Arial');}
-building(-19,-11,M.mint,M.roof,'BAKERY',.9);
-building(20,-8,M.blue,mat('#cc855f'),'FLOWERS',.9);
+building(-19,-17,M.mint,M.roof,'BAKERY',.9);
+building(20,-18,M.blue,mat('#cc855f'),'FLOWERS',.9);
 building(-20,11,mat('#eed4a6'),mat('#a96d59'),'POST',.85);
 
 // The neighborhood ingredient pantry: a distinctive, richly dressed storefront.
@@ -126,8 +137,7 @@ const supplyStore = new THREE.Group(); supplyStore.position.set(20.5,0,13); worl
 const supply = {
   wall: mat('#f0dfba'), mint: mat('#4d8d82'), deepMint: mat('#31685f'), roof: mat('#456b63'), trim: mat('#fff2d8'), brick: mat('#d5b586'), wood: mat('#8b5c3f'), darkWood: mat('#604638'), glass: mat('#9fcbd0',.24,{metalness:.08}), gold: mat('#dda951',.46,{metalness:.2}), paper: mat('#f6e9cf'), cocoa: mat('#745044'), berry: mat('#c95367'), herb: mat('#77964e'),
 };
-// Main volume, stone base and handsome timber framing.
-cube(supplyStore,0,3.15,0,12.4,6.3,7.2,supply.wall);
+// The facade keeps its original storefront scale; a larger shell makes room behind it.
 cube(supplyStore,0,.32,3.68,12.8,.64,.45,supply.brick);
 cube(supplyStore,0,.68,3.77,12.5,.14,.22,supply.trim);
 for(const x of [-6.05,6.05]){
@@ -184,14 +194,7 @@ for(const cx of [-3.7,3.7]){
     cube(supplyStore,cx-1+j*.95,1.35,4.48,.27,.18,.04,[supply.mint,supply.gold,supply.berry][j],false);
   }
 }
-// Recessed glazed entry, inset panels, brass hardware and welcoming stone step.
-cube(supplyStore,0,2.55,3.77,1.95,4.85,.32,supply.deepMint);
-cube(supplyStore,0,2.65,3.96,1.58,4.45,.12,supply.wood);
-cube(supplyStore,0,3.54,4.04,1.28,2.4,.08,supply.glass,false);
-cube(supplyStore,0,1.3,4.05,1.27,1.55,.1,supply.mint);
-cube(supplyStore,0,2.25,4.11,.08,1.75,.12,supply.trim);
-cube(supplyStore,0,3.54,4.12,1.34,.09,.12,supply.trim);
-ball(supplyStore,.56,2.35,4.22,.11,.11,.1,supply.gold);
+// The glazed hinged entry is added after shifting the facade forward onto the sidewalk.
 cube(supplyStore,0,.27,4.7,2.8,.48,1.9,supply.brick);
 cube(supplyStore,0,.53,5.12,2.6,.14,1.0,supply.trim);
 // Brass lanterns and little hanging ingredient signs make the doorway easy to spot.
@@ -229,17 +232,67 @@ for(const x of [-7.5,-4.3,4.3,7.5]){
 cube(supplyStore,0,.13,8.0,13,.16,3.2,mat('#d9c8a5'),false);
 for(let i=0;i<12;i++)cube(supplyStore,-5.5+i, .23,8.0,.92,.04,3.05,mat(i%2?'#d0bea0':'#e6d8bb'),false);
 // A neat paved spur joins the storefront to the sidewalk so it feels easy to visit.
-cube(world,15.7,.15,18.55,10.0,.12,2.8,mat('#d9c8ad'),false);
-cube(world,19.8,.16,18.7,6.2,.14,6.2,mat('#e9ddc8'),false);
-for(let i=0;i<7;i++)cube(world,12.0+i*1.15,.24,18.55,.08,.025,2.6,mat('#c4b397'),false);
+// Pull the detailed facade forward so it faces a broad walk from the sidewalk.
+for(const piece of supplyStore.children)piece.position.z+=6;
+// A roomy shop shell and covered roof extend behind the original facade.
+cube(supplyStore,0,3.5,-12,24,7,.55,supply.wall);
+cube(supplyStore,-11.72,3.5,-.65,.56,7,22.7,supply.wall);cube(supplyStore,11.72,3.5,-.65,.56,7,22.7,supply.wall);
+cube(supplyStore,-9.5,3.5,10.7,5,7,.5,supply.wall);cube(supplyStore,9.5,3.5,10.7,5,7,.5,supply.wall);
+for(const x of [-1.45,1.45])cube(supplyStore,x,3.5,10.7,.55,7,.5,supply.wall);
+cube(supplyStore,0,7.25,-.65,24,.5,24,supply.roof);
+// Recessed hinged glazed entry with brass hardware.
+const supplyFrontDoor=new THREE.Group();supplyFrontDoor.position.set(-.975,0,9.77);supplyStore.add(supplyFrontDoor);
+cube(supplyFrontDoor,.975,2.55,0,1.95,4.85,.22,supply.deepMint);
+cube(supplyFrontDoor,.975,2.65,.12,1.58,4.45,.12,supply.wood);
+cube(supplyFrontDoor,.975,3.54,.18,1.28,2.4,.08,supply.glass,false);
+cube(supplyFrontDoor,.975,1.3,.18,1.27,1.55,.1,supply.mint);
+cube(supplyFrontDoor,.975,2.25,.24,.08,1.75,.12,supply.trim);
+cube(supplyFrontDoor,.975,3.54,.24,1.34,.09,.12,supply.trim);
+ball(supplyFrontDoor,1.52,2.35,.34,.11,.11,.1,supply.gold);
+// Paving joins the sidewalk to the raised doorstep.
+cube(world,15.7,.15,24.15,10.0,.12,2.8,mat('#d9c8ad'),false);
+cube(world,19.8,.16,24.25,6.2,.14,6.2,mat('#e9ddc8'),false);
+for(let i=0;i<7;i++)cube(world,12.0+i*1.15,.24,24.15,.08,.025,2.6,mat('#c4b397'),false);
+
+// Empty, walkable ingredient shop interior with broad future-stock shelving.
+const ingredientRoom=new THREE.Group();ingredientRoom.position.set(20.5,0,11);scene.add(ingredientRoom);ingredientRoom.visible=true;
+const ingredientActor=new THREE.Group();ingredientRoom.add(ingredientActor);const ingredientAvatar=avatar.clone(true);ingredientActor.add(ingredientAvatar);ingredientActor.visible=false;
+const pantryFloor=mat('#e9dfc9'), pantryWall=mat('#f3ead8'), pantryShelf=mat('#987450'), pantryTrim=mat('#4d7f72');
+cube(ingredientRoom,0,-.18,0,24,.36,24,pantryFloor,false);
+for(let ix=0;ix<8;ix++)for(let iz=0;iz<8;iz++)cube(ingredientRoom,-10.5+ix*3,.035,-10.5+iz*3,2.92,.05,2.92,(ix+iz)%2?mat('#efe6d6') : mat('#e4dfd2'),false);
+cube(ingredientRoom,0,5,-12,24,10,.5,pantryWall);cube(ingredientRoom,-12,5,0,.5,10,24,pantryWall);cube(ingredientRoom,12,5,0,.5,10,24,pantryWall);
+for(const x of [-9.5,9.5])cube(ingredientRoom,x,5,12,5,10,.5,pantryWall);for(const x of [-1.4,1.4])cube(ingredientRoom,x,5,12,.55,10,.5,pantryWall);
+cube(ingredientRoom,0,7.45,0,24,.5,24,mat('#fffaf0'));
+for(const x of [-7,0,7]){cube(ingredientRoom,x,7.1,0,.34,.12,.34,supply.gold);const glow=new THREE.PointLight('#fff2db',1.8,20,2);glow.position.set(x,6.6,0);ingredientRoom.add(glow);}
+cube(ingredientRoom,0,.65,-11.68,23.6,1.3,.14,pantryTrim);
+label(ingredientRoom,'OPEN INGREDIENT PANTRY',0,8.8,11.68,12,.68,'#31685f','#fff1d2','800 38px "DM Sans", Arial');
+function emptyPantryRack(parent,x,z,w=7,rotateY=0){
+  const r=new THREE.Group();r.position.set(x,0,z);r.rotation.y=rotateY;parent.add(r);
+  for(const sx of [-w/2+.12,w/2-.12])cube(r,sx,2.15,0,.18,4.3,.7,pantryShelf);
+  for(const y of [.9,2.0,3.1,4.2])cube(r,0,y,.1,w,.16,.85,pantryShelf);
+}
+emptyPantryRack(ingredientRoom,-6.8,-10.3,7);emptyPantryRack(ingredientRoom,6.8,-10.3,7);
+emptyPantryRack(ingredientRoom,-10.3,-2,6,Math.PI/2);emptyPantryRack(ingredientRoom,10.3,2,6,Math.PI/2);
+function pantryCounter(parent,x,z,w,d){
+  for(const dx of [-w/2+.18,w/2-.18])for(const dz of [-d/2+.18,d/2-.18])cube(parent,x+dx,.4,z+dz,.16,.76,.16,pantryTrim);
+  cube(parent,x,.82,z,w,.16,d,pantryTrim);cube(parent,x,.94,z,w+.08,.12,d+.08,mat('#e4d3b5'));
+}
+pantryCounter(ingredientRoom,0,4.8,7,1.6);pantryCounter(ingredientRoom,-5,0,3.5,2.0);pantryCounter(ingredientRoom,5,0,3.5,2.0);
 
 // Flowerbeds, trees and small candy-colored garden details.
 function tree(x,z,s=1){const t=new THREE.Group();t.position.set(x,0,z);world.add(t);mesh(cylGeo,M.wood,t,0,1.5*s,0,.48*s,3*s,.48*s);ball(t,-.8*s,3.4*s,0,1.65*s,1.6*s,1.5*s,M.leaf);ball(t,.7*s,3.75*s,.2*s,1.7*s,1.75*s,1.55*s,M.leaf2);ball(t,0,4.75*s,-.15*s,1.5*s,1.45*s,1.5*s,M.leaf);}
 for(const [x,z,s] of [[-15,-24,1.2],[15,-23,1.2],[-25,-1,1],[26,-1,1.1],[-15,24,1.3],[15,25,1.15],[-29,20,.85],[29,22,.9]]) tree(x,z,s);
+for(const [x,z,s] of [[-39,-34,1.25],[40,-34,.82],[-42,12,1.35],[41,18,.95],[-36,43,.9],[39,44,1.3],[-35,-18,.85],[36,-18,1.15],[-42,23,1.05],[42,23,.82],[-31,7,.9],[35,7,1.15]])tree(x,z,s);
+function bush(x,z,s=1){ball(world,x-.46*s,.62*s,z,.75*s,.62*s,.62*s,M.leaf2);ball(world,x+.38*s,.58*s,z+.18*s,.7*s,.58*s,.72*s,M.leaf);ball(world,x,.82*s,z-.28*s,.66*s,.58*s,.62*s,M.leaf2);}
+for(const [x,z,s] of [[-32,-31,1],[-29,-29,.8],[32,-31,.9],[35,-29,1.05],[-34,5,.9],[33,5,.8],[-34,39,1],[34,40,1.15],[-27,28,.75],[29,-17,.9]])bush(x,z,s);
 function planter(x,z){cube(world,x,.36,z,2.5,.7,1.45,M.wood);cube(world,x,.73,z,2.25,.13,1.2,M.soil,false);for(let i=0;i<9;i++){const xx=x-1+i*.25;const zz=z+((i%2)*.35-.15);const stem=mesh(cylGeo,M.leaf,world,xx,1.05,zz,.06,.65,.06);ball(world,xx,1.43,zz,.22,.18,.22,[M.pink,M.gold,M.white,M.deepPink][i%4]);}}
-for(const [x,z] of [[-9,-4],[9,-4],[-14,5],[14,5],[-9,19],[9,19]]) planter(x,z);
-function bench(x,z,rot=0){const b=new THREE.Group();b.position.set(x,0,z);b.rotation.y=rot;world.add(b);for(const y of [.7,1,1.3])cube(b,0,y,0,2.3,.22,.3,M.wood);for(const xx of [-.78,.78]){cube(b,xx,.42,0,.18,.75,.5,M.dark);cube(b,xx,1.55,-.16,.18,1.1,.18,M.dark);}}
+for(const [x,z] of [[-14,-4],[14,-4],[-14,5],[14,5],[-9,19],[9,19]]) planter(x,z);
+function bench(x,z,rot=0){const b=new THREE.Group();b.position.set(x,0,z);b.rotation.y=rot;world.add(b);for(const xx of [-.7,-.35,0,.35,.7])cube(b,xx,.72,0,.3,.16,.34,M.wood);for(const y of [1.15,1.48,1.81])cube(b,0,y,-.19,2.15,.23,.16,M.wood);for(const xx of [-.86,.86]){cube(b,xx,.38,0,.16,.7,.5,M.dark);cube(b,xx,1.12,-.18,.18,1.45,.18,M.dark);cube(b,xx,1.76,0,.3,.15,.52,M.dark);}}
 bench(-12,9,.25);bench(12,11,-.2);bench(-12,-18,-.25);
+function trashcan(x,z){const b=new THREE.Group();b.position.set(x,0,z);world.add(b);mesh(cylGeo,mat('#4d5c58',.7,{metalness:.35}),b,0,.72,0,.52,1.35,.52);mesh(cylGeo,M.dark,b,0,1.42,0,.58,.16,.58);cube(b,0,1.08,.48,.42,.4,.08,M.dark,false);mesh(cylGeo,M.gold,b,0,.22,0,.57,.12,.57);}
+for(const [x,z] of [[-13.1,9],[13.1,14],[-13,-18],[13,41],[-38,9],[38,12]])trashcan(x,z);
+function hydrant(x,z){const h=new THREE.Group();h.position.set(x,0,z);world.add(h);mesh(cylGeo,M.red,h,0,.58,0,.36,1.05,.36);mesh(cylGeo,M.red,h,0,1.15,0,.55,.25,.55);mesh(cylGeo,M.red,h,0,.75,.42,.28,.3,.3);mesh(cylGeo,M.white,h,0,1.33,0,.24,.14,.24);}
+for(const [x,z] of [[-8,21],[8,-19]])hydrant(x,z);
 function lamp(x,z){const l=new THREE.Group();l.position.set(x,0,z);world.add(l);mesh(cylGeo,M.dark,l,0,2.5,0,.13,5,.13);mesh(cylGeo,M.dark,l,0,5.1,0,.9,.13,.16);ball(l,0,4.72,0,.48,.48,.48,M.gold);const glow=new THREE.PointLight('#ffe4a8',4,8,2);glow.position.set(0,4.7,0);l.add(glow);}
 for(const z of [-24,-12,0,12,24,36]){lamp(-9.1,z);lamp(9.1,z+4);}
 
@@ -252,20 +305,22 @@ mesh(capsuleGeo,coat,avatar,0,1.15,0,.72,.78,.62);
 cube(avatar,0,1.68,.28,.48,.22,.2,scarf);
 const limbs=[];for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.27,.68,0);avatar.add(leg);mesh(capsuleGeo,pants,leg,0,-.28,0,.28,.54,.3);cube(leg,0,-.68,.1,.43,.22,.64,shoes);limbs.push(leg);const arm=new THREE.Group();arm.position.set(side*.58,1.52,0);avatar.add(arm);mesh(capsuleGeo,coat,arm,0,-.37,0,.23,.5,.24);ball(arm,0,-.68,.02,.2,.21,.2,skin);limbs.push(arm);}
 
-// A complete, walkable candy-shop interior with a separate baking room.
-const interior=new THREE.Group();scene.add(interior);interior.visible=false;
+// Fully built, walk-through rooms share the town scene; doors never trigger a scene load.
+const interior=new THREE.Group();interior.position.set(0,0,-45);scene.add(interior);interior.visible=true;
 const shopActor=new THREE.Group();interior.add(shopActor);const shopAvatar=avatar.clone(true);shopActor.add(shopAvatar);shopActor.visible=false;
 const shopFloors=mat('#e9d7c3'), shopWall=mat('#fff0d9'), shopRose=mat('#d78da0'), shopWood=mat('#916247'), shopShelf=mat('#a57957'), shopGlass=mat('#b5dce1',.22,{metalness:.06}), shopGold=mat('#e2b65e',.42,{metalness:.2});
 cube(interior,0,-.2,0,24,.4,24,shopFloors,false);
-cube(interior,0,5,-12,24,10,.5,shopWall);
-cube(interior,12,5,0,.5,10,24,shopWall);
-// The front entry and the baking-space side door have real openings in the walls.
-for(const x of [-6.6,6.6])cube(interior,x,5,12,10.8,10,.5,shopWall);
-cube(interior,-12,5,3.4,.5,10,17.2,shopWall);
-cube(interior,-12,5,-9.9,.5,10,4.2,shopWall);
-cube(interior,0,10,0,24,.5,24,mat('#fff8eb'));
+// The rear opening leads directly into the baking room.
+cube(interior,-7,5,-12,10,10,.5,shopWall);cube(interior,7,5,-12,10,10,.5,shopWall);cube(interior,0,8.35,-12,4,3.3,.5,shopWall);
+cube(interior,12,5,0,.5,10,24,shopWall);cube(interior,-12,5,0,.5,10,24,shopWall);
+// Wide window bays remain open behind the storefront glass; only the door jambs are solid.
+for(const x of [-9.5,9.5])cube(interior,x,5,12,5,10,.5,shopWall);
+for(const x of [-1.7,1.7])cube(interior,x,5,12,1,10,.5,shopWall);
+cube(interior,0,8.0,0,24,.5,24,mat('#fff8eb'));
+for(let ix=0;ix<8;ix++)for(let iz=0;iz<8;iz++)cube(interior,-10.5+ix*3,.015,-10.5+iz*3,2.92,.025,2.92,(ix+iz)%2?mat('#f4e8d6'):mat('#eadcc9'),false);
+for(const x of [-7,0,7]){cube(interior,x,7.45,0,.32,.1,.32,shopGold);const glow=new THREE.PointLight('#fff0d5',1.8,19,2);glow.position.set(x,7.05,0);interior.add(glow);}
 // Rose wainscot, picture rail and warm ceiling trim make the shop feel finished.
-cube(interior,0,.65,-11.72,23.5,1.3,.12,shopRose,false);
+cube(interior,-7,.65,-11.72,9.5,1.3,.12,shopRose,false);cube(interior,7,.65,-11.72,9.5,1.3,.12,shopRose,false);
 cube(interior,11.72,.65,0,.12,1.3,23.5,shopRose,false);
 cube(interior,-11.72,.65,3.4,.12,1.3,17.0,shopRose,false);
 cube(interior,-11.72,.65,-9.9,.12,1.3,4.0,shopRose,false);
@@ -275,178 +330,156 @@ cube(interior,-11.63,1.35,3.4,.16,.12,17.0,shopGold,false);
 cube(interior,-11.63,1.35,-9.9,.16,.12,4.0,shopGold,false);
 label(interior,'A SWEET LITTLE START',0,8.1,-11.68,10,.95,'#fff8ec','#b94f70','800 46px "Playfair Display", Georgia');
 
-function candyShelf(parent,x,z,width=4,rotateY=0){
+function candyShelf(parent,x,z,width=5.2,rotateY=0){
   const rack=new THREE.Group();rack.position.set(x,0,z);rack.rotation.y=rotateY;parent.add(rack);
-  for(const sx of [-width/2+.12,width/2-.12])cube(rack,sx,2.5,0,.2,5,.72,shopWood);
-  for(const y of [1.1,2.3,3.5,4.65]){
-    cube(rack,0,y,.12,width,.17,1.0,shopShelf);
-    cube(rack,0,y+.14,.62,width,.08,.1,shopGold);
-    for(let j=0;j<5;j++){
-      const jx=-width*.39+j*width*.195;
-      mesh(cylGeo,shopGlass,rack,jx,y+.55,.2,.25,.65,.25);
-      mesh(cylGeo,shopGold,rack,jx,y+.89,.2,.27,.09,.27);
-      for(let k=0;k<3;k++)ball(rack,jx+(k-1)*.1,y+.43+(k%2)*.18,.43,.11,.11,.1,[M.pink,M.gold,M.mint,M.blue,M.deepPink][(j+k)%5]);
-    }
+  for(const sx of [-width/2+.12,width/2-.12])cube(rack,sx,2.55,0,.18,5.1,.72,shopWood);
+  for(const y of [.95,2.2,3.45,4.7]){
+    cube(rack,0,y,.12,width,.18,1.0,shopShelf);
+    cube(rack,0,y+.16,.62,width,.08,.1,shopGold);
   }
   return rack;
 }
-// Wall shelves behind the till, with rows of jars and wrapped sweets.
-candyShelf(interior,-7.0,-10.55,4.4);candyShelf(interior,0,-10.55,4.4);candyShelf(interior,7.0,-10.55,4.4);
-candyShelf(interior,10.55,-2.0,4.1,Math.PI/2);candyShelf(interior,-10.55,2.2,4.1,-Math.PI/2);
-// The welcoming counter and little brass register.
-cube(interior,0, .78,5.3,7.4,1.45,1.45,shopWood);
-cube(interior,0,1.57,5.3,7.8,.24,1.7,mat('#d8b78b'));
-for(const x of [-3.1,3.1])cube(interior,x,2.0,5.28,.14,.7,1.3,shopGold);
-cube(interior,0,2.08,4.86,.62,.72,.4,mat('#5d6654'));
-cube(interior,0,2.48,4.78,.84,.42,.18,mat('#87b8a4'));
-cube(interior,0,1.86,4.6,.92,.16,.65,shopGold);
-for(let i=0;i<4;i++)ball(interior,-.3+i*.2,1.96,4.32,.045,.045,.045,M.deepPink);
-label(interior,'CHECKOUT',0,3.1,4.55,2.3,.42,'#fff8eb','#725543','800 28px "DM Sans", Arial');
-// Three low display islands let the player browse the middle of the room.
-function candyTable(parent,x,z,r=1.35){
-  mesh(cylGeo,shopWood,parent,x,.16,z,r*.65,.22,r*.65);
-  mesh(cylGeo,shopGold,parent,x,.68,z,r,.16,r);
-  mesh(cylGeo,mat('#fff4df'),parent,x,.83,z,r*.97,.12,r*.97);
-  for(let i=0;i<9;i++){const a=i*Math.PI*2/9;const candy=ball(parent,x+Math.cos(a)*r*.58,1.08,z+Math.sin(a)*r*.58,.2,.18,.18,[M.pink,M.gold,M.mint,M.blue,M.deepPink][i%5]);}
-  for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5])ball(parent,x+Math.cos(a)*r*.25,1.1,z+Math.sin(a)*r*.25,.24,.2,.22,[M.gold,M.mint,M.pink,M.blue][Math.round(a*2/Math.PI)%4]);
+// Empty wall shelves, counters and roomy display islands leave space for future stock.
+candyShelf(interior,-6.8,-10.4,5.2);candyShelf(interior,6.8,-10.4,5.2);
+candyShelf(interior,10.45,-3.2,5.2,Math.PI/2);candyShelf(interior,-10.45,3.2,5.2,-Math.PI/2);
+cube(interior,0,.72,5.25,6.2,1.35,1.4,shopWood);cube(interior,0,1.45,5.25,6.5,.18,1.65,mat('#d8b78b'));
+function emptyDisplay(parent,x,z,w=3.6,d=1.8){
+  for(const dx of [-w/2+.18,w/2-.18])for(const dz of [-d/2+.18,d/2-.18])cube(parent,x+dx,.42,z+dz,.16,.78,.16,shopWood);
+  cube(parent,x,.88,z,w,.18,d,shopWood);cube(parent,x,.99,z,w+.08,.1,d+.08,mat('#d8b78b'));
 }
-candyTable(interior,-4,.1,1.3);candyTable(interior,4,.1,1.3);candyTable(interior,0,-4.2,1.25);
-// The little door is tucked into the back-left corner and leads to the baking space.
-const bakeDoor=new THREE.Group();bakeDoor.position.set(-11.62,0,-6.5);bakeDoor.rotation.y=Math.PI/2;interior.add(bakeDoor);
-cube(bakeDoor,0,2.35,0,2.75,4.7,.28,shopWood);
-cube(bakeDoor,0,2.38,.18,2.28,4.35,.12,mat('#719fa0'));
-cube(bakeDoor,0,3.25,.27,2.02,.12,.1,shopGold);
-cube(bakeDoor,0,1.0,.27,2.02,.12,.1,shopGold);
-ball(bakeDoor,.82,2.25,.35,.1,.1,.1,shopGold);
-cube(bakeDoor,0,4.92,.03,3.3,.62,.35,shopRose);
-label(bakeDoor,'BAKING SPACE',0,4.93,.25,3.0,.42,'#d78da0','#fff7e9','800 28px "DM Sans", Arial');
+emptyDisplay(interior,-5,0,3.6,1.8);emptyDisplay(interior,5,0,3.6,1.8);emptyDisplay(interior,0,-4.8,3.8,1.8);
+// The rear doorway opens directly into the blue baking room.
+const bakeDoor=new THREE.Group();bakeDoor.position.set(-2.15,0,-11.62);interior.add(bakeDoor);
+cube(bakeDoor,2.15,2.35,0,4.3,4.7,.28,shopWood);
+cube(bakeDoor,2.15,2.38,.18,3.82,4.35,.12,mat('#719fa0'));
+cube(bakeDoor,2.15,3.25,.27,3.55,.12,.1,shopGold);cube(bakeDoor,2.15,1.0,.27,3.55,.12,.1,shopGold);
+ball(bakeDoor,3.82,2.25,.35,.1,.1,.1,shopGold);
+cube(bakeDoor,2.15,4.92,.03,4.8,.62,.35,shopRose);
+label(bakeDoor,'BAKING SPACE',2.15,4.93,.25,4.3,.42,'#d78da0','#fff7e9','800 28px "DM Sans", Arial');
 
-// Bright ocean-blue workroom with marble-like tile and practical candy equipment.
-const bakery=new THREE.Group();scene.add(bakery);bakery.visible=false;
+// An empty, generously sized ocean-blue baking room behind the candy shop.
+const bakery=new THREE.Group();bakery.position.set(0,0,-69);scene.add(bakery);bakery.visible=true;
 const bakeryActor=new THREE.Group();bakery.add(bakeryActor);const bakeryAvatar=avatar.clone(true);bakeryActor.add(bakeryAvatar);bakeryActor.visible=false;
-const blueWall=mat('#4ba6b1'), blueTrim=mat('#287784'), blueTile=mat('#d7eeee',.23), ivoryTile=mat('#f5f2e8',.22), grout=mat('#9dbfc2'), steel=mat('#9ba9a5',.35,{metalness:.42}), copper=mat('#b8784f',.38,{metalness:.3});
-cube(bakery,0,-.18,0,20,.36,18,blueTile,false);
-for(let ix=0;ix<7;ix++)for(let iz=0;iz<6;iz++){
-  const x=-8.55+ix*2.85,z=-7.1+iz*2.84;
-  cube(bakery,x,.035,z,2.78,.055,2.77,(ix+iz)%2?ivoryTile:mat('#e5f0ec',.25),false);
-  if((ix+iz)%3===0){cube(bakery,x+.35,.067,z,.025,.012,1.65,grout,false);cube(bakery,x+.35,.067,z-.4,.8,.012,.025,grout,false);}
+const blueWall=mat('#4ba6b1'), blueTrim=mat('#287784'), blueTile=mat('#d7eeee',.23), ivoryTile=mat('#f5f2e8',.22), grout=mat('#9dbfc2');
+cube(bakery,0,-.18,0,24,.36,24,blueTile,false);
+for(let ix=0;ix<8;ix++)for(let iz=0;iz<8;iz++){
+  const x=-10.5+ix*3,z=-10.5+iz*3;
+  cube(bakery,x,.035,z,2.92,.055,2.92,(ix+iz)%2?ivoryTile:mat('#e5f0ec',.25),false);
 }
-// Walls split around the entry door; trim and windows keep the room bright.
-cube(bakery,0,4.1,-9,20,8.2,.5,blueWall);
-cube(bakery,-10,4.1,0,.5,8.2,18,blueWall);cube(bakery,10,4.1,0,.5,8.2,18,blueWall);
-for(const x of [-6.4,6.4])cube(bakery,x,4.1,9,7.2,8.2,.5,blueWall);
-cube(bakery,0,.65,-8.68,19.7,1.3,.14,blueTrim);
-cube(bakery,9.68,.65,0,.14,1.3,17.7,blueTrim);cube(bakery,-9.68,.65,0,.14,1.3,17.7,blueTrim);
-cube(bakery,0,8.25,0,20,.5,18,mat('#edf5ee'));
-for(const x of [-6.5,6.5]){
-  cube(bakery,x,5.7,-8.68,3.8,2.0,.12,shopWood);cube(bakery,x,5.7,-8.57,3.4,1.62,.1,shopGlass,false);
-  cube(bakery,x,5.7,-8.48,.08,1.7,.08,shopGold,false);
-  const light=new THREE.PointLight('#fff2d8',1.5,12,2);light.position.set(x,7.3,-5);bakery.add(light);
+// Turquoise tiled walls; the broad front opening aligns with the shop's rear door.
+cube(bakery,0,5,-12,24,10,.5,blueWall);cube(bakery,-12,5,0,.5,10,24,blueWall);cube(bakery,12,5,0,.5,10,24,blueWall);
+for(const x of [-7,7])cube(bakery,x,5,12,10,10,.5,blueWall);cube(bakery,0,8.4,12,4,3.2,.5,blueWall);
+cube(bakery,0,.65,-11.68,23.6,1.3,.14,blueTrim);
+cube(bakery,11.68,.65,0,.14,1.3,23.6,blueTrim);cube(bakery,-11.68,.65,0,.14,1.3,23.6,blueTrim);
+cube(bakery,0,9.85,0,24,.5,24,mat('#edf5ee'));
+for(const x of [-7,0,7]){cube(bakery,x,8.55,0,.34,.12,.34,shopGold);const glow=new THREE.PointLight('#fff4df',1.8,20,2);glow.position.set(x,8.1,0);bakery.add(glow);}
+label(bakery,'OPEN BAKING SPACE',0,8.8,11.68,10,.68,'#287784','#fff6e3','800 39px "DM Sans", Arial');
+// Empty counters and machine bays leave a clear central aisle for easy walking.
+function workCounter(parent,x,z,w,d){
+  for(const dx of [-w/2+.2,w/2-.2])for(const dz of [-d/2+.2,d/2-.2])cube(parent,x+dx,.43,z+dz,.18,.82,.18,blueTrim);
+  cube(parent,x,.9,z,w,.16,d,blueTrim);cube(parent,x,1.02,z,w+.08,.12,d+.08,mat('#dbe7e4',.25));
 }
-cube(bakery,0,2.35,8.72,2.9,4.65,.28,shopWood);
-cube(bakery,0,2.4,8.9,2.34,4.3,.12,mat('#378b99'));
-cube(bakery,0,4.15,8.99,2.08,.12,.08,shopGold);
-ball(bakery,.83,2.25,9.05,.1,.1,.1,shopGold);
-label(bakery,'SUGAR & SPICE BAKERY',0,7.25,-8.68,10,.78,'#287784','#fff6e3','800 43px "DM Sans", Arial');
-// Island worktables and a sturdy rack for trays of finished sweets.
-cube(bakery,-1.2,1.15,-.15,5.1,.3,2.5,steel);
-for(const x of [-3.2,.8])for(const z of [-.95,.65])cube(bakery,x,.55,z,.14,1.1,.14,blueTrim);
-cube(bakery,-1.2,1.36,-.15,5.25,.18,2.65,mat('#d5e2df',.25,{metalness:.22}));
-for(let i=0;i<6;i++)cube(bakery,-3.2+i*.8,1.49,-.15, .55,.05,1.2,mat(i%2?'#f2cdb8':'#fff0d6'),false);
-// Industrial mixer: teal motor housing, silver bowl, guard ring and mixing paddle.
-cube(bakery,-6.2,1.05,-2.3,2.2,1.8,1.8,blueTrim);
-cube(bakery,-6.2,2.15,-2.3,1.5,.48,1.25,mat('#438c98'));
-mesh(cylGeo,steel,bakery,-6.2,1.15,-1.0,.95,.9,.88);
-mesh(cylGeo,copper,bakery,-6.2,1.65,-1.0,1.0,.12,.94);
-mesh(cylGeo,steel,bakery,-6.2,2.25,-1.0,.12,1.0,.12);
-cube(bakery,-6.2,2.15,-.72,.14,.78,.14,steel);
-for(const x of [-6.9,-5.5])cube(bakery,x,.18,-2.3,.25,.36,.32,steel);
-cube(bakery,-6.65,2.2,-1.63,.28,.22,.12,M.gold,false);
-// Copper candy kettle with heat controls, bolted legs and a stirring arm.
-cube(bakery,4.7,.55,-3.0,2.5,.8,2.2,blueTrim);
-mesh(cylGeo,copper,bakery,4.7,1.55,-3.0,1.12,1.25,1.05);
-mesh(cylGeo,shopGold,bakery,4.7,2.16,-3.0,1.2,.15,1.13);
-mesh(cylGeo,mat('#d89563'),bakery,4.7,2.3,-3.0,.94,.12,.9);
-for(const x of [3.95,5.45])cube(bakery,x,.28,-3,.18,.55,.18,steel);
-mesh(cylGeo,steel,bakery,4.7,2.7,-3.0,.1,.75,.1);
-cube(bakery,4.7,3.05,-2.6,1.55,.18,.18,steel);
-for(const x of [4.0,4.7,5.4]){cube(bakery,x,1.0,-1.82,.28,.45,.06,M.gold);ball(bakery,x,1.0,-1.76,.08,.08,.05,M.deepPink);}
-label(bakery,'COOKING KETTLE',4.7,3.5,-2.65,3.4,.38,'#d9eeee','#287784','800 25px "DM Sans", Arial');
-// Cooling rack holds trays; jars and a candy-pulling roller fill the far side.
-for(const x of [6.5,9.0])for(const z of [-.3,5.2])cube(bakery,x,.15,z,.14,.3,.14,steel);
-for(const y of [1.3,2.65,4.0,5.35]){
-  cube(bakery,7.75,y,2.45,2.8,.14,5.7,steel);
-  for(let i=0;i<7;i++)ball(bakery,6.65+i*.36,y+.24,2.45,.14,.13,.14,[M.pink,M.gold,M.mint,M.blue][i%4]);
+workCounter(bakery,-7,-5,4.2,2.8);workCounter(bakery,-7,1.4,4.2,2.8);
+workCounter(bakery,7,-5,4.2,2.8);workCounter(bakery,7,1.4,4.2,2.8);
+workCounter(bakery,0,-9,10,1.6);
+// Empty wall shelving shows where future tools and ingredients can go.
+for(const x of [-10.5,10.5]){
+  for(const y of [1.6,3.1,4.6])cube(bakery,x,y,-9.2,1.1,.14,5.2,shopWood);
+  for(const y of [1.6,3.1,4.6])cube(bakery,x,y,9.0,1.1,.14,5.2,shopWood);
 }
-cube(bakery,4.0,1.08,4.9,2.0,1.5,1.7,blueTrim);
-mesh(cylGeo,steel,bakery,3.55,2.0,4.9,.32,1.35,.32);
-mesh(cylGeo,steel,bakery,4.42,2.0,4.9,.32,1.35,.32);
-for(const y of [1.45,2.0,2.55])cube(bakery,4.0,y,4.9,1.6,.1,1.2,shopGold);
-// Ingredients on wall shelves and two jars beside the mixer.
-for(const y of [3.2,4.4]){cube(bakery,0,y,-8.55,5.7,.14,.65,shopWood);for(let j=0;j<6;j++){const x=-2.45+j*.98;mesh(cylGeo,shopGlass,bakery,x,y+.42,-8.45,.25,.72,.25);mesh(cylGeo,shopGold,bakery,x,y+.81,-8.45,.27,.08,.27);ball(bakery,x,y+.43,-8.15,.13,.15,.12,[M.pink,M.gold,M.mint,M.blue][j%4]);}}
 
 // Collision volumes keep the player in the two rooms and clear of the fixtures.
 const shopObstacles=[
-  {x:0,z:-12,w:24,d:.5},{x:11.75,z:0,w:.5,d:24},{x:-12,z:3.4,w:.5,d:17.2},{x:-12,z:-9.9,w:.5,d:4.2},
-  {x:-6.6,z:12,w:10.8,d:.5},{x:6.6,z:12,w:10.8,d:.5},
-  {x:-7,z:-10.1,w:4.6,d:1.2},{x:0,z:-10.1,w:4.6,d:1.2},{x:7,z:-10.1,w:4.6,d:1.2},
-  {x:0,z:5.3,w:7.9,d:1.8},{x:-4,z:.1,w:3.0,d:3},{x:4,z:.1,w:3.0,d:3},{x:0,z:-4.2,w:2.9,d:2.9}
+  {x:-7,z:-12,w:10,d:.5},{x:7,z:-12,w:10,d:.5},{x:-12,z:0,w:.5,d:24},{x:12,z:0,w:.5,d:24},
+  {x:-9.5,z:12,w:5,d:.5},{x:9.5,z:12,w:5,d:.5},{x:-1.7,z:12,w:1,d:.5},{x:1.7,z:12,w:1,d:.5},
+  {x:-6.8,z:-10.4,w:5.4,d:1.1},{x:6.8,z:-10.4,w:5.4,d:1.1},
+  {x:-10.45,z:-3.2,w:1.1,d:5.4},{x:10.45,z:3.2,w:1.1,d:5.4},
+  {x:0,z:5.25,w:6.6,d:1.7},
+  {x:-5,z:0,w:3.7,d:1.9},{x:5,z:0,w:3.7,d:1.9},{x:0,z:-4.8,w:4,d:2}
 ];
 const bakeryObstacles=[
-  {x:0,z:-9,w:20,d:.5},{x:-10,z:0,w:.5,d:18},{x:10,z:0,w:.5,d:18},{x:-6.4,z:9,w:7.2,d:.5},{x:6.4,z:9,w:7.2,d:.5},
-  {x:-1.2,z:-.15,w:5.4,d:2.8},{x:-6.2,z:-2.3,w:2.6,d:2.2},{x:4.7,z:-3,w:2.7,d:2.5},{x:7.75,z:2.45,w:3,d:5.8},{x:4,z:4.9,w:2.3,d:2}
+  {x:0,z:-12,w:24,d:.5},{x:-12,z:0,w:.5,d:24},{x:12,z:0,w:.5,d:24},
+  {x:-9.5,z:12,w:5,d:.5},{x:9.5,z:12,w:5,d:.5},{x:-1.7,z:12,w:1,d:.5},{x:1.7,z:12,w:1,d:.5},
+  {x:-7,z:-5,w:4.3,d:2.9},{x:-7,z:1.4,w:4.3,d:2.9},{x:7,z:-5,w:4.3,d:2.9},{x:7,z:1.4,w:4.3,d:2.9},{x:0,z:-9,w:10.1,d:1.7},
+  {x:-10.5,z:-9.2,w:1.2,d:5.3},{x:10.5,z:-9.2,w:1.2,d:5.3},{x:-10.5,z:9,w:1.2,d:5.3},{x:10.5,z:9,w:1.2,d:5.3}
+];
+const ingredientObstacles=[
+  {x:0,z:-12,w:24,d:.5},{x:-12,z:0,w:.5,d:24},{x:12,z:0,w:.5,d:24},
+  {x:-9.5,z:12,w:5,d:.5},{x:9.5,z:12,w:5,d:.5},{x:-1.4,z:12,w:.55,d:.5},{x:1.4,z:12,w:.55,d:.5},
+  {x:-6.8,z:-10.3,w:7.1,d:1},{x:6.8,z:-10.3,w:7.1,d:1},
+  {x:-10.3,z:-2,w:1,d:6.2},{x:10.3,z:2,w:1,d:6.2},
+  {x:0,z:4.8,w:7.1,d:1.7},{x:-5,z:0,w:3.6,d:2.1},{x:5,z:0,w:3.6,d:2.1}
 ];
 
 // Collision volumes match the solid buildings and garden furniture.
 const obstacles=[];
 function obstacle(x,z,w,d){obstacles.push({x,z,w,d});}
-obstacle(0,-37,15,8);obstacle(-19,-11,10,7);obstacle(20,-8,10,7);obstacle(-20,11,9,6);obstacle(20.5,13,12.4,7.2);
+// Outer collision walls leave a wide centered opening at each customer entrance.
+obstacle(-11.72,-45,.6,24);obstacle(11.72,-45,.6,24);obstacle(0,-57,24,.6);
+obstacle(-9.5,-33,5,.5);obstacle(9.5,-33,5,.5);obstacle(-1.7,-33,1,.5);obstacle(1.7,-33,1,.5);
+obstacle(-19,-17,10,7);obstacle(20,-18,10,7);obstacle(-20,11,9,6);
+obstacle(8.78,12.35,.6,22.7);obstacle(32.22,12.35,.6,22.7);obstacle(20.5,1,24,.6);
+obstacle(11,23.7,5,.5);obstacle(30,23.7,5,.5);obstacle(19.05,23.7,.55,.5);obstacle(21.95,23.7,.55,.5);
 for(const [x,z] of [[-15,-24],[15,-23],[-25,-1],[26,-1],[-15,24],[15,25],[-29,20],[29,22]]) obstacle(x,z,2.3,2.3);
 for(const [x,z] of [[-9,-4],[9,-4],[-14,5],[14,5],[-9,19],[9,19]]) obstacle(x,z,2.6,1.5);
 for(const [x,z] of [[-12,9],[12,11],[-12,-18]]) obstacle(x,z,2.6,1.2);
 
 const shopLimbs=shopAvatar.children.slice(5), bakeryLimbs=bakeryAvatar.children.slice(5);
+const ingredientLimbs=ingredientAvatar.children.slice(5);
 let mode='outside'; let yaw=0; let camYaw=0; let dragging=false; let lastX=0; let walkTime=0; let ingredientToastUntil=0; const keys=new Set();
 const target=new THREE.Vector3();
+let cameraSnap=true;
 function updateCamera(dt){
   let actor=player,distance=10,height=4.4,lookAhead=0;
   if(mode==='inside'){actor=shopActor;distance=3.7;height=3.1;lookAhead=-2.0;}
   if(mode==='baking'){actor=bakeryActor;distance=3.1;height=2.7;lookAhead=-1.5;}
-  target.set(actor.position.x,1.35,actor.position.z);
+  if(mode==='ingredients'){actor=ingredientActor;distance=3.7;height=3.1;lookAhead=-1.5;}
+  actor.getWorldPosition(target);target.y=1.35;
   const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*distance,target.y+height,target.z+Math.cos(camYaw)*distance);
-  const blend=1-Math.exp(-(mode==='outside'?7:5)*dt);camera.position.lerp(desired,blend);camera.lookAt(target.x,1.1,target.z+lookAhead);
+  if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else{const blend=1-Math.exp(-(mode==='outside'?7:5)*dt);camera.position.lerp(desired,blend);}
+  camera.lookAt(target.x,1.1,target.z+lookAhead);
 }
 function nearestCandy(){return Math.hypot(player.position.x,player.position.z+31.7)<3.1;}
-function nearestIngredients(){return Math.hypot(player.position.x-20.5,player.position.z-17.45)<3.25;}
-function nearestBakeryDoor(){return Math.hypot(shopActor.position.x+10.35,shopActor.position.z+6.5)<2.25;}
-function nearestShopExit(){return Math.hypot(shopActor.position.x,shopActor.position.z-10.35)<2.35;}
-function nearestBakeryExit(){return Math.hypot(bakeryActor.position.x,bakeryActor.position.z-7.45)<2.15;}
+function nearestIngredients(){return Math.hypot(player.position.x-20.5,player.position.z-25.3)<3.0;}
+function nearestBakeryDoor(){return Math.hypot(shopActor.position.x,shopActor.position.z+10.3)<2.35;}
+function nearestShopExit(){return Math.hypot(shopActor.position.x,shopActor.position.z-10.1)<2.35;}
+function nearestBakeryExit(){return Math.hypot(bakeryActor.position.x,bakeryActor.position.z-10.1)<2.25;}
+function nearestIngredientExit(){return Math.hypot(ingredientActor.position.x,ingredientActor.position.z-10.1)<2.35;}
 function tryMove(dx,dz){const nx=player.position.x+dx,nz=player.position.z+dz;const radius=.55;const blocked=obstacles.some(o=>nx+radius>o.x-o.w/2&&nx-radius<o.x+o.w/2&&nz+radius>o.z-o.d/2&&nz-radius<o.z+o.d/2);if(!blocked){player.position.x=nx;player.position.z=nz;}}
 function setPrompt(show,text){prompt.hidden=!show;if(show)prompt.innerHTML=`<span class="key">E</span><span>${text}</span>`;}
+function animateDoor(door,open,done){
+  const start=performance.now(),from=door.rotation.y,to=open?(door===bakeDoor?Math.PI*.48:-Math.PI*.48):0,duration=420;
+  const frame=now=>{const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);door.rotation.y=from+(to-from)*ease;if(t<1)requestAnimationFrame(frame);else done();};
+  requestAnimationFrame(frame);
+}
 function transition(next){
-  if(mode==='transition')return;const previous=mode;mode='transition';setPrompt(false);fade.classList.add('show');
-  setTimeout(()=>{
-    world.visible=next==='outside';interior.visible=next==='inside';bakery.visible=next==='baking';
-    player.visible=next==='outside';shopActor.visible=next==='inside';bakeryActor.visible=next==='baking';
-    if(next==='outside'){player.position.set(0,0,-31.6);camYaw=0;}
-    if(next==='inside'){
-      if(previous==='baking')shopActor.position.set(-8.0,0,-4.4);else shopActor.position.set(0,0,8.2);
-      camYaw=0;
+  if(mode==='transition')return;const previous=mode;mode='transition';setPrompt(false);
+  const door=previous==='outside'?(next==='inside'?shopFrontDoor:supplyFrontDoor):(previous==='inside'?(next==='baking'||next==='inside'?bakeDoor:shopFrontDoor):previous==='baking'?bakeDoor:supplyFrontDoor);
+  const opening=(previous==='outside'&&next!=='outside')||(previous==='inside'&&next==='baking');
+  animateDoor(door,opening,()=>{
+    world.visible=true;interior.visible=true;bakery.visible=true;ingredientRoom.visible=true;
+    player.visible=next==='outside';shopActor.visible=next==='inside';bakeryActor.visible=next==='baking';ingredientActor.visible=next==='ingredients';
+    if(next==='outside'){
+      if(previous==='ingredients')player.position.set(20.5,0,26.4);else player.position.set(0,0,-31.6);
     }
-    if(next==='baking'){bakeryActor.position.set(0,0,5.7);camYaw=0;}
-    mode=next;
-    setTimeout(()=>fade.classList.remove('show'),60);
-  },430);
+    if(next==='inside'){
+      if(previous==='baking')shopActor.position.set(0,0,-8.2);else shopActor.position.set(0,0,7.6);
+    }
+    if(next==='baking')bakeryActor.position.set(0,0,7.6);
+    if(next==='ingredients')ingredientActor.position.set(0,0,7.6);
+    camYaw=0;mode=next;cameraSnap=true;
+  });
 }
 addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
   keys.add(e.key.toLowerCase());
   if(e.key.toLowerCase()!=='e')return;
   if(mode==='outside'&&nearestCandy())transition('inside');
-  else if(mode==='outside'&&nearestIngredients())ingredientToastUntil=Date.now()+2600;
+  else if(mode==='outside'&&nearestIngredients())transition('ingredients');
   else if(mode==='inside'&&nearestBakeryDoor())transition('baking');
   else if(mode==='inside'&&nearestShopExit())transition('outside');
   else if(mode==='baking'&&nearestBakeryExit())transition('inside');
+  else if(mode==='ingredients'&&nearestIngredientExit())transition('outside');
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);});
@@ -472,16 +505,19 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   if(mode==='outside'){
     moveActor(player,avatar,limbs,dt,obstacles,{minX:-32,maxX:32,minZ:-40,maxZ:35},6.1);
     if(nearestCandy())setPrompt(true,'Enter Candy Shop');
-    else if(nearestIngredients())setPrompt(true,Date.now()<ingredientToastUntil?'Our pantry is getting ready!':'Browse Ingredients');
+    else if(nearestIngredients())setPrompt(true,'Enter Ingredient Shop');
     else setPrompt(false,'');
   }else if(mode==='inside'){
-    moveActor(shopActor,shopAvatar,shopLimbs,dt,shopObstacles,{minX:-10.75,maxX:10.75,minZ:-10.7,maxZ:10.7},4.5);
+    moveActor(shopActor,shopAvatar,shopLimbs,dt,shopObstacles,{minX:-10.75,maxX:10.75,minZ:-10.75,maxZ:10.75},4.5);
     if(nearestBakeryDoor())setPrompt(true,'Enter Baking Space');
     else if(nearestShopExit())setPrompt(true,'Return Outside');
     else setPrompt(false,'');
   }else if(mode==='baking'){
-    moveActor(bakeryActor,bakeryAvatar,bakeryLimbs,dt,bakeryObstacles,{minX:-8.8,maxX:8.8,minZ:-7.8,maxZ:7.8},3.9);
+    moveActor(bakeryActor,bakeryAvatar,bakeryLimbs,dt,bakeryObstacles,{minX:-10.7,maxX:10.7,minZ:-10.7,maxZ:10.7},3.9);
     if(nearestBakeryExit())setPrompt(true,'Return to Candy Shop');else setPrompt(false,'');
+  }else if(mode==='ingredients'){
+    moveActor(ingredientActor,ingredientAvatar,ingredientLimbs,dt,ingredientObstacles,{minX:-10.7,maxX:10.7,minZ:-10.7,maxZ:10.7},4.2);
+    if(nearestIngredientExit())setPrompt(true,'Return Outside');else setPrompt(false,'');
   }else setPrompt(false,'');
   updateCamera(dt);renderer.render(scene,camera);
 }

@@ -288,45 +288,163 @@ const headGeo = cached('head', () => {
   g.computeVertexNormals();
   return g;
 });
+// The crown of each snug hat as an ellipsoid (centre, radii) and the height of its brim.
+const HAT_SHELL = {
+  horseCap: { c: V(0, -0.04, -0.02), r: V(HR.x * 1.2, HR.y * 1.16, HR.z * 1.2), brim: 0.08 },
+  beanie: { c: V(0, 0.03, -0.01), r: V(HR.x * 1.2, HR.y * 1.24, HR.z * 1.2), brim: 0.16 },
+};
+// Hair under a hat: anything above the brim is pressed in beneath the crown, so the hair
+// comes out from under the hat instead of poking through it.
+const tuckCache = new Map();
+function tuckUnderHat(geo, hatId) {
+  const shell = HAT_SHELL[hatId]; if (!shell) return geo;
+  const key = `${geo.uuid}|${hatId}`;
+  if (tuckCache.has(key)) return tuckCache.get(key);
+  const g = geo.clone(), p = g.attributes.position, { c, r, brim } = shell, inside = 0.94;
+  for (let i = 0; i < p.count; i++) {
+    const dx = p.getX(i) - c.x, dy = p.getY(i) - c.y, dz = p.getZ(i) - c.z;
+    const k = Math.hypot(dx / r.x, dy / r.y, dz / r.z);
+    if (k <= inside) continue;
+    const w = THREE.MathUtils.smoothstep(p.getY(i), brim - 0.16, brim + 0.02); // fades out below the brim
+    const f = THREE.MathUtils.lerp(1, inside / k, w);
+    p.setXYZ(i, c.x + dx * f, c.y + dy * f, c.z + dz * f);
+  }
+  g.computeVertexNormals();
+  tuckCache.set(key, g);
+  return g;
+}
 function buildHair(head, look) {
   const hat = HATS.includes(look.accessory);
   const tones = { a: m(look.hairColor, 0.48), b: m(tint(look.hairColor, 0.09), 0.45), c: m(shade(look.hairColor, 0.8), 0.5), tie: m(look.accessoryColor, 0.5) };
   for (const p of hairParts(look.hair)) {
     if (hat && p.top) continue;
-    add(p.geo, tones[p.tone], head);
+    add(hat ? tuckUnderHat(p.geo, look.accessory) : p.geo, tones[p.tone], head);
   }
 }
 
-// A friendly cartoon pony head (not any team's logo) for the ball cap.
+// An original fiery horse-head emblem for the ball cap: a sleek head facing right with a
+// mane of flame-like locks streaming back, in the spirit of a team crest.
 const horseShape = (() => {
   const s = new THREE.Shape();
-  s.moveTo(0.18, 0);
-  s.bezierCurveTo(0.05, 0.25, 0.08, 0.55, 0.22, 0.78);   // back of the neck
-  s.quadraticCurveTo(0.3, 0.92, 0.4, 0.96);
-  s.lineTo(0.44, 1.14); s.lineTo(0.53, 0.97);              // ear
-  s.bezierCurveTo(0.68, 0.94, 0.82, 0.8, 0.95, 0.6);        // forehead
-  s.quadraticCurveTo(1.04, 0.46, 0.96, 0.38);               // nose
-  s.quadraticCurveTo(0.86, 0.3, 0.7, 0.4);                  // chin
-  s.bezierCurveTo(0.6, 0.38, 0.55, 0.2, 0.62, 0);           // throat
-  s.closePath();
+  s.moveTo(0.2, 0);                                         // back of the neck, flaring out
+  s.lineTo(0.58, 0);                                        // base of the neck
+  s.bezierCurveTo(0.53, 0.14, 0.56, 0.26, 0.66, 0.3);       // throat to jaw
+  s.quadraticCurveTo(0.78, 0.27, 0.86, 0.3);                // under the jaw
+  s.quadraticCurveTo(0.92, 0.31, 0.95, 0.36);               // chin
+  s.lineTo(0.9, 0.39);                                      // mouth
+  s.quadraticCurveTo(0.98, 0.4, 1.0, 0.47);                 // upper lip
+  s.quadraticCurveTo(1.0, 0.55, 0.93, 0.58);                // nose
+  s.bezierCurveTo(0.85, 0.62, 0.76, 0.72, 0.68, 0.8);       // nose bridge
+  s.quadraticCurveTo(0.63, 0.86, 0.64, 0.92);               // brow
+  s.lineTo(0.62, 1.06);                                     // ear tip
+  s.quadraticCurveTo(0.54, 0.98, 0.5, 0.88);                // back of the ear
+  s.bezierCurveTo(0.4, 0.78, 0.28, 0.48, 0.2, 0);           // back of the neck
   return s;
 })();
 const maneShape = (() => {
   const s = new THREE.Shape();
-  s.moveTo(0.2, 0.05);
-  s.bezierCurveTo(0.0, 0.3, 0.02, 0.62, 0.22, 0.88);
-  s.quadraticCurveTo(0.3, 0.95, 0.36, 0.93);
-  s.quadraticCurveTo(0.14, 0.7, 0.2, 0.5); s.quadraticCurveTo(0.1, 0.4, 0.2, 0.3); s.quadraticCurveTo(0.12, 0.2, 0.26, 0.05);
-  s.closePath();
+  s.moveTo(0.5, 0.9);
+  s.quadraticCurveTo(0.3, 1.02, 0.04, 0.96);   // flame 1
+  s.quadraticCurveTo(0.24, 0.88, 0.3, 0.78);
+  s.quadraticCurveTo(0.14, 0.78, -0.04, 0.66); // flame 2
+  s.quadraticCurveTo(0.16, 0.62, 0.24, 0.56);
+  s.quadraticCurveTo(0.1, 0.5, -0.02, 0.36);   // flame 3
+  s.quadraticCurveTo(0.12, 0.34, 0.2, 0.28);
+  s.quadraticCurveTo(0.1, 0.2, 0.06, 0.06);    // flame 4
+  s.quadraticCurveTo(0.16, 0.1, 0.24, 0.1);
+  s.bezierCurveTo(0.3, 0.42, 0.37, 0.7, 0.5, 0.9);
   return s;
 })();
+// A fierce almond eye, slanting down toward the nose.
+const eyeShape = (() => { const s = new THREE.Shape(); s.moveTo(0.56, 0.75); s.quadraticCurveTo(0.66, 0.63, 0.75, 0.7); s.quadraticCurveTo(0.66, 0.8, 0.56, 0.75); return s; })();
+const dotShape = (x, y, rx, ry) => { const s = new THREE.Shape(); s.absellipse(x, y, rx, ry, 0, Math.PI * 2); return s; };
+// Wrap a flat emblem layer onto the cap's crown so it lies flush like embroidery.
+// u/v are the emblem's own units; `lift` raises the layer just above the fabric.
+const LOGO = { size: 0.4, theta: 0.9, ox: -0.5, oy: -0.52 };
+// Split triangles across their longest edge until no edge is longer than `max`.
+function subdivide(g, max) {
+  const src = g.attributes.position.array, stack = [], out = [];
+  for (let t = 0; t < src.length; t += 9) stack.push([[src[t], src[t + 1]], [src[t + 3], src[t + 4]], [src[t + 6], src[t + 7]]]);
+  const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  while (stack.length) {
+    const [a, b, c] = stack.pop(), e = [d(a, b), d(b, c), d(c, a)], i = e.indexOf(Math.max(...e));
+    if (e[i] <= max) { out.push(a[0], a[1], 0, b[0], b[1], 0, c[0], c[1], 0); continue; }
+    const [p, q, r] = i === 0 ? [a, b, c] : i === 1 ? [b, c, a] : [c, a, b], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    stack.push([p, mid, r], [mid, q, r]);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return geo;
+}
+// Push a polygon's points outward by d (for the border round the emblem).
+function offsetPolygon(pts, d) {
+  if (THREE.ShapeUtils.isClockWise(pts)) pts = [...pts].reverse();
+  const n = pts.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+    const e1 = new THREE.Vector2(p1.x - p0.x, p1.y - p0.y).normalize(), e2 = new THREE.Vector2(p2.x - p1.x, p2.y - p1.y).normalize();
+    const nrm = new THREE.Vector2(e1.y + e2.y, -(e1.x + e2.x)); // outward for counter-clockwise points
+    const l = nrm.length() || 1; nrm.divideScalar(l);
+    const k = Math.min(2.5, 1 / Math.max(0.3, nrm.dot(new THREE.Vector2(e1.y, -e1.x))));
+    out.push(new THREE.Vector2(p1.x + nrm.x * d * k, p1.y + nrm.y * d * k));
+  }
+  return out;
+}
+function stitchedLayer(key, shape, outline, lift, border = 0.045) {
+  return cached(`logo|${key}`, () => {
+    // Flat layer, split into small triangles so it can bend over the crown without dipping under it.
+    // An outline layer is the shape grown outward by `border`, for the stitched edge.
+    const flat = outline ? new THREE.ShapeGeometry(new THREE.Shape(offsetPolygon(shape.getPoints(16), border)), 1) : new THREE.ShapeGeometry(shape, 16);
+    const g = subdivide(flat.toNonIndexed(), 0.1);
+    const p = g.attributes.position, { c, r } = HAT_SHELL.horseCap, n = V(0, 0, 0);
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getY(i); }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    for (let i = 0; i < p.count; i++) {
+      const u = (p.getX(i) + LOGO.ox) * LOGO.size, v = (p.getY(i) + LOGO.oy) * LOGO.size;
+      const theta = LOGO.theta - v / r.y, phi = u / (r.x * Math.sin(LOGO.theta));
+      const x = r.x * Math.sin(theta) * Math.sin(phi), y = r.y * Math.cos(theta), z = r.z * Math.sin(theta) * Math.cos(phi);
+      n.set(x / (r.x * r.x), y / (r.y * r.y), z / (r.z * r.z)).normalize();
+      const out = lift;
+      p.setXYZ(i, c.x + x + n.x * out, c.y + y + n.y * out, c.z + z + n.z * out);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+}
+// Embroidery thread: fine diagonal satin-stitch lines over the emblem colours.
+let threadTex = null;
+const threadMats = new Map();
+function threadMat(color) {
+  if (!threadTex) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 64, 64);
+    x.strokeStyle = 'rgba(0,0,0,0.16)'; x.lineWidth = 3;
+    for (let k = -64; k < 128; k += 8) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 64, 64); x.stroke(); }
+    threadTex = new THREE.CanvasTexture(cv); threadTex.wrapS = threadTex.wrapT = THREE.RepeatWrapping; threadTex.repeat.set(9, 9); threadTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  // Drawn like a decal: each layer is painted over the cap in order (renderOrder) and doesn't
+  // write depth, so the layers never fight each other; the cap's depth still hides it from behind.
+  if (!threadMats.has(color)) threadMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.62, map: threadTex, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+  return threadMats.get(color);
+}
 function buildHorseCap(head, look) {
   const capColor = look.accessoryColor, cap = m(capColor, 0.75);
-  const navy = capColor === '#24325f', orange = capColor === '#f26a2e';
-  const horseColor = navy ? '#f26a2e' : orange ? '#24325f' : isLight(capColor) ? '#5b3a2a' : '#ffffff';
-  const edge = navy || orange ? '#ffffff' : shade(capColor, 0.7);
+  // Team colours: an orange horse with a navy mane on a navy cap; navy and orange on any other.
+  const navy = capColor === '#24325f';
+  const horseColor = navy ? '#f26a2e' : '#24325f', maneColor = navy ? '#1a2547' : '#f26a2e', edge = '#ffffff';
   const crown = cached('capCrown', () => { const g = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, 1.42); g.scale(HR.x * 1.2, HR.y * 1.16, HR.z * 1.2); return g; });
   add(crown, cap, head, 0, -0.04, -0.02);
+  // Six stitched panel seams running up to the button.
+  const seam = m(shade(capColor, 0.78), 0.8);
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2 + Math.PI / 6;
+    const g = cached(`capSeam${k}`, () => {
+      const { c, r } = HAT_SHELL.horseCap, pts = [];
+      for (let j = 0; j <= 12; j++) { const th = 0.06 + j / 12 * 1.3; pts.push(V(c.x + r.x * 1.004 * Math.sin(th) * Math.sin(a), c.y + r.y * 1.004 * Math.cos(th), c.z + r.z * 1.004 * Math.sin(th) * Math.cos(a))); }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.008, 4, false);
+    });
+    add(g, seam, head).castShadow = false;
+  }
   // Seams and the top button.
   sph(head, 0, HR.y * 1.16 - 0.03, -0.02, 0.06, 0.04, 0.06, m(shade(capColor, 0.85), 0.7));
   // Curved bill.
@@ -339,14 +457,19 @@ function buildHorseCap(head, look) {
     return g;
   });
   const b = add(bill, cap, head, 0, 0.17, 0.5); b.rotation.x = 0.1;
-  // The pony emblem on the front panel.
-  const emblem = new THREE.Group(); emblem.position.set(0, 0.47, 0.645); emblem.rotation.x = -0.5; head.add(emblem);
-  const S = 0.4, ox = -0.2, oy = -0.2;
-  const outline = add(cached('ponyOutline', () => extrude(horseShape, 0.01, 0.05, 0.006)), m(edge, 0.6), emblem, ox, oy, 0, S, S, 1);
-  outline.castShadow = false;
-  add(cached('ponyHead', () => extrude(horseShape, 0.02, 0.004)), m(horseColor, 0.5), emblem, ox, oy, 0.035, S, S, 1).castShadow = false;
-  add(cached('ponyMane', () => extrude(maneShape, 0.02, 0.004)), m(edge, 0.5), emblem, ox, oy, 0.05, S, S, 1).castShadow = false;
-  sph(emblem, ox + 0.72 * S, oy + 0.7 * S, 0.06, 0.022, 0.022, 0.01, m(edge === '#ffffff' ? '#ffffff' : '#2a1e1c', 0.4));
+  // The horse emblem, embroidered flat onto the front panel: a white border, the head,
+  // the flaming mane, then the eye and nostril on top.
+  const layers = [
+    [stitchedLayer('edgeHead', horseShape, true, 0.002), edge],
+    [stitchedLayer('edgeMane', maneShape, true, 0.002), edge],
+    [stitchedLayer('head', horseShape, false, 0.004), horseColor],
+    [stitchedLayer('maneLine', maneShape, true, 0.005, 0.022), edge],
+    [stitchedLayer('mane', maneShape, false, 0.006), maneColor],
+    [stitchedLayer('eye', eyeShape, false, 0.008), '#ffffff'],
+    [stitchedLayer('pupil', dotShape(0.68, 0.71, 0.02, 0.022), false, 0.01), '#1d1a2e'],
+    [stitchedLayer('nostril', dotShape(0.955, 0.5, 0.022, 0.016), false, 0.008), shade(horseColor, 0.55)],
+  ];
+  layers.forEach(([g, color], i) => { const o = add(g, threadMat(color), head); o.castShadow = false; o.receiveShadow = true; o.renderOrder = 1 + i; });
 }
 function buildAccessory(head, look) {
   const c = m(look.accessoryColor, 0.5), cd = m(shade(look.accessoryColor, 0.8), 0.5);

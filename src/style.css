@@ -56,3 +56,7 @@ canvas { width: 100%; height: 100%; display: block; outline: none; }
 @keyframes rise { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-34px); } }
 @media (max-width: 1100px) { .controls { display: none; } }
 @media (max-width: 760px) { .goals { display: none; } .slot { width: 62px; } }
+.music-toggle { position: absolute; z-index: 12; left: 18px; bottom: 16px; min-width: 42px; height: 42px; padding: 0 12px; border-radius: 999px; border: 2px solid rgba(255,255,255,.85); background: rgba(255,250,245,.9); color: #c2456b; font: 800 18px "Fredoka", "DM Sans", system-ui, sans-serif; box-shadow: 0 6px 18px rgba(89,58,59,.18); cursor: pointer; }
+.music-toggle.off { color: #a08790; font-size: 14px; }
+.music-toggle:hover { background: #fff; }
+@media (max-width: 900px) { body.menu-open .music-toggle { bottom: auto; top: 12px; } }

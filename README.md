@@ -11,6 +11,7 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 - **Drag the mouse** to look around, **scroll** to zoom
 - Doors open as you walk up. Step inside and the roof and front wall lift away so you can see the room
 - **G** shows the collision boxes, drawn at the hero's height
+- A quiet background track ("Candy Shop Morning") loops while you play. It starts on your first click or key press; turn it off with the **♪** button (bottom left) or **M**, and the game remembers your choice
 - **Esc** (or **Menu**, bottom right) pauses. From there you can change your look, start a new game or return to the title screen
 - Your progress and character save automatically in the browser. The title screen offers **Continue** when a save exists
 
@@ -91,4 +92,4 @@ npm run dev
 
 Create the production build with `npm run build`. GitHub Actions deploys `dist/` to GitHub Pages whenever `main` changes.
 
-The town, buildings, props and characters are all original procedural Three.js geometry, and the sounds are synthesized in the browser. The only download is the Fredoka font from Google Fonts, used by the menus; the game falls back to a system font without it.
+The town, buildings, props and characters are all original procedural Three.js geometry, the sound effects are synthesized in the browser, and the background music is `src/assets/candy-shop-morning.mp3`. The only download is the Fredoka font from Google Fonts, used by the menus; the game falls back to a system font without it.

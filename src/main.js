@@ -10,6 +10,7 @@ import {
 import { decorateTown } from './decor.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK } from './character.js';
 import { createMenus } from './menu.js';
+import { setupMusic } from './music.js';
 import * as Econ from './economy.js';
 import { renderHud, toast, floatCoins, SOUNDS } from './hud.js';
 
@@ -613,6 +614,7 @@ const menus = createMenus({
   },
 });
 document.querySelector('#reset').addEventListener('click', e => { e.currentTarget.blur(); menus.pause(); });
+const music = setupMusic(document.querySelector('#music-toggle'));
 addEventListener('beforeunload', () => Econ.save(state));
 
 // ---------------------------------------------------------------------------
@@ -815,7 +817,7 @@ if (import.meta.env.DEV) {
     teleport(x, z, yaw = camYaw) { player.position.set(x, groundAt(x, z), z); camYaw = yaw; cameraSnap = true; },
     look(yaw) { camYaw = yaw; cameraSnap = true; },
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
-    get state() { return state; }, customers, interact, resetGame, changed, menus,
+    get state() { return state; }, customers, interact, resetGame, changed, menus, music,
     speed(n) { timeScale = n; },
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
   };

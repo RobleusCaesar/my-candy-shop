@@ -29,6 +29,7 @@ export const ITEMS = {
   chocolateBar: { name: 'Chocolate bar', plural: 'Chocolate bars', sellPrice: 8 },
   gummyBag: { name: 'Bag of gummy bears', plural: 'Gummy bags', sellPrice: 15 },
   lollipop: { name: 'Lollipop', plural: 'Lollipops', sellPrice: 3 },
+  flowers: { name: 'Bunch of flowers', plural: 'Flowers', sellPrice: 6 }, // picked around town, sold as bouquets
 };
 
 export const RECIPES = {
@@ -96,7 +97,9 @@ export const UPGRADES = {
 
 export const RULES = {
   startCoins: 10,       // enough for three chocolate + three sugar, with a dollar left
-  inventoryCap: 20,     // total items the hero can carry
+  bagStart: 10,         // things the hero can carry at first...
+  bagPerMachine: 5,     // ...plus this many for each candy machine bought...
+  bagMax: 30,           // ...up to this many
   pantryCap: 40,        // the two storage shelves in the bakery (20 each)
   shelfMax: { chocolate: 7, sugar: 7, gelatin: 6, gumballs: 6, ...Object.fromEntries(COLOR_IDS.map(id => [id, 5])) },
   restockSeconds: 30,   // each ingredient shelf refills one unit this often
@@ -104,6 +107,10 @@ export const RULES = {
   gummySlots: 4,        // gummy bear shelf
   lollySlots: 8,        // each lollipop stand
   saleSeconds: [75, 140], // a displayed candy sells about this long after it is put out (marketing makes it sooner)
+  flowerSlots: 12,      // bouquets on the flower shop's bucket stands
+  flowerSale: [45, 100], // a bouquet sells about this long after it is put out
+  flowerRegrow: 90,     // seconds for a picked flower patch to bloom again
+  starterBouquets: 4,   // bouquets the bucket stands come with
 };
 
 const SAVE_KEY = 'my-candy-shop.save.v1';
@@ -115,7 +122,7 @@ export function newState(profile = null) {
     day: 1,               // day counter (daynight.js)
     clock: 0,             // seconds since 6 AM of the current day
     coins: RULES.startCoins,
-    inv: { chocolate: 0, sugar: 0, gelatin: 0, gumballs: 0, ...zeroes(COLOR_IDS), chocolateBar: 0, gummyBag: 0, lollipop: 0 },
+    inv: zeroes(Object.keys(ITEMS)), // how many of each item the hero is carrying
     bags: [],             // colours of each gummy bag being carried (same order as inv.gummyBag)
     lollies: [],          // colour of each lollipop being carried (same order as inv.lollipop)
     pantry: zeroes(Object.keys(ITEMS)), // things put away on the bakery shelves
@@ -132,6 +139,8 @@ export function newState(profile = null) {
     display: [],          // [{ sellIn }] chocolate bars on display
     gummyDisplay: [],     // [{ sellIn, colors, kind: 'gummy' }] bags on the gummy shelf
     lollyDisplay: [],     // [{ sellIn, color, stand, kind: 'lolly' }] lollipops on the two stands
+    flowerDisplay: [],    // [{ sellIn, slot }] bouquets on the flower shop's bucket stands
+    patches: {},          // flower patch id → seconds until it blooms again (missing = in bloom)
     selling: 0,           // bars a customer has picked up but not paid for yet
     sellingGummy: [],     // colours of bags a customer is carrying to the checkout
     sellingLolly: [],     // { color, stand } of lollipops on their way to the checkout
@@ -141,7 +150,10 @@ export function newState(profile = null) {
 }
 
 export const carried = s => Object.values(s.inv).reduce((a, b) => a + b, 0);
-export const spaceLeft = s => RULES.inventoryCap - carried(s);
+// The bag grows with the candy shop: 10 at first, 5 more for each machine bought, 30 at most.
+export const MACHINES = ['lollipopMachine', 'gummyMachine']; // new candy machines go here too
+export const bagSize = s => Math.min(RULES.bagMax, RULES.bagStart + RULES.bagPerMachine * MACHINES.filter(id => s.owned[id]).length);
+export const spaceLeft = s => bagSize(s) - carried(s);
 const fail = reason => ({ ok: false, reason });
 
 export function buy(s, item) {
@@ -253,12 +265,40 @@ export function businessLock(s) {
   return null;
 }
 
+// Flowers: pick them around town, put them out as bouquets, a customer buys each one.
+const saleIn = ([a, b], s) => (a + Math.random() * (b - a)) / salePace(s);
+export function pickFlowers(s, id) {
+  if (s.patches[id] > 0) return fail(`These flowers are growing back — ready in ${Math.ceil(s.patches[id])}s`);
+  if (spaceLeft(s) <= 0) return fail('Your bag is full');
+  s.inv.flowers += 1; s.patches[id] = RULES.flowerRegrow;
+  return { ok: true };
+}
+export function growFlowers(s, dt) {
+  for (const id in s.patches) if ((s.patches[id] -= dt) <= 0) delete s.patches[id];
+}
+const freeSlot = s => { const used = new Set(s.flowerDisplay.map(d => d.slot)); for (let i = 0; i < RULES.flowerSlots; i++) if (!used.has(i)) return i; return -1; };
+function addBouquet(s) { const slot = freeSlot(s); if (slot < 0) return false; s.flowerDisplay.push({ sellIn: saleIn(RULES.flowerSale, s), slot }); return true; }
+export function stockFlowers(s) {
+  if (!s.owned.fl_buckets) return fail('Add the flower bucket stands first (fix-up plan by the door)');
+  if (s.inv.flowers < 1) return fail('Pick flowers around town first — look for blooming patches and pots');
+  let n = 0;
+  while (s.inv.flowers > 0 && addBouquet(s)) { s.inv.flowers -= 1; n++; }
+  return n ? { ok: true, n } : fail('The stands are full — wait for customers');
+}
+export function sellBouquet(s, entry) {
+  const i = s.flowerDisplay.indexOf(entry); if (i >= 0) s.flowerDisplay.splice(i, 1);
+  const price = ITEMS.flowers.sellPrice;
+  s.coins += price; s.earned += price; s.sold += 1;
+  return price;
+}
+
 export function buyUpgrade(s, id) {
   const u = UPGRADES[id];
   if (s.owned[id]) return fail(`You already own the ${u.name}`);
   if (BUSINESSES[id]) { const lock = businessLock(s); if (lock) return fail(lock); }
   if (s.coins < u.price) return fail(`The ${u.name} costs $${u.price} — keep selling to save up`);
   s.coins -= u.price; s.owned[id] = true;
+  if (id === 'fl_buckets') for (let i = 0; i < RULES.starterBouquets; i++) addBouquet(s);
   return { ok: true };
 }
 
@@ -449,7 +489,8 @@ export function save(s) {
   const display = [...s.display.map(d => ({ sellIn: d.sellIn })), ...Array.from({ length: s.selling }, () => ({ sellIn: 0 }))];
   const gummyDisplay = [...s.gummyDisplay, ...s.sellingGummy.map(colors => ({ sellIn: 0, colors }))].map(d => ({ sellIn: d.sellIn, colors: d.colors, kind: 'gummy' }));
   const lollyDisplay = [...s.lollyDisplay, ...s.sellingLolly.map(e => ({ sellIn: 0, ...e }))].map(d => ({ sellIn: d.sellIn, color: d.color, stand: d.stand, kind: 'lolly' }));
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, display, gummyDisplay, lollyDisplay, selling: 0, sellingGummy: [], sellingLolly: [] })); } catch { /* storage may be unavailable */ }
+  const flowerDisplay = s.flowerDisplay.map(d => ({ sellIn: d.taken ? 0 : d.sellIn, slot: d.slot }));
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, display, gummyDisplay, lollyDisplay, flowerDisplay, selling: 0, sellingGummy: [], sellingLolly: [] })); } catch { /* storage may be unavailable */ }
 }
 
 const validColors = c => Array.isArray(c) && c.length ? c.filter(id => COLOR_IDS.includes(id)) : ['colorRed'];
@@ -458,7 +499,7 @@ export function load() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return newState();
     const base = newState(), data = JSON.parse(raw);
-    const inv = { ...base.inv, ...data.inv };
+    const inv = Object.fromEntries(Object.keys(base.inv).map(id => [id, Math.max(0, Math.floor(Number(data.inv?.[id]) || 0))]));
     const bags = Array.isArray(data.bags) ? data.bags.map(validColors) : [];
     while (bags.length < inv.gummyBag) bags.push(['colorRed']);
     bags.length = inv.gummyBag;
@@ -491,6 +532,10 @@ export function load() {
       gummyDisplay: Array.isArray(data.gummyDisplay) ? data.gummyDisplay.slice(0, RULES.gummySlots).map(d => ({ sellIn: Number(d.sellIn) || 0, colors: validColors(d.colors), kind: 'gummy' })) : [],
       lollyDisplay: [0, 1].flatMap(st => lollyDisplay.filter(d => d.stand === st).slice(0, RULES.lollySlots)),
       selling: 0, sellingGummy: [], sellingLolly: [],
+      patches: data.patches && typeof data.patches === 'object' ? Object.fromEntries(Object.entries(data.patches).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Math.min(RULES.flowerRegrow, Number(v))])) : {},
+      flowerDisplay: Array.isArray(data.flowerDisplay)
+        ? data.flowerDisplay.filter(d => d && d.slot >= 0 && d.slot < RULES.flowerSlots).filter((d, i, a) => a.findIndex(e => e.slot === d.slot) === i).map(d => ({ sellIn: Number(d.sellIn) || 0, slot: d.slot }))
+        : (data.owned?.fl_buckets ? Array.from({ length: RULES.starterBouquets }, (_, slot) => ({ sellIn: saleIn(RULES.flowerSale, base), slot })) : []),
     };
   } catch { return newState(); }
 }

@@ -69,6 +69,8 @@ The checklist in the top left walks new players through this the first time.
 | Sugar & Spice | A brick shop with a painted "ghost sign" and a hanging blade sign. Inside are the chocolate and sugar shelves plus stocked spice shelves, bulk bins and a price chalkboard |
 | Around the square | Sugarbell Chapel and the Town Hall flank the candy shop forecourt. Festival bunting, a sandwich board, a bike rack and topiaries complete it |
 | Maple Street | Six cottages with porches and picket fences. Customers walk out of these front doors and come home to them |
+| Flowers | Pick flowers from pots, beds and fields around town (a sparkle marks the ones in bloom; picked ones grow back in 90 seconds). Put them out on your flower shop's bucket stands, where they sell as $6 bouquets: townsfolk come in, choose one and pay the florist. The stands come with 4 bouquets |
+| Your bag | Holds 10 things at first, 5 more for each candy machine you buy, up to 30 |
 | West side shops | Bloom & Petal Flowers, The Daily Grind coffee shop and Chapter & Verse Books, each boarded up until you buy it and fix it up. They open one at a time: your second business needs the candy shop's lollipop and gummy bear machines, and each one after that needs every business you own fully fixed up |
 | Sugarbell Park | Fountain, gazebo, picnic tables, flower beds, blossom trees and benches facing the street |
 

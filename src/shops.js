@@ -111,14 +111,17 @@ function flowerShop(s, w, d) {
   fix.fl_buckets = {
     before: part(s, g => { deadPlant(g, -7.2, -3); deadPlant(g, -7.4, -7); for (const [x, z] of [[-6.4, -5], [7.1, -6]]) { const b = mesh(cylGeo, D.steel, g, x, FL + 0.25, z, 0.5, 0.5, 0.5); b.rotation.z = Math.PI / 2; } crate(g, s, 7.0, -3.5, 0.4); }),
     after: part(s, g => {
+      // Tiered stands along each side wall, stepping down toward the room so they face shoppers.
+      // The low front tier holds the bouquets for sale (main.js fills `slots`); the tiers
+      // behind are greenery.
       for (const sx of [-1, 1]) {
         const x = sx * (hw - 1.0);
-        for (const [step, h] of [[0, 0.5], [1, 1.0], [2, 1.5]]) {
+        for (const [step, h] of [[0, 1.5], [1, 1.0], [2, 0.5]]) {
           cube(g, x - sx * step * 0.55, FL + h / 2, -6, 0.55, h, 6.4, W.oak, false);
           for (let i = 0; i < 6; i++) {
             const bx = x - sx * step * 0.55, bz = -8.6 + i * 1.05;
             mesh(cylGeo, D.steel, g, bx, FL + h + 0.22, bz, 0.42, 0.44, 0.42);
-            bunch(g, bx, FL + h + 0.2, bz, PETALS[(i + step * 2 + (sx > 0 ? 3 : 0)) % PETALS.length], 8, 0.2);
+            if (step < 2) for (let k = 0; k < 5; k++) inst(g, lowSphere, D.white, bx + Math.cos(k * 1.3) * 0.12, FL + h + 0.55 + (k % 2) * 0.12, bz + Math.sin(k * 1.3) * 0.12, 0.12, 0.2, 0.12, 0, k % 2 ? '#6aa85a' : '#8cc46a');
           }
         }
         s.solidAt(x - sx * 0.55, -6, 1.8, 6.5, FL - 0.3, FL + 1.6);
@@ -151,7 +154,10 @@ function flowerShop(s, w, d) {
       s.solidAt(-3.0, -d + 1.0, 6.2, 1.4, FL - 0.3, FL + 1);
     }),
   };
-  return { fix, light: { x: 0, z: -d / 2 } };
+  // Bouquet slots on the front tier, alternating sides: 12 spots for main.js to fill.
+  const slots = [];
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) slots.push({ x: sx * (hw - 1.0 - 1.1), y: FL + 0.5 + 0.3, z: -8.6 + i * 1.05, side: sx });
+  return { fix, light: { x: 0, z: -d / 2 }, slots, florist: { x: 4.4, z: -11.9 }, till: { x: 4.4, z: -9.3 }, FL };
 }
 
 // ---------------------------------------------------------------------------

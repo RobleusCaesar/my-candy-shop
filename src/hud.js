@@ -1,4 +1,4 @@
-import { ITEMS, RULES, GUMMY_COLORS, carried, goalStep } from './economy.js';
+import { ITEMS, GUMMY_COLORS, carried, bagSize, goalStep } from './economy.js';
 
 // Small inline icons so the HUD needs no image files.
 export const ICONS = {
@@ -9,6 +9,7 @@ export const ICONS = {
   ...Object.fromEntries(GUMMY_COLORS.map(c => [c.id, `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="16" y="4" width="8" height="9" rx="2" fill="#fffaf0" stroke="#ccc"/><path d="M12 14h16v18a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="${c.hex}"/><rect x="14" y="20" width="12" height="7" rx="1.5" fill="#fff" opacity=".85"/></svg>`])),
   gumballs: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 13h22l2 21H7z" fill="#eef8ff" stroke="#9fc6e6" stroke-width="1.5"/><rect x="13" y="9" width="14" height="5" rx="2" fill="#e0457d"/><circle cx="14" cy="21" r="3.4" fill="#f37c9c"/><circle cx="22" cy="20" r="3.4" fill="#ffd166"/><circle cx="27" cy="27" r="3.4" fill="#8fb8ff"/><circle cx="17" cy="28" r="3.4" fill="#7bd389"/></svg>`,
   lollipop: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="18.5" y="20" width="3" height="17" rx="1.5" fill="#fffaf0" stroke="#d9cdb7"/><circle cx="20" cy="15" r="11" fill="#f37c9c"/><circle cx="20" cy="15" r="6.5" fill="none" stroke="#fffaf0" stroke-width="2.2"/><circle cx="20" cy="15" r="2.4" fill="#fffaf0"/></svg>`,
+  flowers: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 22l6 16 6-16z" fill="#fff3e4" stroke="#e0b9a6" stroke-width="1.2"/><path d="M20 30v-9M17 31l-3-8M23 31l3-8" stroke="#5f9a5c" stroke-width="1.6"/><circle cx="13" cy="18" r="5" fill="#f37c9c"/><circle cx="27" cy="18" r="5" fill="#c98bdb"/><circle cx="20" cy="13" r="5.5" fill="#ffd166"/><circle cx="13" cy="18" r="1.6" fill="#fff8ec"/><circle cx="27" cy="18" r="1.6" fill="#fff8ec"/><circle cx="20" cy="13" r="1.8" fill="#e8834a"/></svg>`,
   chocolateBar: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="13" width="32" height="14" rx="2" fill="#e0577f"/><rect x="4" y="13" width="5" height="14" fill="#e5ad55"/><rect x="31" y="13" width="5" height="14" fill="#e5ad55"/><rect x="15" y="13" width="10" height="14" fill="#fff4e6"/><rect x="17" y="17" width="6" height="6" rx="1" fill="#6b3f2a"/></svg>`,
 };
 
@@ -36,7 +37,7 @@ export function renderHud(s) {
   els.inv.innerHTML = shown.map(id => `
     <div class="slot${s.inv[id] ? '' : ' empty'}" title="${ITEMS[id].name}">
       ${ICONS[id]}<span class="count">${s.inv[id]}</span><span class="name">${ITEMS[id].plural}</span>
-    </div>`).join('') + `<div class="capacity">${carried(s)}/${RULES.inventoryCap}</div>`;
+    </div>`).join('') + `<div class="capacity">${carried(s)}/${bagSize(s)}</div>`;
   const step = goalStep(s);
   if (step !== goalState.step) {
     // The "first sale" message shows for 20 seconds when it happens (not when loading a game that's past it).

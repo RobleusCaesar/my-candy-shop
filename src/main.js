@@ -598,7 +598,7 @@ interactables.push({
   use() {
     if (!state.owned.gummyMachine) {
       const r = Econ.buyUpgrade(state, 'gummyMachine'); if (!r.ok) return fail(r.reason);
-      SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.gummyMachine.price);
+      SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.gummyMachine.price); notice(`🎒 Your bag now holds ${Econ.bagSize(state)} things!`);
       toast('You bought the Gummy Bear Machine! Bring gelatin, sugar and food coloring to make gummy bears.', 'good');
       return changed();
     }
@@ -850,7 +850,7 @@ interactables.push({
   use() {
     if (!state.owned.lollipopMachine) {
       const r = Econ.buyUpgrade(state, 'lollipopMachine'); if (!r.ok) return fail(r.reason);
-      SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.lollipopMachine.price);
+      SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.lollipopMachine.price); notice(`🎒 Your bag now holds ${Econ.bagSize(state)} things!`);
       toast('You bought the Lollipop Machine!', 'good');
       notice('Lollipops: bring 1 sugar and 1 food coloring to the Lollipop Machine — it makes 3 at a time. Buy a lollipop stand in the shop ($10) to sell them.');
       return changed();
@@ -1165,6 +1165,7 @@ function turnAwayAtClosing(c) {
 }
 function stepCustomer(c, dt) {
   turnAwayAtClosing(c);
+  if (c.kind === 'flowerBuyer') return stepFlowerBuyer(c, dt);
   if (c.kind === 'stroller') return stepStroller(c, dt);
   if (!walk(c, dt, CUSTOMER_SPEED)) return;
   if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.6; }
@@ -1344,6 +1345,7 @@ function syncVisuals() {
   syncGummyShelf();
   syncLollyStands();
   syncPantry();
+  syncBouquets();
   hero.hand.visible = state.inv.chocolateBar > 0;
 }
 function changed() { hudDirty = true; Econ.save(state); }
@@ -1352,6 +1354,7 @@ function fail(reason) { SOUNDS.nope(); toast(reason, 'bad'); }
 function clearCustomers() {
   for (const c of customers) {
     removeWalker(c);
+    if (c.bouquet) { c.bouquet.customer = null; c.bouquet.taken = false; }
     if (c.kind === 'stroller' || !c.entry) continue;
     if (c.phase === 'toCheckout' || c.phase === 'paying') Econ.returnToDisplay(state, c.entry);
     else c.entry.customer = null;
@@ -1826,6 +1829,165 @@ for (const [kind, shop] of Object.entries(decor.shops)) {
 syncShops();
 
 // ---------------------------------------------------------------------------
+// Flowers: pick them from pots, beds and fields around town (they grow back), put them out
+// as bouquets on the flower shop's bucket stands, and townsfolk come in to buy them from the
+// florist at the counter.
+// ---------------------------------------------------------------------------
+const FS = decor.shops.flowerShop, FSI = FS.inside;
+const fw = (x, z) => FS.site.toWorld(x, z);
+const BLOOMS = ['#f37c9c', '#ffd166', '#c98bdb', '#ff8a65', '#8fb8ff', '#fffaf0', '#e8455a', '#ffb3c8', '#9fd9a8'];
+const bloomMats = {}, bloomMat = c => (bloomMats[c] ??= mat(c, 0.45));
+const FLOWER_MAT = { wrap: mat('#fff3e4', 0.7), wrapPink: mat('#f9c6d3', 0.7), stem: mat('#5f9a5c', 0.8), leaf: mat('#78a969', 0.8), pot: mat('#c8714f', 0.8), soil: mat('#6b4a3a', 1), eye: mat('#ffd166', 0.5) };
+// A wrapped bouquet: paper cone, stems and a handful of blooms (seed picks the colours).
+function makeBouquet(seed, sc = 1) {
+  const g = new THREE.Group(); g.scale.setScalar(sc);
+  const cone = mesh(coneGeo, seed % 2 ? FLOWER_MAT.wrap : FLOWER_MAT.wrapPink, g, 0, 0.34, 0, 0.26, 0.62, 0.26); cone.rotation.x = Math.PI;
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4, r = k ? 0.13 : 0;
+    ball(g, Math.cos(a) * r, 0.72 + (k % 3) * 0.05, Math.sin(a) * r, 0.11, 0.09, 0.11, bloomMat(BLOOMS[(seed + k * (1 + seed % 3)) % BLOOMS.length]));
+  }
+  for (const sx of [-1, 1]) ball(g, sx * 0.17, 0.62, 0, 0.07, 0.14, 0.05, FLOWER_MAT.leaf);
+  g.traverse(o => { o.castShadow = false; });
+  return g;
+}
+// Bouquets for sale on the front tier of the bucket stands.
+const bouquetSlots = FSI.slots.map((p, i) => { const b = makeBouquet(i * 3 + 1, 1.2); b.position.set(p.x, p.y, p.z); b.visible = false; FS.site.g.add(b); return b; });
+function syncBouquets() {
+  const shown = new Set(state.flowerDisplay.filter(d => !d.taken).map(d => d.slot));
+  bouquetSlots.forEach((b, i) => { b.visible = !!state.owned.fl_buckets && shown.has(i); });
+}
+
+// Flower patches and pots around town. Each spot is nudged to the nearest clear ground.
+const onStreet = (x, z) => (Math.abs(x) < 9 && z > -33 && z < 75) || Math.abs(z - 12) < 8;
+function clearSpot(x0, z0, pot) {
+  for (let r = 0; r <= 8; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) {
+    const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+    const ground = groundAt(x, z);
+    const ok = pot ? ground <= SW + 0.05 && !onStreet(x, z) : onLawn(x, z);
+    if (ok && !hits(x, z) && !hits(x + 1, z) && !hits(x - 1, z) && !hits(x, z + 1) && !hits(x, z - 1)) return { x, z, y: ground };
+  }
+  return null;
+}
+const PATCH_SPOTS = [
+  // pots on the paved squares and sidewalks
+  [-10.8, -36, 1], [10.8, -36, 1], [-11, -2, 1], [11, 26, 1], [-11, 44, 1], [11, 63, 1], [24, 8, 1],
+  // beds and lawns in the park, gardens and fields at the edge of town
+  [28, 45, 0], [36, 30, 0], [36, 60, 0], [-30, -60, 0], [30, -62, 0], [-46, -22, 0], [46, -40, 0], [-40, 58, 0], [20, -84, 0], [-22, -86, 0], [-48, 30, 0],
+];
+const patchSparkleMat = new THREE.MeshBasicMaterial({ color: "#fff6c8" }), sparkleGeo = new THREE.OctahedronGeometry(0.16);
+const patches = [];
+function buildPatches() { // runs at the end of setup, once the collision boxes are all in
+PATCH_SPOTS.forEach(([x0, z0, pot], i) => {
+  const spot = clearSpot(x0, z0, pot); if (!spot) return;
+  const g = new THREE.Group(); g.position.set(spot.x, spot.y, spot.z); world.add(g);
+  const colors = [BLOOMS[i % BLOOMS.length], BLOOMS[(i + 3) % BLOOMS.length]];
+  if (pot) {
+    mesh(cylGeo, FLOWER_MAT.pot, g, 0, 0.35, 0, 1.0, 0.7, 1.0); mesh(cylGeo, FLOWER_MAT.pot, g, 0, 0.72, 0, 1.12, 0.12, 1.12);
+    mesh(cylGeo, FLOWER_MAT.soil, g, 0, 0.75, 0, 0.9, 0.04, 0.9, false);
+    colliders.push({ x: spot.x, z: spot.z, w: 1.1, d: 1.1 });
+  } else for (let k = 0; k < 6; k++) ball(g, Math.cos(k) * 0.55, 0.12, Math.sin(k) * 0.55, 0.32, 0.16, 0.22, FLOWER_MAT.leaf);
+  const base = pot ? 0.75 : 0.05;
+  const heads = new THREE.Group(); heads.position.y = base; g.add(heads);
+  for (let k = 0; k < 7; k++) {
+    const a = k * 0.9, r = k ? 0.32 : 0, h = 0.45 + (k % 3) * 0.12;
+    mesh(cylGeo, FLOWER_MAT.stem, heads, Math.cos(a) * r, h / 2, Math.sin(a) * r, 0.04, h, 0.04, false);
+    ball(heads, Math.cos(a) * r, h + 0.04, Math.sin(a) * r, 0.15, 0.08, 0.15, bloomMat(colors[k % 2]));
+    ball(heads, Math.cos(a) * r, h + 0.09, Math.sin(a) * r, 0.05, 0.04, 0.05, FLOWER_MAT.eye);
+  }
+  const sparkle = mesh(sparkleGeo, patchSparkleMat, g, 0, base + 1.3, 0, 1, 1, 1, false);
+  const p = { id: `p${i}`, x: spot.x, z: spot.z, g, heads, sparkle, phase: i * 1.7 };
+  patches.push(p);
+  interactables.push({
+    x: spot.x, z: spot.z, r: 2.1,
+    prompt() {
+      const left = state.patches[p.id];
+      if (left > 0) return { ok: false, text: `These flowers are growing back — ready in ${Math.ceil(left)}s` };
+      return Econ.spaceLeft(state) > 0 ? { ok: true, text: 'Pick flowers 🌷' } : { ok: false, text: 'Your bag is full — make room to pick flowers' };
+    },
+    use() {
+      const r = Econ.pickFlowers(state, p.id); if (!r.ok) return fail(r.reason);
+      SOUNDS.pickup(); changed();
+      toast(state.owned.fl_buckets ? 'Picked a bunch of flowers! Put them out at your flower shop.' : state.owned.flowerShop ? 'Picked a bunch of flowers! Add bucket stands to your flower shop to sell them.' : 'Picked a bunch of flowers!', 'good');
+    },
+  });
+});
+}
+let flowerClock = 0;
+function syncPatches(dt) {
+  flowerClock += dt;
+  for (const p of patches) {
+    const left = state.patches[p.id] ?? 0, grown = left > 0 ? Math.max(0.08, 1 - left / Econ.RULES.flowerRegrow) : 1;
+    p.heads.scale.setScalar(grown); p.sparkle.visible = left <= 0;
+    if (left <= 0) { p.sparkle.rotation.y = flowerClock * 2 + p.phase; p.sparkle.position.y = (p.heads.position.y + 1.3) + Math.sin(flowerClock * 2.5 + p.phase) * 0.12; }
+  }
+}
+
+// Putting bouquets out: press E near either stand.
+for (const sx of [-1, 1]) interactables.push({
+  ...fw(sx * 5.3, -6), r: 2.8, when: () => !!state.owned.flowerShop,
+  prompt() {
+    const n = state.flowerDisplay.length, max = Econ.RULES.flowerSlots, price = Econ.ITEMS.flowers.sellPrice;
+    if (!state.owned.fl_buckets) return { ok: false, text: 'Add flower bucket stands (fix-up plan by the door) to sell bouquets' };
+    if (state.inv.flowers > 0 && n < max) { const k = Math.min(max - n, state.inv.flowers); return { ok: true, text: `Put out ${k} bouquet${k === 1 ? '' : 's'} — $${price} each  ·  ${n}/${max}` }; }
+    if (state.inv.flowers > 0) return { ok: false, text: 'The stands are full — wait for customers' };
+    return { ok: false, text: `${n}/${max} bouquets  ·  pick flowers around town to make more` };
+  },
+  use() {
+    const r = Econ.stockFlowers(state); if (!r.ok) return fail(r.reason);
+    SOUNDS.place(); changed(); syncBouquets();
+    toast(`Put out ${r.n} bouquet${r.n === 1 ? '' : 's'}! Customers will come buy them.`, 'good');
+  },
+});
+
+// The florist minds the till while the shop is open.
+const florist = makeCharacter({ ...randomLook(), costume: 'none', apron: 'apron', apronColor: '#7cc4a4' });
+{ const p = fw(FSI.florist.x, FSI.florist.z); florist.root.position.set(p.x, groundAt(p.x, p.z, 1), p.z); florist.model.rotation.y = FS.site.rot; florist.root.visible = false; world.add(florist.root); }
+
+// Flower customers: in from the sidewalk, look at the stand, take a bouquet, pay, and leave.
+let lastFlowerSpawn = -99;
+const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+function spawnFlowerBuyer(entry) {
+  const side = Math.random() < 0.5 ? -1 : 1, slot = FSI.slots[entry.slot];
+  const ch = takeCharacter(), start = fw(side * 12, 5.6);
+  ch.root.position.set(start.x, groundAt(start.x, start.z), start.z); world.add(ch.root);
+  const look = fw(slot.x - slot.side * 1.4, slot.z);
+  const c = { ...ch, ch, kind: 'flowerBuyer', bouquet: entry, side, phase: 'arriving', wait: 0, faceTo: null,
+    path: [fw(side * 3, 5.6), fw(0, 3.0), fw(0, -1.5), look], standYaw: yawTo(look, fw(slot.x, slot.z)) };
+  entry.customer = c; customers.push(c); lastFlowerSpawn = gameTime;
+}
+const insideFlowerShop = c => { const l = FS.site; const dx = c.root.position.x - l.x, dz = c.root.position.z - l.z; return dx * l.s + dz * l.c < -0.5; }; // local z < 0
+function stepFlowerBuyer(c, dt) {
+  if (c.phase === 'arriving' && !DN.isOpen(state.clock) && !insideFlowerShop(c)) { // closed: head back home
+    c.bouquet.customer = null; c.phase = 'leaving'; c.path = [fw(c.side * 12, 5.6)]; c.wait = 0;
+  }
+  if (c.wait > 0) { c.wait -= dt; animateWalk(c, false, dt); if (c.faceTo !== null) turnToward(c.model, c.faceTo, dt, 8); return; }
+  if (!walk(c, dt, CUSTOMER_SPEED)) return;
+  if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.8; c.faceTo = c.standYaw; }
+  else if (c.phase === 'browsing') {
+    c.bouquet.taken = true; syncBouquets();
+    c.carry = makeBouquet(c.bouquet.slot * 3 + 1, 0.55); c.carry.position.set(0.02, -1.0, 0.12); c.hand.parent.add(c.carry);
+    c.phase = 'toTill'; c.path = [fw(1.6, -7.0), fw(FSI.till.x, FSI.till.z)];
+  } else if (c.phase === 'toTill') { c.phase = 'paying'; c.wait = 1.4; c.faceTo = FS.site.rot + Math.PI; }
+  else if (c.phase === 'paying') {
+    const price = Econ.sellBouquet(state, c.bouquet); c.bouquet = null;
+    if (Math.hypot(player.position.x - c.root.position.x, player.position.z - c.root.position.z) < 30) SOUNDS.sale();
+    floatCoins(price); changed(); syncBouquets();
+    c.phase = 'leaving'; c.path = [fw(0, -1.5), fw(0, 3.0), fw(-c.side * 3, 5.6), fw(-c.side * 12, 5.6)];
+  } else if (c.phase === 'leaving') { recycleCharacter(c); c.gone = true; }
+}
+function updateFlowers(dt) {
+  Econ.growFlowers(state, dt);
+  syncPatches(dt);
+  const open = DN.isOpen(state.clock), selling = state.owned.flowerShop && state.owned.fl_buckets;
+  florist.root.visible = !!state.owned.flowerShop && open;
+  if (!selling || !open) return;
+  for (const d of state.flowerDisplay) if (!d.customer && !d.taken && d.sellIn > 0) d.sellIn -= dt;
+  const due = state.flowerDisplay.find(d => !d.customer && !d.taken && d.sellIn <= 0);
+  if (due && gameTime - lastFlowerSpawn > 7) spawnFlowerBuyer(due);
+}
+syncBouquets();
+
+// ---------------------------------------------------------------------------
 // The bakery shelves: put things from your bag away and take them back whenever you like.
 // Press E anywhere near either shelf; a big tap-to-move panel does the rest.
 // ---------------------------------------------------------------------------
@@ -1861,6 +2023,8 @@ function pantryModel(id, extra) {
     g.add(gummyBagModel(extra ?? ['colorRed'], 0.85));
   } else if (id === 'lollipop') {
     const l = makeLolly(extra ?? 'colorRed', 0.62); l.rotation.z = 0.12; g.add(l);
+  } else if (id === 'flowers') {
+    g.add(makeBouquet(Math.floor(Math.random() * 9), 0.85));
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return g;
@@ -1899,7 +2063,7 @@ function renderPantry() {
     <h2>My bakery shelves</h2>
     <p>Tap something to move it. Keep ingredients here so you're always ready to make candy.</p>
     <div class="pantry-cols">
-      <section><h3>🎒 My bag <small>${Econ.carried(state)}/${Econ.RULES.inventoryCap}</small></h3><small class="pantry-hint">Tap to put it on the shelf ➜</small>${pantryTiles(state.inv, 'store')}
+      <section><h3>🎒 My bag <small>${Econ.carried(state)}/${Econ.bagSize(state)}</small></h3><small class="pantry-hint">Tap to put it on the shelf ➜</small>${pantryTiles(state.inv, 'store')}
         <button class="pantry-all" data-act="storeAll" ${Econ.carried(state) && Econ.pantryLeft(state) ? '' : 'disabled'}>Put everything away</button></section>
       <section><h3>🧺 Shelves <small>${Econ.stored(state)}/${Econ.RULES.pantryCap}</small></h3><small class="pantry-hint">⬅ Tap to put it in your bag</small>${pantryTiles(state.pantry, 'take')}
         <button class="pantry-all" data-act="takeAll" ${Econ.stored(state) && Econ.spaceLeft(state) ? '' : 'disabled'}>Take everything</button></section>
@@ -2355,6 +2519,7 @@ function frame(dt) {
   syncVisuals();
   updateDoors(dt);
   updateLamps();
+  updateFlowers(dt);
   updateInteraction();
   if (hudDirty) { renderHud(state); hudDirty = false; }
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }
@@ -2380,6 +2545,7 @@ function animate() {
   frame(Math.min(raw, 0.05));
   renderer.render(scene, camera);
 }
+buildPatches();
 for (let i = 0; i < 8; i++) buildPooled(); // the first townsfolk are ready before play starts
 upgradeGeometry(candy.g); // smooth, higher-poly shapes throughout the candy shop
 { // a soft studio reflection for the candy shop's glaze, glass and metal
@@ -2438,7 +2604,7 @@ if (import.meta.env.DEV) {
     teleport(x, z, yaw = camYaw) { player.position.set(x, groundAt(x, z), z); camYaw = yaw; cameraSnap = true; },
     look(yaw) { camYaw = yaw; cameraSnap = true; },
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
-    get state() { return state; }, get pool() { return charPool.length; }, takeCharacter, makeDog, customers, interact, resetGame, changed, menus, music,
+    get state() { return state; }, get pool() { return charPool.length; }, patches, takeCharacter, makeDog, customers, interact, resetGame, changed, menus, music,
     speed(n) { timeScale = n; },
     setClock(c) { state.clock = c; changed(); }, clerk, rabbits, openPicker, spawnStroller, setLook, get pickerOpen() { return pickerOpen; }, get watching() { return watching; }, changeStation, get resting() { return resting; }, homes: decor.homes, town,
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },

@@ -434,6 +434,7 @@ function transition(next){
       camYaw=0;
     }
     if(next==='baking'){bakeryActor.position.set(0,0,5.7);camYaw=0;}
+    mode=next;
     setTimeout(()=>fade.classList.remove('show'),60);
   },430);
 }

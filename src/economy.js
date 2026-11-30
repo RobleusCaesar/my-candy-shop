@@ -48,7 +48,39 @@ export const salePace = s => 1 + MARKETING.reduce((a, m) => a + (s.owned[m.id] ?
 // Gumball machines by the door: $1 a gumball, 10 to a machine, refilled with a bag from Sugar & Spice.
 export const GUMBALL = { cap: 10, price: 1 };
 
+// Fixing up the shops you buy: each renovation swaps a run-down part for a nice one, or adds a display.
+export const RENOVATIONS = {
+  flowerShop: [
+    { id: 'fl_front', name: 'Take down the boards', price: 20, icon: '🔨', blurb: 'Boards off, fresh paint and a straight sign out front' },
+    { id: 'fl_floor', name: 'Terracotta tiles', price: 15, icon: '🧱', blurb: 'Sweep up and lay warm terracotta tiles' },
+    { id: 'fl_walls', name: 'Trellis wallpaper', price: 20, icon: '🌿', blurb: 'Fresh green walls with a garden trellis' },
+    { id: 'fl_lights', name: 'Hanging baskets', price: 10, icon: '🏮', blurb: 'Flower baskets and glowing lanterns overhead' },
+    { id: 'fl_buckets', name: 'Flower bucket stands', price: 25, icon: '💐', blurb: 'Tiered stands of bright flower buckets' },
+    { id: 'fl_counter', name: 'Wrapping counter', price: 20, icon: '🎀', blurb: 'A counter with ribbons, paper and a till' },
+    { id: 'fl_arch', name: 'Flower wall arch', price: 30, icon: '🌸', blurb: 'A blooming arch across the back wall' },
+  ],
+  coffeeShop: [
+    { id: 'cf_front', name: 'Take down the boards', price: 20, icon: '🔨', blurb: 'Boards off, fresh paint and a proper sign out front' },
+    { id: 'cf_floor', name: 'Polished wood floor', price: 15, icon: '🪵', blurb: 'Sand and polish a herringbone floor' },
+    { id: 'cf_walls', name: 'Brick and cream walls', price: 20, icon: '🧱', blurb: 'Exposed brick and warm cream paint' },
+    { id: 'cf_lights', name: 'Edison bulb lights', price: 10, icon: '💡', blurb: 'Strings of glowing bulbs across the ceiling' },
+    { id: 'cf_bar', name: 'Espresso bar', price: 30, icon: '☕', blurb: 'A shiny espresso machine and a pastry case' },
+    { id: 'cf_tables', name: 'Bistro tables', price: 20, icon: '🪑', blurb: 'Little marble tables for sipping and chatting' },
+    { id: 'cf_cozy', name: 'Fireplace corner', price: 25, icon: '🔥', blurb: 'A crackling fireplace with comfy armchairs' },
+  ],
+  bookShop: [
+    { id: 'bk_front', name: 'Take down the boards', price: 20, icon: '🔨', blurb: 'Boards off, fresh paint and a proper sign out front' },
+    { id: 'bk_floor', name: 'Cosy red carpet', price: 15, icon: '🟥', blurb: 'A soft red carpet with a golden border' },
+    { id: 'bk_walls', name: 'Wood panelling', price: 20, icon: '🪵', blurb: 'Warm wood panels and deep green paint' },
+    { id: 'bk_lights', name: 'Chandelier and lamps', price: 10, icon: '🕯️', blurb: 'A chandelier and green reading lamps' },
+    { id: 'bk_shelves', name: 'Tall bookshelves', price: 25, icon: '📚', blurb: 'Walls of books and a rolling ladder' },
+    { id: 'bk_nook', name: 'Reading nook', price: 20, icon: '🛋️', blurb: 'A big armchair, a lamp and a cup of tea' },
+    { id: 'bk_kids', name: "Kids' corner", price: 15, icon: '🚀', blurb: 'Beanbags, picture books and a little rocket' },
+  ],
+};
+
 export const UPGRADES = {
+  ...Object.fromEntries(Object.values(RENOVATIONS).flat().map(r => [r.id, { name: r.name, price: r.price }])),
   ...Object.fromEntries(MARKETING.map(m => [m.id, { name: m.name, price: m.price }])),
   gumball0: { name: 'gumball machine', price: 10 },
   gumball1: { name: 'gumball machine', price: 10 },

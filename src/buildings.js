@@ -21,7 +21,7 @@ import { doormat } from './kit.js';
 
 const pick = (list, i) => list[i % list.length];
 const BOOKS = ['#c95367', '#4d8d82', '#dda951', '#6c7d9a', '#7a4a32', '#e87991', '#5b9bd5', '#9b6bd1'];
-const W = {
+export const W = {
   wood: mat('#8a5a3c'), oak: mat('#b07a4e'), darkWood: mat('#5e3f2e'), white: mat('#fffaf0', 0.6), cream: mat('#fff3e4'),
   tile: mat('#f4f7f6', 0.3), porcelain: mat('#ffffff', 0.25), chrome: mat('#cfd8dc', 0.25, { metalness: 0.6 }),
   brass: mat('#c9a04a', 0.35, { metalness: 0.5 }), green: mat('#3f6a52', 0.6), leather: mat('#7a3e2e', 0.5), navy: mat('#2f3e66', 0.6),
@@ -40,7 +40,7 @@ function bed(par, s, x, z, fl, accent, { w = 2.6, len = 4.1 } = {}) {
   s.solidAt(x, z, w + 0.1, len + 0.1, fl - 0.3, fl + 2);
   return { site: s, ...s.toWorld(x, z), feet: s.toWorld(x, z + len / 2 - 0.35), side: s.toWorld(x + w / 2 + 0.9, z + 0.6), top: fl + 1.0, yaw: s.rot, level: fl };
 }
-function bookshelf(par, s, x, z, fl, w, facing = 1, h = 3.4) { // along local x, books facing +z (facing 1) or -z
+export function bookshelf(par, s, x, z, fl, w, facing = 1, h = 3.4) { // along local x, books facing +z (facing 1) or -z
   const d = 0.6;
   cube(par, x, fl + h / 2, z, w, h, d, W.darkWood, false);
   for (let r = 0; r < 4; r++) {
@@ -55,23 +55,23 @@ function bookshelf(par, s, x, z, fl, w, facing = 1, h = 3.4) { // along local x,
   }
   s.solidAt(x, z, w, d + 0.1, fl - 0.3, fl + h);
 }
-function bookshelfZ(par, s, x, z, fl, len, facing = 1, h = 3.4) { // along local z, books facing +x (facing 1) or -x
+export function bookshelfZ(par, s, x, z, fl, len, facing = 1, h = 3.4) { // along local z, books facing +x (facing 1) or -x
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing > 0 ? Math.PI / 2 : -Math.PI / 2; par.add(g);
   const fake = { solidAt() {} };
   bookshelf(g, fake, 0, 0, fl, len, 1, h);
   s.solidAt(x, z, 0.7, len, fl - 0.3, fl + h);
 }
-function rug(par, x, z, fl, w, d, color, border = '#fff3e4') {
+export function rug(par, x, z, fl, w, d, color, border = '#fff3e4') {
   cube(par, x, fl + 0.012, z, w, 0.02, d, mat(border, 0.95), false);
   cube(par, x, fl + 0.022, z, w - 0.4, 0.02, d - 0.4, mat(color, 0.95), false);
 }
-function plant(par, s, x, z, fl, size = 1) {
+export function plant(par, s, x, z, fl, size = 1) {
   mesh(cylGeo, D.terracotta, par, x, fl + 0.35 * size, z, 0.7 * size, 0.7 * size, 0.7 * size);
   ball(par, x, fl + 1.1 * size, z, 0.5 * size, 0.6 * size, 0.5 * size, D.leaf);
   ball(par, x + 0.2 * size, fl + 1.5 * size, z - 0.1, 0.32 * size, 0.4 * size, 0.32 * size, D.leaf2);
   s.solidAt(x, z, 0.8 * size, 0.8 * size, fl - 0.3, fl + 2);
 }
-function armchair(par, s, x, z, fl, color, ry = 0) {
+export function armchair(par, s, x, z, fl, color, ry = 0) {
   const g = new THREE.Group(); g.position.set(x, fl, z); g.rotation.y = ry; par.add(g);
   const m = mat(color, 0.8);
   cube(g, 0, 0.35, 0, 1.3, 0.5, 1.2, m, false); cube(g, 0, 0.95, -0.5, 1.3, 1.0, 0.25, m, false);
@@ -79,13 +79,13 @@ function armchair(par, s, x, z, fl, color, ry = 0) {
   cube(g, 0, 0.64, 0.06, 1.0, 0.12, 0.95, mat('#fff3e4', 0.9), false);
   s.solidAt(x, z, 1.3, 1.3, fl - 0.3, fl + 1.5);
 }
-function chair(par, x, z, fl, ry, color = W.wood) {
+export function chair(par, x, z, fl, ry, color = W.wood) {
   const g = new THREE.Group(); g.position.set(x, fl, z); g.rotation.y = ry; par.add(g);
   cube(g, 0, 0.7, 0, 0.7, 0.08, 0.7, color, false);
   for (const lx of [-0.28, 0.28]) for (const lz of [-0.28, 0.28]) cube(g, lx, 0.35, lz, 0.07, 0.7, 0.07, W.darkWood, false);
   cube(g, 0, 1.15, -0.32, 0.7, 0.9, 0.07, color, false);
 }
-function table(par, s, x, z, fl, w, d, top = W.oak, h = 1.05) {
+export function table(par, s, x, z, fl, w, d, top = W.oak, h = 1.05) {
   cube(par, x, fl + h, z, w, 0.1, d, top, false);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) cube(par, x + sx * (w / 2 - 0.15), fl + h / 2, z + sz * (d / 2 - 0.15), 0.12, h, 0.12, W.darkWood, false);
   s.solidAt(x, z, w, d, fl - 0.3, fl + h + 0.4);
@@ -525,22 +525,25 @@ export function cityHall({ x, z }) {
 export function boardedUp(s, w, { sign = 'C  FFEE', price = 250 } = {}) {
   const plank = mat('#9a7a5a', 0.95), plank2 = mat('#866849', 0.95), grime = mat('#6b5e52', 1, { transparent: true, opacity: 0.35 });
   const ww = (w - 4.4) / 2 - 0.6;
+  const R = new THREE.Group(); s.facade.add(R);          // the run-down bits (gone once the front is fixed up)
+  const sale = new THREE.Group(); s.facade.add(sale);    // the FOR SALE sign (gone once you buy it)
+  const weeds = new THREE.Group(); world.add(weeds);
   for (const sx of [-1, 1]) {
     const wx = sx * (1.95 + 0.3 + ww / 2 + 0.05);
     // Boards nailed across the display windows.
-    for (const [y, r] of [[2.3, 0.08], [3.2, -0.06], [4.0, 0.1]]) { const b = cube(s.g, wx, y, 0.3, ww + 0.2, 0.32, 0.08, r > 0 ? plank : plank2); b.rotation.z = r; }
-    const x1 = cube(s.g, wx, 3.1, 0.36, Math.hypot(ww, 2.6), 0.26, 0.06, plank2); x1.rotation.z = Math.atan2(2.6, ww);
+    for (const [y, r] of [[2.3, 0.08], [3.2, -0.06], [4.0, 0.1]]) { const b = cube(R, wx, y, 0.3, ww + 0.2, 0.32, 0.08, r > 0 ? plank : plank2); b.rotation.z = r; }
+    const x1 = cube(R, wx, 3.1, 0.36, Math.hypot(ww, 2.6), 0.26, 0.06, plank2); x1.rotation.z = Math.atan2(2.6, ww);
     // Grimy stains down the wall.
-    cube(s.g, wx + 0.4, 5.6, 0.2, 0.5, 1.2, 0.02, grime, false);
+    cube(R, wx + 0.4, 5.6, 0.2, 0.5, 1.2, 0.02, grime, false);
   }
-  // Boards across the door's glass, a crooked "COFFEE" sign, a FOR SALE sign.
-  for (const r of [0.5, -0.5]) { const b = cube(s.g, 0, 3.15, 0.18, 1.9, 0.26, 0.06, plank); b.rotation.z = r; }
-  const old = board(s.g, [{ text: sign, size: 0.8, color: '#7a5a3a', font: 'Georgia, serif' }], 0, 7.4, 0.35, 4.6, 1.0, '#d8c7a6', '#7a5a3a', { frame: '#8a6a4a' });
+  // A crooked old sign and a FOR SALE sign.
+  const old = board(R, [{ text: sign, size: 0.8, color: '#7a5a3a', font: 'Georgia, serif' }], 0, 7.4, 0.35, 4.6, 1.0, '#d8c7a6', '#7a5a3a', { frame: '#8a6a4a' });
   old.rotation.z = 0.12;
-  board(s.g, [{ text: 'FOR SALE', size: 0.7, color: '#c2453c' }, { text: `$${price} · ask at the door`, size: 0.45 }], 3.6, 2.2, 0.42, 1.9, 1.0, '#fffaf0', '#4a3a40', { frame: '#c2453c' });
+  board(sale, [{ text: 'FOR SALE', size: 0.7, color: '#c2453c' }, { text: `$${price} · ask at the door`, size: 0.45 }], 3.6, 2.2, 0.42, 1.9, 1.0, '#fffaf0', '#4a3a40', { frame: '#c2453c' });
   // Cobwebs in the doorway corners and weeds along the wall.
-  for (const sx of [-1, 1]) { const web = cube(s.g, sx * 1.2, 4.6, 0.16, 0.7, 0.02, 0.02, mat('#f4f4f4', 1, { transparent: true, opacity: 0.6 }), false); web.rotation.z = sx * 0.78; }
-  for (let i = 0; i < 18; i++) { const lx = -w / 2 + 0.6 + i * (w - 1.2) / 17; const q = s.toWorld(lx, 0.45 + (i % 2) * 0.2); mesh(coneGeo, mat(i % 3 ? '#6f8a4a' : '#8a9a5a'), world, q.x, SW + 0.25, q.z, 0.12, 0.5 + (i % 3) * 0.15, 0.12, false); }
+  for (const sx of [-1, 1]) { const web = cube(R, sx * 1.2, 4.6, 0.16, 0.7, 0.02, 0.02, mat('#f4f4f4', 1, { transparent: true, opacity: 0.6 }), false); web.rotation.z = sx * 0.78; }
+  for (let i = 0; i < 18; i++) { const lx = -w / 2 + 0.6 + i * (w - 1.2) / 17; const q = s.toWorld(lx, 0.45 + (i % 2) * 0.2); mesh(coneGeo, mat(i % 3 ? '#6f8a4a' : '#8a9a5a'), weeds, q.x, SW + 0.25, q.z, 0.12, 0.5 + (i % 3) * 0.15, 0.12, false); }
   // An old cracked sandwich board, tipped over.
-  const tb = board(s.g, [{ text: 'CLOSED', size: 0.7 }], -4.6, SW + 0.15, 1.9, 1.4, 0.8, '#5a4a40', '#d8c7a6'); tb.rotation.x = -Math.PI / 2 + 0.1;
+  const tb = board(R, [{ text: 'CLOSED', size: 0.7 }], -4.6, SW + 0.15, 1.9, 1.4, 0.8, '#5a4a40', '#d8c7a6'); tb.rotation.x = -Math.PI / 2 + 0.1;
+  return { rundown: [R, weeds], sale };
 }

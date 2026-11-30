@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mapleManor, cityHall, boardedUp, lockDoor } from './buildings.js';
+import { shopInterior } from './shops.js';
 import { doormat } from './kit.js';
 import {
   SW, mat, M, boxGeo, sphereGeo, cylGeo, coneGeo, domeGeo, lowSphere, midSphere, lowCyl, lowCone, mesh, cube, ball, label, paver, rand,
@@ -387,50 +388,67 @@ function sugarAndSpice(spice, S, prices) {
 // ---------------------------------------------------------------------------
 // Storefronts on the west side of the lane: two storeys, cornices, shop props.
 // ---------------------------------------------------------------------------
-function storefront({ x, z, rot, w, d, h, wall, brick = false, accent, roof, sign, awningColor, upper = true, props }) {
+function storefront({ x, z, rot, w, d, h, wall, brick = false, accent, roof, sign, awningColor, upper = true, props, walkIn = false }) {
   const s = new Site(x, z, rot);
   const body = brick ? brickMaterial(wall, '#eadccb', w, h) : sidingMaterial(wall, w, h);
-  s.box(0, h / 2, -d / 2, w, h, d, body);
-  s.solid(0, -d / 2, w + 0.4, d + 0.4);
+  // Walk-in shops get real walls, a floor and a working door; their front details go on the
+  // facade (which hides while you're inside). Others are a solid block.
+  const F = walkIn ? s.facade : s.g;
+  if (walkIn) {
+    const ww0 = (w - 4.4) / 2 - 0.6, wc = 1.95 + 0.3 + ww0 / 2 + 0.05; // display windows you can see into
+    s.wall('x', 0, -w / 2, w / 2, h, 0.3, body, [{ c: 0, w: 2.8, y0: 0, y1: 4.5 }, { c: -wc, w: ww0 - 0.3, y0: 1.75, y1: 4.5 }, { c: wc, w: ww0 - 0.3, y0: 1.75, y1: 4.5 }], s.facade);
+    for (const sx of [-1, 1]) s.wall('z', sx * w / 2, -d, 0, h, 0.3, body);
+    s.wall('x', -d, -w / 2 - 0.15, w / 2 + 0.15, h, 0.3, body);
+    s.floor(0, -d / 2, w - 0.3, d - 0.3, 0.3, plankMaterial('#8a7a68', w, d));
+    s.room(sign, 0, -d / 2, w - 0.6, d - 0.6);
+    s.door(0, 0.05, 2.6, 4.4, M.white, accent);
+  } else {
+    s.box(0, h / 2, -d / 2, w, h, d, body);
+    s.solid(0, -d / 2, w + 0.4, d + 0.4);
+  }
+  s.paint = [body, accent, awningColor]; // main.js brightens these when the front is fixed up
   s.floor(0, 1.5, w + 0.4, 3, SW, paver(w + 0.4, 3));
   const trim = M.white;
   // Ground floor: pilasters, recessed door, bulkheads, display windows, transoms.
-  for (const px of [-w / 2 + 0.25, -1.95, 1.95, w / 2 - 0.25]) cube(s.g, px, 2.9, 0.12, 0.5, 5.8, 0.24, accent);
-  cube(s.g, 0, 2.45, -0.05, 3.4, 4.9, 0.12, M.darkWood);
-  cube(s.g, 0, 2.4, 0.02, 2.6, 4.4, 0.1, accent);
-  cube(s.g, 0, 3.15, 0.08, 1.8, 2.0, 0.04, M.glass, false);
-  ball(s.g, 0.95, 2.3, 0.12, 0.1, 0.1, 0.1, M.gold);
-  cube(s.g, 0, 0.12, 0.5, 3.4, 0.24, 1.0, M.stone);
+  for (const px of [-w / 2 + 0.25, -1.95, 1.95, w / 2 - 0.25]) cube(F, px, 2.9, 0.12, 0.5, 5.8, 0.24, accent);
+  if (!walkIn) {
+    cube(s.g, 0, 2.45, -0.05, 3.4, 4.9, 0.12, M.darkWood);
+    cube(s.g, 0, 2.4, 0.02, 2.6, 4.4, 0.1, accent);
+    cube(s.g, 0, 3.15, 0.08, 1.8, 2.0, 0.04, M.glass, false);
+    ball(s.g, 0.95, 2.3, 0.12, 0.1, 0.1, 0.1, M.gold);
+  }
+  cube(s.g, 0, 0.12, 0.5, 3.4, 0.24, 1.0, M.stone); // door step
   const ww = (w - 4.4) / 2 - 0.6;
   for (const sx of [-1, 1]) {
     const wx = sx * (1.95 + 0.3 + ww / 2 + 0.05);
-    cube(s.g, wx, 0.8, 0.1, ww, 1.6, 0.2, accent);
-    cube(s.g, wx, 0.8, 0.21, ww - 0.4, 1.1, 0.04, trim, false);
-    cube(s.g, wx, 3.1, 0.06, ww, 3.0, 0.14, trim);
-    cube(s.g, wx, 3.1, 0.14, ww - 0.3, 2.7, 0.04, M.glass, false);
-    cube(s.g, wx, 3.1, 0.16, 0.08, 2.7, 0.04, trim, false);
-    cube(s.g, wx, 4.95, 0.1, ww, 0.5, 0.1, M.glass, false);
-    awning(s.g, wx, 5.15, 0.2, ww + 0.4, 1.3, awningColor, M.white, Math.max(6, Math.round(ww * 1.4)));
+    cube(F, wx, 0.8, 0.1, ww, 1.6, 0.2, accent);
+    cube(F, wx, 0.8, 0.21, ww - 0.4, 1.1, 0.04, trim, false);
+    if (walkIn) { for (const [fy, fh] of [[1.65, 0.2], [4.55, 0.2]]) cube(F, wx, fy, 0.06, ww, fh, 0.14, trim); for (const sx2 of [-1, 1]) cube(F, wx + sx2 * (ww / 2 - 0.1), 3.1, 0.06, 0.2, 3.0, 0.14, trim); }
+    else cube(F, wx, 3.1, 0.06, ww, 3.0, 0.14, trim);
+    cube(F, wx, 3.1, 0.14, ww - 0.3, 2.7, 0.04, M.glass, false);
+    cube(F, wx, 3.1, 0.16, 0.08, 2.7, 0.04, trim, false);
+    cube(F, wx, 4.95, 0.1, ww, 0.5, 0.1, M.glass, false);
+    awning(F, wx, 5.15, 0.2, ww + 0.4, 1.3, awningColor, M.white, Math.max(6, Math.round(ww * 1.4)));
   }
   // Sign band and lamps either side of the door.
-  cube(s.g, 0, 6.05, 0.14, w - 1.2, 1.15, 0.12, accent);
-  cube(s.g, 0, 6.05, 0.2, Math.min(w - 2, 9), 0.95, 0.06, M.white);
-  label(s.g, sign, 0, 6.05, 0.24, Math.min(w - 2.4, 8.4), 0.85, null, '#6a463e', 900, 'Georgia, serif');
-  for (const sx of [-1, 1]) lantern(s.g, sx * 2.5, 3.9, 0.45);
+  cube(F, 0, 6.05, 0.14, w - 1.2, 1.15, 0.12, accent);
+  cube(F, 0, 6.05, 0.2, Math.min(w - 2, 9), 0.95, 0.06, M.white);
+  label(F, sign, 0, 6.05, 0.24, Math.min(w - 2.4, 8.4), 0.85, null, '#6a463e', 900, 'Georgia, serif');
+  for (const sx of [-1, 1]) lantern(F, sx * 2.5, 3.9, 0.45);
   if (upper) {
     for (const ux of [-w / 3, 0, w / 3]) {
-      cube(s.g, ux, 8.2, 0.06, 1.7, 2.3, 0.12, trim);
-      cube(s.g, ux, 8.2, 0.12, 1.4, 2.0, 0.04, M.glass, false);
-      cube(s.g, ux, 8.2, 0.15, 1.4, 0.07, 0.04, trim, false);
-      for (const sx of [-1, 1]) cube(s.g, ux + sx * 1.15, 8.2, 0.1, 0.55, 2.3, 0.08, accent);
-      cube(s.g, ux, 6.95, 0.35, 1.9, 0.12, 0.5, trim);
-      cube(s.g, ux, 7.2, 0.35, 1.7, 0.4, 0.4, M.darkWood);
+      cube(F, ux, 8.2, 0.06, 1.7, 2.3, 0.12, trim);
+      cube(F, ux, 8.2, 0.12, 1.4, 2.0, 0.04, M.glass, false);
+      cube(F, ux, 8.2, 0.15, 1.4, 0.07, 0.04, trim, false);
+      for (const sx of [-1, 1]) cube(F, ux + sx * 1.15, 8.2, 0.1, 0.55, 2.3, 0.08, accent);
+      cube(F, ux, 6.95, 0.35, 1.9, 0.12, 0.5, trim);
+      cube(F, ux, 7.2, 0.35, 1.7, 0.4, 0.4, M.darkWood);
     }
     // Bracketed cornice.
-    cube(s.g, 0, h - 0.2, 0.3, w + 0.4, 0.4, 0.6, trim);
-    for (let bx = -w / 2 + 0.6; bx <= w / 2 - 0.5; bx += 1.2) cube(s.g, bx, h - 0.65, 0.22, 0.25, 0.5, 0.3, trim);
+    cube(F, 0, h - 0.2, 0.3, w + 0.4, 0.4, 0.6, trim);
+    for (let bx = -w / 2 + 0.6; bx <= w / 2 - 0.5; bx += 1.2) cube(F, bx, h - 0.65, 0.22, 0.25, 0.5, 0.3, trim);
   }
-  gableRoof(s.g, -d / 2, w, d, h, 3.0, roof, brick ? M.stone : body);
+  gableRoof(walkIn ? s.roof : s.g, -d / 2, w, d, h, 3.0, roof, brick ? M.stone : body);
   props?.(s);
   return s;
 }
@@ -953,8 +971,8 @@ function landscaping() {
   for (const [x, z] of [[-34, -96], [-48, -92], [44, -96], [52, -86], [-52, -70], [50, -66], [-40, -62]]) pine(x, z, 1.1 + rand() * 0.4);
   for (const [x, z] of [[-29, -30], [29, -29.5]]) blossom(x, z, 1.05);
   // Around the houses and chapel.
-  for (const [x, z, s] of [[-42, -22, 1.2], [-54, -26, 1.05], [-30, -18, 0.95], [48, -22, 1.15], [36, -26, 1.0], [54, -36, 1.1]]) tree(x, z, s);
-  for (const [x, z] of [[-30, 46], [-42, 50], [-52, 46], [-36, 60], [-50, 62], [-22, 66]]) (rand() < 0.5 ? pine : (a, b) => tree(a, b, 1.1))(x, z, 1.1);
+  for (const [x, z, s] of [[-42, -28, 1.2], [-54, -28.5, 1.05], [-27.5, -29, 0.95], [48, -22, 1.15], [36, -26, 1.0], [54, -36, 1.1]]) tree(x, z, s);
+  for (const [x, z] of [[-33, 45], [-42, 50], [-52, 46], [-36, 60], [-50, 62], [-22, 66]]) (rand() < 0.5 ? pine : (a, b) => tree(a, b, 1.1))(x, z, 1.1);
   for (const [x, z] of [[-54, 8], [-46, 44], [52, 40]]) blossom(x, z, 1.0);
   // Park: blossom trees, the gazebo, picnic tables and path lights.
   for (const [x, z, s] of [[18.5, 29.5, 1.05], [46.5, 29.5, 1.15], [46.5, 61, 1.2], [19, 61, 1.1], [32, 61.5, 0.95]]) tree(x, z, s);
@@ -1016,14 +1034,14 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
 
   // West-side shops, now two storeys with brick or clapboard and their own props.
   // Bloom & Petal Flowers: closed down and boarded up, for sale.
-  const flowers = storefront({ x: -16, z: -15, rot: Math.PI / 2, w: 18, d: 12, h: 10, wall: '#a9bccb', accent: mat('#9a7a82', 0.95), roof: mat('#9a7a62'), sign: 'Bloom & Petal Flowers', awningColor: mat('#c4aab0', 0.95) });
-  boardedUp(flowers, 18, { sign: 'FL  WERS', price: 100 });
+  const flowers = storefront({ x: -16, z: -15, rot: Math.PI / 2, w: 18, d: 13, h: 10, wall: '#b7d3ea', accent: mat('#e87991'), roof: mat('#cc855f'), sign: 'Bloom & Petal Flowers', awningColor: mat('#f3a6bd'), walkIn: true });
+  const flowersShop = { site: flowers, kind: 'flowerShop', boarded: boardedUp(flowers, 18, { sign: 'FL  WERS', price: 100 }), inside: shopInterior(flowers, 'flowerShop', 18, 13), lock: lockDoor(flowers, 0) };
   // The old coffee shop (it used to be the post office): boarded up and for sale.
-  const coffee = storefront({ x: -16, z: 34, rot: Math.PI / 2, w: 16, d: 12, h: 9.6, wall: '#a8957e', brick: true, accent: mat('#6b5e52', 0.95), roof: mat('#55504a'), sign: 'Coffee Shop', awningColor: mat('#9a8a78', 0.95) });
-  boardedUp(coffee, 16, { sign: 'C  FFEE', price: 250 });
+  const coffee = storefront({ x: -16, z: 34, rot: Math.PI / 2, w: 16, d: 13, h: 9.6, wall: '#c9a07a', brick: true, accent: mat('#5a3e2e'), roof: mat('#55504a'), sign: 'The Daily Grind', awningColor: mat('#c95f3a'), walkIn: true });
+  const coffeeShop = { site: coffee, kind: 'coffeeShop', boarded: boardedUp(coffee, 16, { sign: 'C  FFEE', price: 250 }), inside: shopInterior(coffee, 'coffeeShop', 16, 13), lock: lockDoor(coffee, 0) };
   // Chapter & Verse Books: boarded up, for sale.
-  const books = storefront({ x: -16, z: 54, rot: Math.PI / 2, w: 14, d: 11, h: 10, wall: '#b5c4ae', accent: mat('#6f8a84', 0.95), roof: mat('#7a8296'), sign: 'Chapter & Verse Books', awningColor: mat('#9fb0c4', 0.95) });
-  boardedUp(books, 14, { sign: 'B  OKS', price: 150 });
+  const books = storefront({ x: -16, z: 54, rot: Math.PI / 2, w: 14, d: 14, h: 10, wall: '#cfe3c6', accent: mat('#2f5a48'), roof: mat('#6c7d9a'), sign: 'Chapter & Verse Books', awningColor: mat('#5b8a6a'), walkIn: true });
+  const bookShop = { site: books, kind: 'bookShop', boarded: boardedUp(books, 14, { sign: 'B  OKS', price: 150 }), inside: shopInterior(books, 'bookShop', 14, 14), lock: lockDoor(books, 0) };
 
   // Houses along Maple Street, front porches facing the street. Their doors are where
   // customers come from and go home to.
@@ -1057,6 +1075,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
     flowerShopDoor: flowers.toWorld(0, 2.4),
     coffeeShopDoor: coffee.toWorld(0, 2.4),
     bookShopDoor: books.toWorld(0, 2.4),
+    shops: { flowerShop: flowersShop, coffeeShop, bookShop },
     townFlags,
     // n: 0 = day, 1 = night. Returns the horizon colour (for fog).
     setNight(n, shopOpen) {

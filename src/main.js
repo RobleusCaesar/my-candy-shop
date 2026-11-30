@@ -8,6 +8,7 @@ import {
   fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats, exits, EXIT_MAT, doormat,
 } from './kit.js';
 import { decorateTown, board } from './decor.js';
+import { setPart } from './shops.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
@@ -606,7 +607,7 @@ interactables.push({
 });
 // Bloom & Petal Flowers is for sale. Once it's yours, it's being got ready (no interior yet).
 interactables.push({
-  ...decor.flowerShopDoor, r: 2.6,
+  ...decor.flowerShopDoor, r: 2.6, when: () => !state.owned.flowerShop,
   prompt() {
     const price = Econ.UPGRADES.flowerShop.price;
     if (state.owned.flowerShop) return { ok: true, text: 'Go inside your Flower Shop' };
@@ -616,13 +617,13 @@ interactables.push({
     if (state.owned.flowerShop) return toast('Getting the Flower Shop ready for you… check back soon!');
     const r = Econ.buyUpgrade(state, 'flowerShop'); if (!r.ok) return fail(r.reason);
     SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.flowerShop.price);
-    celebrate('Congratulations!', 'You own Bloom & Petal Flowers!');
+    celebrate('Congratulations!', 'You own Bloom & Petal Flowers! Come inside and fix it up.'); syncShops();
     changed();
   },
 });
 // The old coffee shop is for sale too ($250).
 interactables.push({
-  ...decor.coffeeShopDoor, r: 2.6,
+  ...decor.coffeeShopDoor, r: 2.6, when: () => !state.owned.coffeeShop,
   prompt() {
     const price = Econ.UPGRADES.coffeeShop.price;
     if (state.owned.coffeeShop) return { ok: true, text: 'Go inside your Coffee Shop' };
@@ -632,7 +633,7 @@ interactables.push({
     if (state.owned.coffeeShop) return toast('Getting the Coffee Shop ready for you… check back soon!');
     const r = Econ.buyUpgrade(state, 'coffeeShop'); if (!r.ok) return fail(r.reason);
     SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.coffeeShop.price);
-    celebrate('Congratulations!', 'You own the Coffee Shop!', '☕✨🍩');
+    celebrate('Congratulations!', 'You own the coffee shop! Come inside and fix it up.', '☕✨🍩'); syncShops();
     changed();
   },
 });
@@ -719,7 +720,7 @@ function openPicker(mode = 'gummy') {
   picked = new Set(mode === 'lolly' ? Econ.colorsCarried(state).slice(0, 1) : Econ.colorsCarried(state));
   pickerOpen = true; picker.hidden = false; renderPicker(); releaseAll();
 }
-function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; }
+function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; }
 picker.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.color && pickerMode === 'lolly') { picked = new Set([b.dataset.color]); return renderPicker(); }
@@ -1432,7 +1433,7 @@ for (const h of decor.homes) for (const tv of h.tvs) {
 // The bookstore is for sale too ($150) — boarded up for now.
 // ---------------------------------------------------------------------------
 interactables.push({
-  ...decor.bookShopDoor, r: 2.6,
+  ...decor.bookShopDoor, r: 2.6, when: () => !state.owned.bookShop,
   prompt() {
     const price = Econ.UPGRADES.bookShop.price;
     if (state.owned.bookShop) return { ok: true, text: 'Go inside your Bookstore' };
@@ -1442,7 +1443,7 @@ interactables.push({
     if (state.owned.bookShop) return toast('Getting the Bookstore ready for you… check back soon!');
     const r = Econ.buyUpgrade(state, 'bookShop'); if (!r.ok) return fail(r.reason);
     SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.bookShop.price);
-    celebrate('Congratulations!', 'You own Chapter & Verse Books!', '📚✨📖');
+    celebrate('Congratulations!', 'You own Chapter & Verse Books! Come inside and fix it up.', '📚✨📖'); syncShops();
     changed();
   },
 });
@@ -1729,6 +1730,53 @@ function updateExitsAndLocks() {
 }
 
 // ---------------------------------------------------------------------------
+// The shops you can buy and fix up (flower shop, coffee shop, bookstore). Each starts run
+// down inside; the fix-up plan by the door lists renovations that make it lovely.
+// ---------------------------------------------------------------------------
+const SHOP_NAMES = { flowerShop: 'Bloom & Petal Flowers', coffeeShop: 'The Daily Grind', bookShop: 'Chapter & Verse Books' };
+const DULL = new THREE.Color('#8a8680');
+function syncShops() {
+  for (const [kind, shop] of Object.entries(decor.shops)) {
+    const owned = !!state.owned[kind], list = Econ.RENOVATIONS[kind], front = state.owned[list[0].id];
+    shop.lock.off = owned;
+    shop.boarded.sale.visible = !owned;
+    for (const g of shop.boarded.rundown) g.visible = !front;
+    for (const m of shop.site.paint) { m.userData.orig ??= m.color.clone(); m.color.copy(m.userData.orig); if (!front) m.color.lerp(DULL, m.map ? 0.25 : 0.45).multiplyScalar(0.88); }
+    for (const r of list) { const f = shop.inside.fix[r.id]; if (!f) continue; setPart(f.before, !state.owned[r.id]); setPart(f.after, !!state.owned[r.id]); }
+    const lightsFixed = list.some(r => r.id.endsWith('_lights') && state.owned[r.id]);
+    shop.inside.light.intensity = lightsFixed ? 12 : 3;
+  }
+}
+const renPanel = document.createElement('div'); renPanel.className = 'picker'; renPanel.hidden = true; document.querySelector('#game').append(renPanel);
+let renKind = null;
+function renderRenovations() {
+  const list = Econ.RENOVATIONS[renKind], done = list.filter(r => state.owned[r.id]).length;
+  renPanel.innerHTML = `<div class="picker-card mk-card" role="dialog" aria-label="Fix-up plan">
+    <h2>Fix up ${SHOP_NAMES[renKind]}</h2>
+    <p>${done === list.length ? '<span class="mk-pace">All fixed up — it looks wonderful!</span>' : `Pick something to fix up or add. <span class="mk-pace">${done} of ${list.length} done</span> · you have $${state.coins}`}</p>
+    <div class="mk-grid">${list.map(r => { const owned = state.owned[r.id]; return `<div class="mk-item${owned ? ' owned' : ''}"><span class="mk-icon">${r.icon}</span><b>${r.name}</b><small>${r.blurb}</small>${owned ? '<span class="mk-owned">✓ Done</span>' : `<button data-fix="${r.id}" ${state.coins >= r.price ? '' : 'disabled'}>Fix · $${r.price}</button>`}</div>`; }).join('')}</div>
+    <div class="picker-actions"><button data-act="close" class="primary">Done</button></div></div>`;
+}
+renPanel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.act === 'close') return closePicker();
+  const r = Econ.RENOVATIONS[renKind].find(x => x.id === b.dataset.fix); if (!r) return;
+  const res = Econ.buyUpgrade(state, r.id); if (!res.ok) return fail(res.reason);
+  SOUNDS.machineDone(); floatCoins(-r.price); changed(); syncShops(); renderRenovations();
+  const list = Econ.RENOVATIONS[renKind];
+  if (list.every(x => state.owned[x.id])) celebrate('All fixed up!', `${SHOP_NAMES[renKind]} looks wonderful.`, '✨🏆✨');
+  else celebrate(`${r.icon} ${r.name}!`, 'Looking better already.', '✨🔨✨');
+});
+for (const [kind, shop] of Object.entries(decor.shops)) {
+  interactables.push({
+    ...shop.inside.clipboard, r: 2.2,
+    prompt() { const list = Econ.RENOVATIONS[kind], done = list.filter(r => state.owned[r.id]).length; return { ok: true, text: done === list.length ? 'Fix-up plan · all done!' : `Fix-up plan · ${done}/${list.length} done` }; },
+    use() { renKind = kind; pickerOpen = true; renPanel.hidden = false; renderRenovations(); releaseAll(); },
+  });
+}
+syncShops();
+
+// ---------------------------------------------------------------------------
 // The telescope in Maple Manor's front bedroom: zoom in on the town and the hills.
 // ---------------------------------------------------------------------------
 let peering = null, fovBeforeScope = 50;
@@ -1783,11 +1831,11 @@ const menus = createMenus({
   onStart(profile, isNew) {
     if (isNew) { resetGame(profile); onMorning(false); }
     else { state.profile = profile; changed(); placeHeroAtShop(); }
-    setLook(hero, profile.look); syncHomeLocks(); syncMarketing(); drawMarketingBoard();
+    setLook(hero, profile.look); syncHomeLocks(); syncMarketing(); drawMarketingBoard(); syncShops();
     toast(isNew ? `Welcome to Sugarbell, ${profile.name}! Start by buying chocolate and sugar at Sugar & Spice.` : `Looking sweet, ${profile.name}!`, 'good');
   },
   onResume(fromPause) {
-    setLook(hero, state.profile?.look ?? DEFAULT_LOOK); syncHomeLocks(); syncMarketing(); drawMarketingBoard();
+    setLook(hero, state.profile?.look ?? DEFAULT_LOOK); syncHomeLocks(); syncMarketing(); drawMarketingBoard(); syncShops();
     if (fromPause) { cameraSnap = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
     else { placeHeroAtShop(); if (DN.isOpen(state.clock)) { morningCrowd = 3; crowdTimer = 1; clerkAtRegister(); } }
   },

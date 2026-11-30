@@ -262,7 +262,7 @@ export class Site {
     const ex = new THREE.Group(); ex.position.set(x, parent.position.y, z); ex.visible = false; this.g.add(ex);
     for (const sx of [-1, 1]) cube(ex, sx * (w / 2 + 0.05), h / 2, 0, 0.14, h, 0.14, EXIT_MAT, false);
     cube(ex, 0, h + 0.05, 0, w + 0.24, 0.14, 0.14, EXIT_MAT, false);
-    label(ex, 'WAY OUT', 0, h + 0.55, 0, 1.8, 0.5, '#ff6fa3', '#ffffff', 900).rotation.y = Math.PI;
+    const wo = label(ex, 'WAY OUT', 0, h + 0.55, 0, 1.8, 0.5, '#ff6fa3', '#ffffff', 900); wo.rotation.y = Math.PI; wo.material.side = THREE.FrontSide; // readable from inside only
     const arrow = new THREE.Mesh(ARROW_GEO, EXIT_MAT); arrow.position.set(0, 0.6, -1.6); arrow.scale.setScalar(1.3); ex.add(arrow);
     exits.push({ site: this, group: ex, arrow, inside: this.toWorld(x, z - 1.6) });
   }

@@ -239,9 +239,24 @@ export function takeKit(s, kit) {
   return { ok: true, n: plan.count };
 }
 
+// Businesses open one at a time: the second needs the candy shop's lollipop and gummy bear
+// machines, and each one after that needs every business you already own fully fixed up.
+export const BUSINESSES = { flowerShop: 'Bloom & Petal Flowers', coffeeShop: 'The Daily Grind', bookShop: 'Chapter & Verse Books' };
+export const fixedUp = (s, id) => RENOVATIONS[id].filter(r => s.owned[r.id]).length;
+export function businessLock(s) {
+  if (!s.owned.lollipopMachine || !s.owned.gummyMachine) {
+    const need = [!s.owned.lollipopMachine && 'lollipop machine', !s.owned.gummyMachine && 'gummy bear machine'].filter(Boolean);
+    return `First add the ${need.join(' and ')} to your candy shop`;
+  }
+  const unfinished = Object.keys(BUSINESSES).filter(id => s.owned[id] && fixedUp(s, id) < RENOVATIONS[id].length);
+  if (unfinished.length) return `First finish fixing up ${unfinished.map(id => `${BUSINESSES[id]} (${fixedUp(s, id)}/${RENOVATIONS[id].length})`).join(' and ')}`;
+  return null;
+}
+
 export function buyUpgrade(s, id) {
   const u = UPGRADES[id];
   if (s.owned[id]) return fail(`You already own the ${u.name}`);
+  if (BUSINESSES[id]) { const lock = businessLock(s); if (lock) return fail(lock); }
   if (s.coins < u.price) return fail(`The ${u.name} costs $${u.price} — keep selling to save up`);
   s.coins -= u.price; s.owned[id] = true;
   return { ok: true };

@@ -616,6 +616,7 @@ interactables.push({
   prompt() {
     const price = Econ.UPGRADES.flowerShop.price;
     if (state.owned.flowerShop) return { ok: true, text: 'Go inside your Flower Shop' };
+    const lock = Econ.businessLock(state); if (lock) return { ok: false, text: `Flower Shop · $${price} — ${lock}` };
     return state.coins >= price ? { ok: true, text: `Buy Flower Shop for $${price}` } : { ok: false, text: `Buy Flower Shop for $${price} (you have $${state.coins})` };
   },
   use() {
@@ -632,6 +633,7 @@ interactables.push({
   prompt() {
     const price = Econ.UPGRADES.coffeeShop.price;
     if (state.owned.coffeeShop) return { ok: true, text: 'Go inside your Coffee Shop' };
+    const lock = Econ.businessLock(state); if (lock) return { ok: false, text: `Coffee Shop · $${price} — ${lock}` };
     return state.coins >= price ? { ok: true, text: `Buy the Coffee Shop for $${price}` } : { ok: false, text: `Buy the Coffee Shop for $${price} (you have $${state.coins})` };
   },
   use() {
@@ -1483,6 +1485,7 @@ interactables.push({
   prompt() {
     const price = Econ.UPGRADES.bookShop.price;
     if (state.owned.bookShop) return { ok: true, text: 'Go inside your Bookstore' };
+    const lock = Econ.businessLock(state); if (lock) return { ok: false, text: `Bookstore · $${price} — ${lock}` };
     return state.coins >= price ? { ok: true, text: `Buy the Bookstore for $${price}` } : { ok: false, text: `Buy the Bookstore for $${price} (you have $${state.coins})` };
   },
   use() {

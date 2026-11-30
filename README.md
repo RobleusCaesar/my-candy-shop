@@ -8,12 +8,20 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 
 - **WASD** or **arrow keys** to walk
 - **E** to use whatever is in front of you (shelves, the machine, the display)
-- **Drag the mouse** to look around, **scroll** to zoom
+- **Drag the mouse** to look around (drag up to look up at the sky), **scroll** to zoom
 - Doors open as you walk up. Step inside and the roof and front wall lift away so you can see the room
 - **G** shows the collision boxes, drawn at the hero's height
 - A quiet background track ("Candy Shop Morning") loops while you play. It starts on your first click or key press; turn it off with the **♪** button (bottom left) or **M**, and the game remembers your choice
 - **Esc** (or **Menu**, bottom right) pauses. From there you can change your look, start a new game or return to the title screen
 - Your progress and character save automatically in the browser. The title screen offers **Continue** when a save exists
+
+## Days, nights and home
+
+- Each day lasts **10 minutes** (6 AM to 8 PM). The clock chip at the top left shows the time.
+- At **8 PM** the shops close. Sugar & Spice stops selling, your display stops drawing customers, and night falls: street lamps and windows glow and the stars come out.
+- **Go into any house** on Maple Street and press **E** at the bed. By day you can lie down and rest (walk to get up). At night you **sleep until morning**. If you stay up instead, morning arrives on its own after 4 minutes.
+- Each house has a little couch and TV, a fridge, a kitchen counter, a table with two chairs, and a bed.
+- **In the morning** the townsfolk come out of their houses. They stroll downtown, visit the square, the park and gazebo, and window-shop. Some pop into your candy shop, and if a bar is on display, they buy it.
 
 ## Start menu and character creator
 
@@ -64,6 +72,8 @@ Sugarbell is hosting its **Candy Festival** this week.
 | `src/economy.js` | All the rules: prices, recipes, timings, shelf sizes, inventory limit, and save/load. No 3D code, so you can tune numbers here safely |
 | `src/character.js` | The customizable character: every option, the default look, random customer looks, and the walk animation |
 | `src/menu.js`, `src/menu.css` | Title screen, character creator and pause menu |
+| `src/daynight.js` | Day length, closing time, the clock and the light level |
+| `src/townsfolk.js` | The sidewalk walking map, places townsfolk visit, and their daily outings |
 | `src/hud.js` | Bank account, inventory bar, goal checklist, messages and sounds |
 | `src/main.js` | The main buildings, the machine, the display, customers and controls |
 | `src/decor.js` | Everything decorative: interior and exterior details, the houses, chapel, town hall and park, landscaping, the town edge and the sky |

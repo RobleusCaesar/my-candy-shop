@@ -30,6 +30,8 @@ const SAVE_KEY = 'my-candy-shop.save.v1';
 export function newState(profile = null) {
   return {
     profile,              // { name, look } from the character creator
+    day: 1,               // day counter (daynight.js)
+    clock: 0,             // seconds since 6 AM of the current day
     coins: RULES.startCoins,
     inv: { chocolate: 0, sugar: 0, chocolateBar: 0 },
     stock: { ...RULES.shelfMax },
@@ -104,7 +106,7 @@ export function pay(s, item = 'chocolateBar') {
 export const machineProgress = s => s.machine.state === 'running' ? Math.min(1, s.machine.t / RECIPES[s.machine.recipe].seconds) : s.machine.state === 'ready' ? 1 : 0;
 
 // Advance timers. Returns a list of events for the scene to react to.
-export function tick(s, dt) {
+export function tick(s, dt, { open = true } = {}) {
   const events = [];
   for (const item of Object.keys(s.stock)) {
     if (s.stock[item] >= RULES.shelfMax[item]) continue;
@@ -119,7 +121,7 @@ export function tick(s, dt) {
     m.t += dt;
     if (m.t >= RECIPES[m.recipe].seconds) { m.state = 'ready'; events.push({ type: 'machineDone', item: m.recipe }); }
   }
-  for (const d of s.display) d.sellIn = Math.max(0, d.sellIn - dt);
+  if (open) for (const d of s.display) d.sellIn = Math.max(0, d.sellIn - dt); // sales wait while the shop is closed
   return events;
 }
 
@@ -147,6 +149,8 @@ export function load() {
       ...base, ...data,
       inv: { ...base.inv, ...data.inv }, stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
       machine: { ...base.machine, ...data.machine },
+      day: Number.isFinite(data.day) && data.day > 0 ? Math.floor(data.day) : 1,
+      clock: Number.isFinite(data.clock) && data.clock >= 0 ? data.clock : 0,
       profile: data.profile && typeof data.profile.name === 'string' ? { name: data.profile.name.slice(0, 16), look: data.profile.look && typeof data.profile.look === 'object' ? data.profile.look : {} } : null,
       display: Array.isArray(data.display) ? data.display.slice(0, RULES.displaySlots).map(d => ({ sellIn: Number(d.sellIn) || 0 })) : [],
     };

@@ -13,7 +13,7 @@
   <body>
     <main id="game" aria-label="My Candy Shop 3D game">
       <div class="hud-left">
-        <div id="location" class="location" aria-live="polite">Sugarbell Lane</div>
+        <div class="chips"><div id="location" class="location" aria-live="polite">Sugarbell Lane</div><div id="clock" class="clock" aria-label="Time of day"></div></div>
         <ol id="goals" class="goals" aria-label="Goals"></ol>
       </div>
       <div id="bank" class="bank" aria-live="polite">
@@ -28,6 +28,7 @@
       </div>
       <div class="controls" aria-hidden="true"><b>WASD</b> walk · <b>E</b> use · <b>drag</b> look · <b>scroll</b> zoom · <b>G</b> collision boxes · <b>M</b> music <button id="reset" type="button">Menu (Esc)</button></div>
       <button id="music-toggle" class="music-toggle" type="button" aria-label="Background music"></button>
+      <div id="transition" class="transition" aria-hidden="true"></div>
       <div id="error" class="error" hidden></div>
     </main>
     <script type="module" src="/src/main.js"></script>

@@ -11,6 +11,8 @@ import { decorateTown } from './decor.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
+import * as DN from './daynight.js';
+import { buildTown, POIS } from './townsfolk.js';
 import * as Econ from './economy.js';
 import { renderHud, toast, floatCoins, SOUNDS } from './hud.js';
 
@@ -58,7 +60,7 @@ scene.add(world);
 scene.background = new THREE.Color('#d6eef4'); // the sky dome (decor.js) covers this
 scene.fog = new THREE.Fog('#d6eef4', 90, 235);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 440);
-scene.add(new THREE.HemisphereLight('#eafaff', '#7c8b5a', 2.0));
+const hemi = new THREE.HemisphereLight('#eafaff', '#7c8b5a', 2.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff4d6', 3.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -386,6 +388,7 @@ for (const [item, shelfX] of [['chocolate', -5], ['sugar', 5]]) {
     ...p, r: 2.7,
     prompt() {
       const { name, buyPrice } = Econ.ITEMS[item], stock = state.stock[item];
+      if (!DN.isOpen(state.clock)) return { ok: false, text: 'Sugar & Spice is closed for the night — it opens at 6 AM' };
       if (stock <= 0) return { ok: false, text: `${name} sold out — restocks in ${Math.ceil(Econ.RULES.restockSeconds - state.restock[item])}s` };
       if (Econ.spaceLeft(state) <= 0) return { ok: false, text: 'Your bag is full' };
       if (state.coins < buyPrice) return { ok: false, text: `${name} costs $${buyPrice} — not enough money` };
@@ -493,6 +496,7 @@ interactables.push({
     const n = state.display.length, max = Econ.RULES.displaySlots, price = Econ.ITEMS.chocolateBar.sellPrice;
     if (state.inv.chocolateBar > 0 && n < max) return { ok: true, text: `Put a chocolate bar on display — sells for $${price}  ·  ${n}/${max}` };
     if (state.inv.chocolateBar > 0) return { ok: false, text: 'The display is full — wait for a customer' };
+    if (n && !DN.isOpen(state.clock)) return { ok: false, text: `${n} on display  ·  the shop is closed — customers come back in the morning` };
     if (n && state.display.some(d => d.customer)) return { ok: false, text: `${n} on display  ·  a customer is on the way!` };
     if (n) return { ok: false, text: `${n} on display  ·  a customer comes in about ${Math.ceil(nextSale())}s` };
     return { ok: false, text: 'Candy display — make chocolate bars in the bakery to sell here' };
@@ -540,16 +544,20 @@ function spawnCustomer(entry) {
   const c = { ...ch, entry, home: entry.home, browse, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
   entry.customer = c; customers.push(c); lastSpawn = gameTime;
 }
-function stepCustomer(c, dt) {
+function walk(c, dt, speed) {
   const p = c.root.position;
   if (c.path.length) {
-    const t = c.path[0], dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz), step = CUSTOMER_SPEED * dt;
+    const t = c.path[0], dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz), step = speed * dt;
     if (d <= step) { p.x = t.x; p.z = t.z; c.path.shift(); } else { p.x += dx / d * step; p.z += dz / d * step; }
     if (d > 0.01) turnToward(c.model, Math.atan2(dx, dz), dt, 10);
     animateWalk(c, true, dt);
   } else animateWalk(c, false, dt);
   p.y = THREE.MathUtils.damp(p.y, groundAt(p.x, p.z), 20, dt);
-  if (c.path.length) return;
+  return c.path.length === 0;
+}
+function stepCustomer(c, dt) {
+  if (c.kind === 'stroller') return stepStroller(c, dt);
+  if (!walk(c, dt, CUSTOMER_SPEED)) return;
   if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.6; }
   else if (c.phase === 'browsing') {
     turnToward(c.model, c.browse.face, dt, 8);
@@ -567,11 +575,67 @@ function stepCustomer(c, dt) {
     }
   } else if (c.phase === 'leaving') { world.remove(c.root); c.gone = true; }
 }
+// ---------------------------------------------------------------------------
+// Townsfolk: in the morning people come out of their houses and stroll around downtown —
+// the square, the park and gazebo, the shops — and sometimes pop into your candy shop.
+// A stroller who finds a bar on your display buys it.
+// ---------------------------------------------------------------------------
+const town = buildTown(decor.homes);
+const STROLL_SPEED = 3.4;
+let morningCrowd = 0, crowdTimer = 0, ambientTimer = 15;
+const pickBrowse = () => {
+  const taken = new Set(customers.filter(o => o.phase === 'arriving' || o.phase === 'browsing').map(o => o.browse));
+  return BROWSE_SPOTS.find(b => !taken.has(b)) || BROWSE_SPOTS[0];
+};
+function spawnStroller() {
+  const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
+  const ch = makeCharacter(randomLook());
+  ch.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z); world.add(ch.root);
+  const c = { ...ch, kind: 'stroller', home, at: home.node, plan: town.planOuting(), path: [], phase: 'walk', wait: 0 };
+  nextLeg(c); customers.push(c);
+}
+function nextLeg(c) {
+  const stop = DN.isOpen(state.clock) ? c.plan.shift() : undefined;
+  c.goal = stop === undefined ? c.home.node : stop === 'SHOP' ? 'SHOP_IN' : stop;
+  c.path = town.route(c.at, c.goal); c.phase = 'walk';
+  if (!c.path.length && c.goal !== c.at) c.goal = c.home.node;
+}
+function stepStroller(c, dt) {
+  if (c.phase === 'idle') {
+    animateWalk(c, false, dt); turnToward(c.model, c.face, dt, 6);
+    if ((c.wait -= dt) <= 0) nextLeg(c);
+    return;
+  }
+  if (!walk(c, dt, STROLL_SPEED)) return;
+  c.at = c.goal;
+  if (c.goal === c.home.node) { world.remove(c.root); c.gone = true; return; }
+  if (c.goal === 'SHOP_IN') {
+    const entry = DN.isOpen(state.clock) && state.display.find(d => !d.customer);
+    if (entry) { // they spot a bar on the display and decide to buy it
+      Object.assign(c, { kind: 'buyer', entry, browse: pickBrowse(), phase: 'arriving' });
+      entry.customer = c; entry.home = c.home; c.path = [c.browse];
+      return;
+    }
+    c.plan.unshift(Math.random() < 0.5 ? 'SI_BARRELS' : 'SI_LOLLI');
+    return nextLeg(c);
+  }
+  const poi = POIS[c.goal];
+  c.phase = 'idle'; c.face = poi?.face ?? c.model.rotation.y;
+  c.wait = poi ? poi.wait[0] + Math.random() * (poi.wait[1] - poi.wait[0]) : 2;
+}
 function updateCustomers(dt) {
+  const open = DN.isOpen(state.clock);
   // Send a customer for each bar whose sale is due, a few seconds apart so they don't bunch up.
   for (const d of state.display) d.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)];
-  const due = state.display.find(d => !d.customer && d.sellIn <= travelTime(d.home));
+  const due = open && state.display.find(d => !d.customer && d.sellIn <= travelTime(d.home));
   if (due && gameTime - lastSpawn > 6) spawnCustomer(due);
+  if (open) {
+    if (morningCrowd > 0 && (crowdTimer -= dt) <= 0) { spawnStroller(); morningCrowd--; crowdTimer = 2 + Math.random() * 2.5; }
+    if ((ambientTimer -= dt) <= 0) {
+      ambientTimer = 18 + Math.random() * 16;
+      if (customers.filter(c => c.kind === 'stroller').length < 6) spawnStroller();
+    }
+  }
   for (const c of customers) stepCustomer(c, dt);
   for (let i = customers.length - 1; i >= 0; i--) if (customers[i].gone) customers.splice(i, 1);
 }
@@ -583,7 +647,20 @@ function syncVisuals() {
 }
 function changed() { hudDirty = true; Econ.save(state); }
 function fail(reason) { SOUNDS.nope(); toast(reason, 'bad'); }
-function clearCustomers() { for (const c of customers) world.remove(c.root); customers.length = 0; }
+// Remove everyone from the streets (new game, sleeping). Bars a customer was carrying go back on display.
+function clearCustomers() {
+  for (const c of customers) {
+    world.remove(c.root);
+    if (c.kind === 'stroller' || !c.entry) continue;
+    if ((c.phase === 'toCheckout' || c.phase === 'paying') && state.selling > 0) { state.selling--; state.display.push({ sellIn: 5 }); }
+    else c.entry.customer = null;
+  }
+  customers.length = 0;
+}
+function onMorning(fromSleep) {
+  morningCrowd = 8; crowdTimer = fromSleep ? 2.5 : 1; ambientTimer = 25;
+  changed();
+}
 // Put the hero in front of their shop, camera behind them looking at it.
 function placeHeroAtShop() {
   player.position.set(0, groundAt(0, -33), -33); avatar.rotation.y = Math.PI; camYaw = 0; cameraSnap = true;
@@ -596,6 +673,52 @@ function resetGame(profile = state.profile) { // fresh economy, same character
 }
 
 // ---------------------------------------------------------------------------
+// Houses: any bed will do. Lie down to rest; at night, sleep until morning.
+// ---------------------------------------------------------------------------
+const fadeEl = document.querySelector('#transition');
+let resting = null, sleeping = null;
+function lieDown(b) {
+  resting = b;
+  player.position.set(b.feet.x, b.top + 0.2, b.feet.z); player.rotation.y = b.yaw;
+  avatar.rotation.set(-Math.PI / 2, 0, 0); avatar.position.y = 0;
+  for (const l of hero.limbs) l.rotation.x = 0;
+}
+function standUp() {
+  const b = resting; if (!b) return;
+  resting = null; player.rotation.y = 0;
+  avatar.rotation.set(0, Math.atan2(Math.cos(b.yaw), -Math.sin(b.yaw)), 0);
+  player.position.set(b.side.x, groundAt(b.side.x, b.side.z), b.side.z);
+}
+function startSleep() { sleeping = { t: 0, done: false }; fadeEl.textContent = 'Zzz…'; fadeEl.classList.add('show'); }
+function updateSleep(dt) {
+  sleeping.t += dt;
+  if (!sleeping.done && sleeping.t > 1.5) {
+    clearCustomers(); DN.sleepUntilMorning(state); onMorning(true); sleeping.done = true;
+  }
+  if (sleeping.t > 2.8) fadeEl.classList.remove('show');
+  if (sleeping.t > 3.8) {
+    sleeping = null; standUp();
+    toast(`Good morning${state.profile ? `, ${state.profile.name}` : ''}! Day ${state.day} — the town is waking up.`, 'good');
+  }
+}
+for (const h of decor.homes) {
+  const b = h.bed;
+  interactables.push({
+    ...b.side, r: 2.8,
+    prompt() {
+      if (resting === b) return { ok: true, text: DN.isNight(state.clock) ? 'Sleep until morning' : 'Get up' };
+      return { ok: true, text: DN.isNight(state.clock) ? 'Sleep until morning' : 'Lie down and rest' };
+    },
+    use() {
+      if (sleeping) return;
+      if (resting !== b) lieDown(b);
+      else if (!DN.isNight(state.clock)) return standUp();
+      if (DN.isNight(state.clock)) startSleep();
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Title screen, character creator and pause menu (menu.js).
 // ---------------------------------------------------------------------------
 const menus = createMenus({
@@ -603,14 +726,15 @@ const menus = createMenus({
   setLook: look => setLook(hero, look),
   getSave: () => (state.profile ? state : null),
   onStart(profile, isNew) {
-    if (isNew) resetGame(profile);
+    if (isNew) { resetGame(profile); onMorning(false); }
     else { state.profile = profile; changed(); placeHeroAtShop(); }
     setLook(hero, profile.look);
     toast(isNew ? `Welcome to Sugarbell, ${profile.name}! Start by buying chocolate and sugar at Sugar & Spice.` : `Looking sweet, ${profile.name}!`, 'good');
   },
   onResume(fromPause) {
     setLook(hero, state.profile?.look ?? DEFAULT_LOOK);
-    if (fromPause) { cameraSnap = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); } else placeHeroAtShop();
+    if (fromPause) { cameraSnap = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+    else { placeHeroAtShop(); if (DN.isOpen(state.clock)) { morningCrowd = 4; crowdTimer = 1; } }
   },
 });
 document.querySelector('#reset').addEventListener('click', e => { e.currentTarget.blur(); menus.pause(); });
@@ -643,7 +767,7 @@ function pruneStaleKeys() {
   const now = performance.now();
   for (const [c, h] of held) if (h.repeats && now - h.last > 1000) held.delete(c);
 }
-let camYaw = 0, dragging = false, lastX = 0, cameraSnap = true, currentRoom = null;
+let camYaw = 0, camPitch = 0, dragging = false, lastX = 0, lastY = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
 const BOUNDS = { minX: -57, maxX: 57, minZ: -104, maxZ: 69 }; // festival barricades, creek and orchard fences mark these
 
@@ -669,7 +793,10 @@ function updateCamera(dt) {
   cam.height = THREE.MathUtils.damp(cam.height, inside ? 9 : 5.2, 4, dt);
   cam.ahead = THREE.MathUtils.damp(cam.ahead ?? 0, inside ? 4 : 1.5, 4, dt);
   target.set(player.position.x, player.position.y + 1.5, player.position.z);
-  desired.set(target.x + Math.sin(camYaw) * cam.dist, target.y + cam.height, target.z + Math.cos(camYaw) * cam.dist);
+  // camPitch tilts the camera around the hero: drag down to look from above, up to look up at the sky.
+  const reach = Math.hypot(cam.dist, cam.height);
+  const elev = THREE.MathUtils.clamp(Math.atan2(cam.height, cam.dist) + camPitch, 0.04, 1.4);
+  desired.set(target.x + Math.sin(camYaw) * reach * Math.cos(elev), target.y + reach * Math.sin(elev), target.z + Math.cos(camYaw) * reach * Math.cos(elev));
   if (inside) { // pull the camera in front of any wall between it and the hero
     dir.subVectors(desired, target); const len = dir.length(); dir.normalize();
     raycaster.set(target, dir); raycaster.far = len;
@@ -679,7 +806,8 @@ function updateCamera(dt) {
   if (cameraSnap) { camera.position.copy(desired); cameraSnap = false; }
   else camera.position.lerp(desired, 1 - Math.exp(-6 * dt));
   // Look a little past the hero so more of the room (or street) ahead is in view.
-  camera.lookAt(target.x - Math.sin(camYaw) * cam.ahead, target.y - 0.4, target.z - Math.cos(camYaw) * cam.ahead);
+  const lookUp = Math.max(0, -(Math.atan2(cam.height, cam.dist) + camPitch - 0.04)) * 14;
+  camera.lookAt(target.x - Math.sin(camYaw) * cam.ahead, target.y - 0.4 + lookUp, target.z - Math.cos(camYaw) * cam.ahead);
 }
 
 let shownPrompt = '';
@@ -732,13 +860,22 @@ addEventListener('keyup', e => {
 addEventListener('blur', releaseAll);
 addEventListener('contextmenu', releaseAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
-renderer.domElement.addEventListener('pointerdown', e => { if (menus.active) return; dragging = true; lastX = e.clientX; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerdown', e => { if (menus.active) return; dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
-renderer.domElement.addEventListener('pointermove', e => { if (dragging) { camYaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  camYaw -= (e.clientX - lastX) * 0.006;
+  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastY) * 0.004, -1.0, 0.75);
+  lastX = e.clientX; lastY = e.clientY;
+});
 renderer.domElement.addEventListener('wheel', e => { if (menus.active) return; camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.018, 38, 68); camera.updateProjectionMatrix(); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 function moveHero(dt) {
+  if (resting) {
+    if (!sleeping && ['up', 'down', 'left', 'right'].some(heldDir)) standUp();
+    return;
+  }
   let x = 0, z = 0;
   pruneStaleKeys();
   if (heldDir('up')) z -= 1;
@@ -768,13 +905,34 @@ function updateDoors(dt) {
 }
 
 const sunOffset = new THREE.Vector3(-22, 38, 18);
+// Blend sun, sky, fog, lamps and windows between day and night.
+const LIGHT = {
+  sunDay: new THREE.Color('#fff4d6'), sunNight: new THREE.Color('#8fa6ff'),
+  skyDay: new THREE.Color('#eafaff'), skyNight: new THREE.Color('#3a4a8a'),
+  groundDay: new THREE.Color('#7c8b5a'), groundNight: new THREE.Color('#1c2236'),
+};
+function applyDaylight() {
+  const n = DN.darkness(state.clock), open = DN.isOpen(state.clock);
+  sun.intensity = 3.2 - 2.55 * n; sun.color.copy(LIGHT.sunDay).lerp(LIGHT.sunNight, n);
+  hemi.intensity = 2.0 - 1.1 * n; hemi.color.copy(LIGHT.skyDay).lerp(LIGHT.skyNight, n); hemi.groundColor.copy(LIGHT.groundDay).lerp(LIGHT.groundNight, n);
+  fill.intensity = 0.7 - 0.55 * n;
+  renderer.toneMappingExposure = 1.1 - 0.1 * n;
+  const horizon = decor.setNight(n, open);
+  scene.fog.color.copy(horizon); scene.background.copy(horizon);
+}
+const clockEl = document.querySelector('#clock'); let clockText = '';
+function updateClockChip() {
+  const open = DN.isOpen(state.clock);
+  const text = `${open ? '☀' : '☾'}  Day ${state.day} · ${DN.clockLabel(state.clock)}${open ? '' : ' · Shop closed'}`;
+  if (text !== clockText) { clockText = text; clockEl.textContent = text; clockEl.classList.toggle('night', !open); }
+}
 let timeScale = 1, saveClock = 0;
 const clock = new THREE.Clock();
 const shopFocus = new THREE.Vector3(0, 0, -36);
 function frame(dt) {
   if (menus.active) { // the world holds still behind the menus
     releaseAll(); dragging = false;
-    setRoom(null); updateDoors(dt); animateMachine(0);
+    setRoom(null); updateDoors(dt); animateMachine(0); applyDaylight();
     sun.position.copy(shopFocus).add(sunOffset); sun.target.position.copy(shopFocus);
     if (!menus.update(dt)) updateCamera(dt);
     decor.update(dt, camera);
@@ -785,7 +943,18 @@ function frame(dt) {
   gameTime += gdt;
   moveHero(dt);
   setRoom(roomAt(player.position.x, player.position.z));
-  for (const ev of Econ.tick(state, gdt)) {
+  if (sleeping) updateSleep(dt);
+  else for (const ev of DN.advance(state, gdt)) {
+    if (ev === 'sunset') toast('The sun is setting — the shops close at 8 PM.');
+    if (ev === 'closing') {
+      toast('Closing time! The shop is closed for the night. Go into any house and sleep in a bed until morning.', 'good');
+      for (const c of customers) if (c.kind === 'stroller') { c.plan = []; if (c.phase === 'idle') c.wait = 0; }
+    }
+    if (ev === 'morning') { onMorning(false); toast(`Good morning! Day ${state.day} — the shops are open.`, 'good'); }
+    changed();
+  }
+  applyDaylight(); updateClockChip();
+  for (const ev of Econ.tick(state, gdt, { open: DN.isOpen(state.clock) })) {
     if (ev.type === 'machineDone') { SOUNDS.machineDone(); toast('Your chocolate bar is ready! Collect it from the machine.', 'good'); }
     changed();
   }
@@ -819,6 +988,7 @@ if (import.meta.env.DEV) {
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
     get state() { return state; }, customers, interact, resetGame, changed, menus, music,
     speed(n) { timeScale = n; },
+    setClock(c) { state.clock = c; changed(); }, get resting() { return resting; }, homes: decor.homes, town,
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
   };
 }

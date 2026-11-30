@@ -345,12 +345,28 @@ export function trashcan(x, z, y = SW) {
   mesh(cylGeo, M.gold, b, 0, 0.22, 0, 0.98, 0.1, 0.98);
   block(x, z, 1.1, 1.1);
 }
+// Street lamps share one glow material and a halo sprite each, so night can brighten them all.
+export const LAMP_GLOW = mat('#ffe7b0', 0.3, { emissive: '#ffd27a', emissiveIntensity: 0.45 });
+export const lampHalos = [];
+let haloTex = null;
+function lampHalo() {
+  if (!haloTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,226,160,1)'); grd.addColorStop(0.35, 'rgba(255,210,130,.45)'); grd.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    haloTex = new THREE.CanvasTexture(c);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }));
+  s.scale.set(4.5, 4.5, 1); lampHalos.push(s); return s;
+}
 export function lamp(x, z, y = SW) {
   const l = new THREE.Group(); l.position.set(x, y, z); world.add(l);
   mesh(cylGeo, M.dark, l, 0, 0.25, 0, 0.5, 0.5, 0.5);
   mesh(cylGeo, M.dark, l, 0, 2.9, 0, 0.18, 5.6, 0.18);
   mesh(cylGeo, M.dark, l, 0, 5.75, 0, 0.7, 0.12, 0.7);
-  ball(l, 0, 6.15, 0, 0.42, 0.5, 0.42, mat('#ffe7b0', 0.3, { emissive: '#ffd27a', emissiveIntensity: 0.45 }));
+  ball(l, 0, 6.15, 0, 0.42, 0.5, 0.42, LAMP_GLOW);
+  const halo = lampHalo(); halo.position.set(0, 6.15, 0); l.add(halo);
   mesh(coneGeo, M.dark, l, 0, 6.78, 0, 0.55, 0.42, 0.55);
   block(x, z, 0.6, 0.6);
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   SW, mat, M, boxGeo, sphereGeo, cylGeo, coneGeo, domeGeo, lowSphere, midSphere, lowCyl, lowCone, mesh, cube, ball, label, paver, rand,
   world, colliders, raised, block, slab, Site, gableRoof, awning, lantern, flower, PALETTES, tree, bush, bench, lamp,
-  inst, flushInstances, brickMaterial, stripeMaterial, sidingMaterial, plankMaterial, triGeo,
+  inst, flushInstances, brickMaterial, stripeMaterial, sidingMaterial, plankMaterial, triGeo, LAMP_GLOW, lampHalos,
 } from './kit.js';
 
 /*
@@ -19,6 +19,7 @@ import {
  *   - A gradient sky, drifting clouds, far hills, farms and a water tower.
  */
 
+const SIGNS = {};
 const CANDY = ['#f37c9c', '#ffd166', '#7bd389', '#8fb8ff', '#c98bdb', '#ff9f80', '#fffaf0', '#e0577f', '#7a4a32', '#5cc8c8'];
 const pick = list => list[Math.floor(rand() * list.length)];
 const D = {
@@ -286,7 +287,8 @@ function candyShop(candy, C) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ball(F, x + Math.cos(a) * 0.55, 4.6 - (i % 2) * 0.25, 1.0 + Math.sin(a) * 0.55, 0.18, 0.35, 0.18, D.leaf2); }
   }
   // OPEN sign, hours plaque and bunting strung between the turrets.
-  label(F, 'OPEN', 8.3, 4.75, 0.07, 1.9, 0.62, '#c2456b', '#ffffff', 900);
+  SIGNS.open = label(F, 'OPEN', 8.3, 4.75, 0.07, 1.9, 0.62, '#c2456b', '#ffffff', 900);
+  SIGNS.closed = label(F, 'CLOSED', 8.3, 4.75, 0.07, 1.9, 0.62, '#4a3a40', '#ffd1dc', 900); SIGNS.closed.visible = false;
   board(F, [{ text: 'OPEN DAILY', size: 0.6 }, { text: '9 AM – 6 PM', size: 0.55 }], -4.45, 2.6, 0.36, 1.25, 0.8, '#fff8ec', '#7a4a32', { frame: '#e2b65e' });
   bunting(F, { x: -19.6, y: 7.75, z: 1.0 }, { x: 19.6, y: 7.75, z: 1.0 }, 0.9, CANDY);
   // Side walls: candy-stripe skirting, frosting along the roofline, downspouts.
@@ -451,28 +453,114 @@ function windowBoxFlowers(s, w, palette) {
 // ---------------------------------------------------------------------------
 // Houses, chapel, town hall, gazebo
 // ---------------------------------------------------------------------------
-function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent }) {
+// Lit window panes for houses: dark glass by day, warm light at night (see setNight).
+export const WINDOW_GLOW = new THREE.MeshStandardMaterial({ color: '#3a4660', roughness: 0.2, metalness: 0.2, emissive: '#ffc76e', emissiveIntensity: 0 });
+const HOUSE = {
+  bedFrame: mat('#8a5a3c'), mattress: mat('#fffaf0', 0.9), sheet: mat('#f4f1ec', 0.9), fridge: mat('#f4f7f6', 0.35), handle: mat('#b9c2c0', 0.3, { metalness: 0.5 }),
+  counterTop: mat('#efe7da', 0.4), cabinet: mat('#d9c3a5'), stove: mat('#2f3336', 0.4), screen: mat('#1d2230', 0.2, { metalness: 0.3 }),
+  tvGlow: new THREE.MeshStandardMaterial({ color: '#1d2230', emissive: '#6fb6ff', emissiveIntensity: 0.25, roughness: 0.2 }),
+};
+// A walk-in cottage: porch, front door, living room, kitchen corner and a bed.
+// Local frame: front wall at z = 0, interior x in [-w/2, w/2], z in [-d, 0], floor 0.55 high.
+function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name }) {
   const s = new Site(x, z, rot);
-  s.box(0, h / 2, -d / 2, w, h, d, sidingMaterial(color, w, h));
-  s.solid(0, -d / 2, w + 0.2, d + 0.2);
-  gableRoof(s.g, -d / 2, w, d, h, 3.0, roof, sidingMaterial(color, d, 3));
-  cube(s.g, w / 4, h + 2.2, -d / 2 - 1, 1.1, 2.4, 1.1, brickMaterial('#a65e4a', '#e2d3c0', 1.1, 2.4));
-  // Porch with posts, railing and steps.
-  s.floor(0, 1.15, w * 0.6, 2.3, 0.55, plankMaterial('#d8c3a2', w * 0.6, 2.3));
-  for (const px of [-w * 0.3 + 0.15, w * 0.3 - 0.15]) { cube(s.g, px, 2.85, 2.15, 0.22, 4.6, 0.22, M.white); s.solid(px, 2.15, 0.3, 0.3); }
-  cube(s.g, 0, 5.05, 1.2, w * 0.6 + 0.4, 0.2, 2.6, roof);
-  for (const sx of [-1, 1]) { cube(s.g, sx * (w * 0.15 + 0.8), 1.4, 2.2, w * 0.3 - 1.6, 0.1, 0.1, M.white); for (let i = 0; i < 5; i++) cube(s.g, sx * (1.3 + i * 0.4), 1.0, 2.2, 0.08, 0.8, 0.08, M.white); }
-  s.floor(0, 2.65, 2.2, 0.7, 0.28, M.stone);
-  // Door and shuttered windows.
-  cube(s.g, 0, 2.15, 0.06, 1.8, 3.4, 0.12, accent);
-  cube(s.g, 0, 3.1, 0.13, 1.0, 0.8, 0.03, M.glass, false);
-  ball(s.g, 0.6, 2.0, 0.16, 0.08, 0.08, 0.08, M.gold);
+  const FL = 0.55, hw = w / 2 - 0.25, back = -d + 0.25;
+  const siding = sidingMaterial(color, w, h);
+  // Walls with door and windows; the front wall and porch roof lift away when you're inside.
+  s.wall('x', 0, -w / 2, w / 2, h, 0.3, siding, [{ c: 0, w: 2.8, y0: 0, y1: 4.4 }, { c: -w * 0.33, w: 1.6, y0: 2.0, y1: 3.9 }, { c: w * 0.33, w: 1.6, y0: 2.0, y1: 3.9 }], s.facade);
+  s.door(0, 0.05, 2.6, 4.4, M.white, accent);
+  for (const sx of [-1, 1]) s.wall('z', sx * w / 2, -d, 0, h, 0.3, siding, [{ c: -d / 2, w: 1.8, y0: 2.0, y1: 3.9 }]);
+  s.wall('x', -d, -w / 2 - 0.15, w / 2 + 0.15, h, 0.3, siding);
+  gableRoof(s.roof, -d / 2, w, d, h, 3.0, roof, sidingMaterial(color, d, 3));
+  cube(s.roof, w / 4, h + 2.2, -d / 2 - 1, 1.1, 2.4, 1.1, brickMaterial('#a65e4a', '#e2d3c0', 1.1, 2.4));
+  // Warm window panes on the outside faces, so you can still see out from inside.
   for (const sx of [-1, 1]) {
-    const wx = sx * w * 0.33;
-    cube(s.g, wx, 2.9, 0.06, 1.6, 1.9, 0.1, M.white); cube(s.g, wx, 2.9, 0.11, 1.3, 1.6, 0.03, M.glass, false);
-    for (const k of [-1, 1]) cube(s.g, wx + k * 1.1, 2.9, 0.08, 0.5, 1.9, 0.06, accent);
+    s.box(sx * w * 0.33, 2.95, 0.17, 1.4, 1.75, 0.02, WINDOW_GLOW, { parent: s.facade, cast: false });
+    s.box(sx * (w / 2 + 0.17), 2.95, -d / 2, 0.02, 1.75, 1.6, WINDOW_GLOW, { cast: false });
+    for (const k of [-1, 1]) cube(s.facade, sx * w * 0.33 + k * 1.1, 2.95, 0.2, 0.5, 1.9, 0.06, accent);
   }
-  // Front path to the sidewalk and a picket fence with a gate gap.
+  // Porch with posts, railing and steps.
+  s.floor(0, 1.15, w * 0.6, 2.3, FL, plankMaterial('#d8c3a2', w * 0.6, 2.3));
+  for (const px of [-w * 0.3 + 0.15, w * 0.3 - 0.15]) { cube(s.g, px, 2.85, 2.15, 0.22, 4.6, 0.22, M.white); s.solid(px, 2.15, 0.3, 0.3); }
+  cube(s.facade, 0, 5.05, 1.2, w * 0.6 + 0.4, 0.2, 2.6, roof);
+  for (const sx of [-1, 1]) {
+    const cx = sx * (w * 0.15 + 0.8), len = w * 0.3 - 1.6;
+    cube(s.g, cx, 1.4, 2.2, len, 0.1, 0.1, M.white);
+    for (let i = 0; i < 5; i++) cube(s.g, sx * (1.75 + i * (len - 0.3) / 4), 1.0, 2.2, 0.08, 0.8, 0.08, M.white);
+    s.solid(cx, 2.2, len, 0.3);
+  }
+  s.floor(0, 2.65, 2.2, 0.7, 0.28, M.stone);
+
+  // ---- Inside ----
+  s.floor(0, -d / 2, w - 0.3, d - 0.3, FL, plankMaterial('#c9a47c', w, d));
+  s.room(name, 0, -d / 2, w - 0.6, d - 0.6);
+  const paper = stripeMaterial('#fff8ef', pick(['#fde4ea', '#e4f1ea', '#e7ecfb', '#fff1cf']), '#f1d6c0', d, h - FL);
+  for (const sx of [-1, 1]) cube(s.g, sx * (w / 2 - 0.17), FL + (h - FL) / 2, -d / 2, 0.02, h - FL, d - 0.35, paper, false);
+  cube(s.g, 0, FL + (h - FL) / 2, -d + 0.17, w - 0.35, h - FL, 0.02, paper, false);
+  // Bed against the back wall, left side.
+  const bx = -hw + 1.3, bz = back + 2.05;
+  cube(s.g, bx, FL + 0.3, bz, 2.6, 0.45, 4.1, HOUSE.bedFrame);
+  cube(s.g, bx, FL + 0.66, bz, 2.4, 0.3, 3.9, HOUSE.mattress);
+  cube(s.g, bx, FL + 0.84, bz + 0.6, 2.48, 0.1, 2.7, accent);
+  cube(s.g, bx, FL + 0.84, bz - 1.45, 2.42, 0.08, 0.9, HOUSE.sheet, false);
+  ball(s.g, bx, FL + 0.98, bz - 1.5, 0.85, 0.2, 0.42, M.white);
+  cube(s.g, bx, FL + 0.95, back + 0.1, 2.7, 1.7, 0.18, HOUSE.bedFrame);
+  s.solid(bx, bz, 2.7, 4.2);
+  // Nightstand with a lamp.
+  cube(s.g, bx + 1.85, FL + 0.45, back + 0.45, 0.8, 0.9, 0.7, HOUSE.bedFrame);
+  mesh(cylGeo, M.gold, s.g, bx + 1.85, FL + 1.15, back + 0.45, 0.14, 0.5, 0.14);
+  mesh(coneGeo, mat('#fff1c9', 0.5, { emissive: '#ffd98a', emissiveIntensity: 0.3 }), s.g, bx + 1.85, FL + 1.55, back + 0.45, 0.32, 0.35, 0.32);
+  s.solid(bx + 1.85, back + 0.45, 0.9, 0.8);
+  // Kitchen corner: fridge and counter with a stove top, sink and kettle.
+  const fx = hw - 0.6;
+  cube(s.g, fx, FL + 1.7, back + 0.55, 1.2, 3.4, 1.1, HOUSE.fridge);
+  cube(s.g, fx, FL + 2.45, back + 1.11, 1.18, 0.03, 0.02, HOUSE.handle, false);
+  for (const y of [1.6, 2.9]) cube(s.g, fx - 0.42, FL + y, back + 1.14, 0.06, 0.6, 0.06, HOUSE.handle, false);
+  s.solid(fx, back + 0.55, 1.3, 1.2);
+  const cx = hw - 2.65;
+  cube(s.g, cx, FL + 0.6, back + 0.5, 2.8, 1.2, 1.0, HOUSE.cabinet);
+  cube(s.g, cx, FL + 1.25, back + 0.5, 2.9, 0.1, 1.08, HOUSE.counterTop);
+  for (const dx of [-0.95, -0.45]) mesh(cylGeo, HOUSE.stove, s.g, cx + dx, FL + 1.31, back + 0.5, 0.36, 0.03, 0.36);
+  cube(s.g, cx + 0.75, FL + 1.29, back + 0.5, 0.9, 0.04, 0.6, HOUSE.handle, false);
+  mesh(cylGeo, mat('#e86a92', 0.4), s.g, cx - 0.7, FL + 1.48, back + 0.5, 0.28, 0.3, 0.28);
+  for (let i = 0; i < 3; i++) cube(s.g, cx - 1.0 + i * 0.95, FL + 0.6, back + 1.01, 0.85, 1.0, 0.02, mat('#e8d6bd'), false);
+  s.solid(cx, back + 0.5, 3.0, 1.1);
+  // Little round table with two chairs.
+  const tx = hw - 2.4, tz = back + 3.4;
+  mesh(cylGeo, HOUSE.cabinet, s.g, tx, FL + 1.05, tz, 1.4, 0.08, 1.4);
+  mesh(cylGeo, HOUSE.bedFrame, s.g, tx, FL + 0.5, tz, 0.16, 1.0, 0.16);
+  mesh(cylGeo, HOUSE.bedFrame, s.g, tx, FL + 0.03, tz, 0.7, 0.06, 0.7);
+  mesh(cylGeo, mat('#fff1c9'), s.g, tx, FL + 1.18, tz, 0.3, 0.16, 0.3);
+  s.solid(tx, tz, 1.4, 1.4);
+  for (const sx of [-1, 1]) {
+    const chx = tx + sx * 1.15;
+    cube(s.g, chx, FL + 0.7, tz, 0.7, 0.08, 0.7, accent);
+    for (const lx of [-0.28, 0.28]) for (const lz of [-0.28, 0.28]) cube(s.g, chx + lx, FL + 0.35, tz + lz, 0.07, 0.7, 0.07, HOUSE.bedFrame);
+    cube(s.g, chx + sx * 0.32, FL + 1.15, tz, 0.07, 0.9, 0.7, HOUSE.bedFrame);
+    s.solid(chx, tz, 0.75, 0.75);
+  }
+  // Living room: a small couch facing a small TV, rug, picture and a plant.
+  const ux = -hw + 0.55, uz = -2.25;
+  cube(s.g, ux, FL + 0.35, uz, 1.1, 0.5, 2.5, accent);
+  cube(s.g, ux - 0.4, FL + 0.95, uz, 0.3, 0.8, 2.5, accent);
+  for (const k of [-1, 1]) cube(s.g, ux + 0.05, FL + 0.7, uz + k * 1.15, 1.0, 0.45, 0.25, accent);
+  for (const k of [-0.55, 0.55]) cube(s.g, ux + 0.08, FL + 0.66, uz + k, 0.95, 0.14, 1.0, mat('#fff3e4', 0.9), false);
+  ball(s.g, ux - 0.1, FL + 1.05, uz + 0.75, 0.25, 0.25, 0.1, M.white);
+  s.solid(ux, uz, 1.2, 2.6);
+  const tvx = -hw + 3.05;
+  cube(s.g, tvx, FL + 0.4, uz, 0.6, 0.8, 1.8, HOUSE.bedFrame);
+  cube(s.g, tvx, FL + 1.45, uz, 0.12, 1.0, 1.6, HOUSE.screen);
+  cube(s.g, tvx - 0.07, FL + 1.45, uz, 0.02, 0.86, 1.46, HOUSE.tvGlow, false);
+  s.solid(tvx, uz, 0.7, 1.9);
+  cube(s.g, (ux + tvx) / 2, FL + 0.01, uz, 2.0, 0.02, 2.6, mat(pick(['#f3c9d3', '#c9e3d6', '#ffe0a3', '#c9d8f7']), 0.95), false);
+  cube(s.g, -w / 2 + 0.2, FL + 3.0, uz, 0.06, 1.0, 1.4, HOUSE.bedFrame, false);
+  cube(s.g, -w / 2 + 0.24, FL + 3.0, uz, 0.02, 0.8, 1.2, mat(pick(['#9fd3e6', '#ffd166', '#c98bdb'])), false);
+  mesh(cylGeo, D.terracotta, s.g, hw - 0.5, FL + 0.35, -0.85, 0.7, 0.7, 0.7);
+  ball(s.g, hw - 0.5, FL + 1.1, -0.85, 0.5, 0.6, 0.5, D.leaf);
+  s.solid(hw - 0.5, -0.85, 0.8, 0.8);
+  const light = new THREE.PointLight('#ffd9a0', 0, 13, 1.6); light.position.set(0, h - 0.6, -d / 2); s.g.add(light);
+
+  // ---- Yard ----
   const pathLen = 4.0;
   const p = s.rect(0, 3.0 + pathLen / 2, 1.8, pathLen);
   for (let i = 0; i < 4; i++) { const q = s.toWorld(0, 3.4 + i * 0.95); mesh(cylGeo, M.stone, world, q.x, 0.04, q.z, 1.2, 0.08, 1.0, false); }
@@ -485,14 +573,17 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent }) {
     inst(world, boxGeo, M.white, m.x, 0.75, m.z, b - a, 0.08, 0.06, rot); inst(world, boxGeo, M.white, m.x, 0.35, m.z, b - a, 0.08, 0.06, rot);
     block(r.x, r.z, Math.max(r.w, 0.3), Math.max(r.d, 0.3));
   }
-  // Foundation shrubs and flowers.
   for (const sx of [-1, 1]) {
     const q = s.toWorld(sx * (w * 0.42), 0.9);
     bushAt(q.x, q.z, 0.75);
     for (let i = 0; i < 8; i++) { const f = s.toWorld(sx * (w * 0.3 + 0.5 + (i % 4) * 0.4), 1.9 + Math.floor(i / 4) * 0.5); flower(f.x, f.z, PALETTES.candy[i % 5], 0.9); }
   }
+  // Furniture sits indoors under the roof, so it needn't cast sun shadows (saves a lot of draw calls).
+  for (const o of s.g.children) if (o.isMesh && o !== s.roof && o !== s.facade && o !== s.walls) o.castShadow = false;
   const door = s.toWorld(0, 0.8), gate = s.toWorld(0, fz + 0.9);
-  return { door, gate };
+  // Where the hero lies: feet toward the foot of the bed, head on the pillow.
+  const bed = { site: s, ...s.toWorld(bx, bz), feet: s.toWorld(bx, bz + 1.75), side: s.toWorld(bx + 1.9, bz + 0.6), top: FL + 1.0, yaw: rot, name };
+  return { door, gate, site: s, bed, light, name };
 }
 function bushAt(x, z, s = 1) {
   ball(world, x - 0.45 * s, 0.6 * s, z, 0.8 * s, 0.65 * s, 0.7 * s, D.hedge2);
@@ -741,6 +832,7 @@ function buildSky(scene) {
   }
   // Far blue mountains beyond the hills.
   const mtn = new THREE.MeshStandardMaterial({ color: '#a8c6d6', roughness: 1, fog: false, transparent: true, opacity: 0.85 });
+  const mtnDay = new THREE.Color('#a8c6d6'), mtnNight = new THREE.Color('#2b3658');
   const snow = new THREE.MeshStandardMaterial({ color: '#eef6fa', roughness: 1, fog: false });
   for (let i = 0; i < 14; i++) {
     const a = i / 14 * Math.PI * 2 + 0.2, r = 250 + (i % 3) * 12, h = 30 + (i * 17 % 22);
@@ -756,7 +848,28 @@ function buildSky(scene) {
     inst(world, coneGeo, rand() < 0.5 ? D.roofA : D.roofB, x, 4.7, z, 3.3, 2.2, 3.3, a + Math.PI / 4);
   }
   let t = 0;
-  return (dt, camera) => { t += dt; sky.position.copy(camera.position); clouds.rotation.y = t * 0.004; };
+  // Stars, faded in at night.
+  const starGeo = new THREE.BufferGeometry(), pts = [];
+  for (let i = 0; i < 900; i++) {
+    const a = rand() * Math.PI * 2, y = 0.08 + rand() * 0.92, r = Math.sqrt(1 - y * y);
+    pts.push(Math.cos(a) * r * 270, y * 270, Math.sin(a) * r * 270);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  stars.renderOrder = -0.5; stars.frustumCulled = false; scene.add(stars);
+  const day = { top: new THREE.Color('#5aa9e6'), horizon: new THREE.Color('#d6eef4'), bottom: new THREE.Color('#b9dcc0') };
+  const night = { top: new THREE.Color('#0a1030'), horizon: new THREE.Color('#2c3966'), bottom: new THREE.Color('#1a2440') };
+  const u = sky.material.uniforms;
+  return {
+    update(dt, camera) { t += dt; sky.position.copy(camera.position); stars.position.copy(camera.position); clouds.rotation.y = t * 0.004; },
+    setNight(n) {
+      for (const k of ['top', 'horizon', 'bottom']) u[k].value.copy(day[k]).lerp(night[k], n);
+      stars.material.opacity = Math.max(0, n * 1.2 - 0.2);
+      cloudMat.emissiveIntensity = 0.55 * (1 - n) + 0.05; cloudMat.color.setScalar(1 - n * 0.72);
+      mtn.color.copy(mtnDay).lerp(mtnNight, n); snow.color.setScalar(0.93 - n * 0.6);
+      return u.horizon.value;
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -877,15 +990,15 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   // customers come from and go home to.
   const homes = [];
   for (const h of [
-    { x: -36, z: -7.5, rot: 0, w: 11, color: '#f6e3b4', roof: mat('#b5654f'), accent: mat('#4d8d82') },
-    { x: -50, z: -7.5, rot: 0, w: 10, color: '#cfe3ef', roof: mat('#6f7f99'), accent: mat('#c95367') },
-    { x: 40, z: -7.5, rot: 0, w: 11, color: '#f3c9d3', roof: mat('#8a5d6b'), accent: mat('#3f5f7a') },
-    { x: 52, z: -7.5, rot: 0, w: 9, color: '#d8ecd0', roof: mat('#6c7d6a'), accent: mat('#c9773a') },
-    { x: -36, z: 31.5, rot: Math.PI, w: 11, color: '#e8d7f1', roof: mat('#6f6a8f'), accent: mat('#e87991') },
-    { x: -50, z: 31.5, rot: Math.PI, w: 10, color: '#fde8c8', roof: mat('#a96d59'), accent: mat('#4d8d82') },
+    { x: -36, z: -7.5, rot: 0, w: 11, color: '#f6e3b4', roof: mat('#b5654f'), accent: mat('#4d8d82'), name: '3 Maple Street' },
+    { x: -50, z: -7.5, rot: 0, w: 10, color: '#cfe3ef', roof: mat('#6f7f99'), accent: mat('#c95367'), name: '1 Maple Street' },
+    { x: 40, z: -7.5, rot: 0, w: 11, color: '#f3c9d3', roof: mat('#8a5d6b'), accent: mat('#3f5f7a'), name: '6 Maple Street' },
+    { x: 52, z: -7.5, rot: 0, w: 10, color: '#d8ecd0', roof: mat('#6c7d6a'), accent: mat('#c9773a'), name: '8 Maple Street' },
+    { x: -36, z: 31.5, rot: Math.PI, w: 11, color: '#e8d7f1', roof: mat('#6f6a8f'), accent: mat('#e87991'), name: '4 Maple Street' },
+    { x: -50, z: 31.5, rot: Math.PI, w: 10, color: '#fde8c8', roof: mat('#a96d59'), accent: mat('#4d8d82'), name: '2 Maple Street' },
   ]) {
-    const { door, gate } = cottage(h);
-    homes.push({ door, gate, side: Math.sign(h.x), south: h.rot !== 0 });
+    const house = cottage(h);
+    homes.push({ ...house, side: Math.sign(h.x), south: h.rot !== 0 });
   }
   // Chapel and town hall frame the candy shop square.
   chapel(-32, -42, Math.PI / 2);
@@ -896,14 +1009,24 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   landscaping();
   townEdge();
   groundCover();
-  const updateSky = buildSky(scene);
+  const sky = buildSky(scene);
   flushInstances();
 
   let t = 0;
   return {
     homes,
+    // n: 0 = day, 1 = night. Returns the horizon colour (for fog).
+    setNight(n, shopOpen) {
+      LAMP_GLOW.emissiveIntensity = 0.45 + n * 2.2;
+      for (const h of lampHalos) h.material.opacity = n * 0.85;
+      WINDOW_GLOW.emissiveIntensity = n * 1.4;
+      HOUSE.tvGlow.emissiveIntensity = 0.25 + n * 0.9;
+      for (const h of homes) h.light.intensity = n * 9;
+      SIGNS.open.visible = shopOpen; SIGNS.closed.visible = !shopOpen;
+      return sky.setNight(n);
+    },
     update(dt, camera) {
-      t += dt; updateSky(dt, camera);
+      t += dt; sky.update(dt, camera);
       hall.flag.rotation.y = Math.sin(t * 1.3) * 0.12;
     },
   };

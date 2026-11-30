@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mat, mesh, cube, ball, sphereGeo, cylGeo, coneGeo, capsuleGeo } from './kit.js';
 
 /*
@@ -216,7 +217,7 @@ export function buildCharacter(model, look) {
   const limbs = [];
   // Legs (pivot at the hip so they swing).
   for (const side of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(side * 0.19, 0.95, 0); leg.userData.phase = side < 0 ? 0 : Math.PI; model.add(leg);
+    const leg = new THREE.Group(); leg.position.set(side * 0.19, 0.95, 0); leg.userData.phase = side < 0 ? 0 : Math.PI; leg.userData.keep = true; model.add(leg);
     const upper = look.bottoms === 'skirt' ? skin : bottoms, lower = look.bottoms === 'jeans' ? bottoms : skin;
     mesh(capsuleGeo, upper, leg, 0, -0.22, 0, 0.3, 0.26, 0.3);
     mesh(capsuleGeo, lower, leg, 0, -0.55, 0.01, 0.26, 0.26, 0.26);
@@ -238,11 +239,11 @@ export function buildCharacter(model, look) {
   // Arms (pivot at the shoulder).
   let hand = null;
   for (const side of [-1, 1]) {
-    const arm = new THREE.Group(); arm.position.set(side * 0.42, 1.7, 0); arm.rotation.z = side * 0.12; arm.userData.phase = side < 0 ? Math.PI : 0; model.add(arm);
+    const arm = new THREE.Group(); arm.position.set(side * 0.42, 1.7, 0); arm.rotation.z = side * 0.12; arm.userData.phase = side < 0 ? Math.PI : 0; arm.userData.keep = true; model.add(arm);
     mesh(capsuleGeo, top, arm, 0, -0.1, 0, 0.24, 0.16, 0.24);
     mesh(capsuleGeo, skin, arm, 0, -0.38, 0, 0.18, 0.3, 0.18);
     ball(arm, 0, -0.6, 0.02, 0.12, 0.13, 0.12, skin);
-    if (side === 1) { hand = chocolateBar(arm, 0.02, -0.74, 0.18, 0.7); hand.rotation.set(0.2, Math.PI / 2, 0); hand.visible = false; }
+    if (side === 1) { hand = chocolateBar(arm, 0.02, -0.74, 0.18, 0.7); hand.rotation.set(0.2, Math.PI / 2, 0); hand.visible = false; hand.userData.keep = true; }
     limbs.push(arm);
   }
   // Head.
@@ -251,8 +252,43 @@ export function buildCharacter(model, look) {
   buildFace(head, look);
   buildHair(head, look);
   buildAccessory(head, look);
-  model.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  // Merge static parts per material: ~100 meshes become ~30 draw calls per character.
+  compact(model);
+  for (const l of limbs) compact(l);
   return { limbs, hand, head };
+}
+
+// Merge every mesh under `group` (not descending into children marked userData.keep)
+// into one mesh per material, so a crowd of townsfolk stays cheap to draw.
+const tmpM = new THREE.Matrix4();
+function compact(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map(), gone = [];
+  const visit = o => {
+    for (const c of [...o.children]) {
+      if (c.userData.keep) continue;
+      if (c.isMesh) {
+        const g = c.geometry.index ? c.geometry.clone() : c.geometry.toNonIndexed();
+        if (!c.geometry.index) continue;
+        g.applyMatrix4(tmpM.multiplyMatrices(inv, c.matrixWorld));
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        if (!g.attributes.uv) continue;
+        const key = c.material.uuid;
+        if (!buckets.has(key)) buckets.set(key, { material: c.material, cast: c.castShadow, geos: [] });
+        buckets.get(key).geos.push(g); gone.push(c);
+      }
+      visit(c);
+    }
+  };
+  visit(group);
+  for (const c of gone) c.parent.remove(c);
+  for (const b of buckets.values()) {
+    const merged = mergeGeometries(b.geos, false);
+    for (const g of b.geos) g.dispose();
+    if (!merged) continue;
+    const mm = new THREE.Mesh(merged, b.material); mm.castShadow = b.cast; mm.receiveShadow = true; group.add(mm);
+  }
 }
 
 export function makeCharacter(look = DEFAULT_LOOK) {

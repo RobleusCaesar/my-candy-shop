@@ -11,14 +11,27 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 - **Drag the mouse** to look around, **scroll** to zoom
 - Doors open as you walk up. Step inside and the roof and front wall lift away so you can see the room
 - **G** shows the collision boxes, drawn at the hero's height
-- Your progress saves automatically in the browser. **New game** (bottom right) starts over
+- **Esc** (or **Menu**, bottom right) pauses. From there you can change your look, start a new game or return to the title screen
+- Your progress and character save automatically in the browser. The title screen offers **Continue** when a save exists
+
+## Start menu and character creator
+
+The game opens on a title screen while the camera circles Sugarbell. **New Game** opens the character creator, styled after the concept art.
+
+The creator has four steps:
+1. **Appearance**: hairstyle (7 styles), hair colour, eye colour and style, skin tone, smile, rosy cheeks and freckles
+2. **Style & Outfit**: top colour, apron, jeans / skirt / shorts and their colour, shoes
+3. **Accessories**: bow, chef hat, headband, glasses or flower clip, in six colours
+4. **Choose a Name**: type a name or roll the dice for one
+
+Your character stands on a glowing pedestal in front of the candy shop. Drag it, or use the curved arrows, to turn it. Hairstyle and accessory thumbnails are rendered from the real 3D model. Customers are built from the same options, with random looks.
 
 ## The core loop
 
 1. **Buy ingredients.** In Sugar & Spice, chocolate costs $2 and sugar costs $1. Each shelf holds 7 and restocks one every 30 seconds. You start with $10 and can carry 12 items.
 2. **Make candy.** The Chocolate Bar Maker at the back of the bakery turns 1 chocolate + 1 sugar into a chocolate bar in 8 seconds. Press E to start it, then E again to collect the bar.
 3. **Display it.** The display stand just inside the shop's front door holds 4 bars.
-4. **Sell it.** One to two minutes after a bar goes on display, a customer walks up the lane, picks it up, pays $8 at the checkout and leaves. The money goes into your bank account.
+4. **Sell it.** One to two minutes after a bar goes on display, a customer walks over from their house on Maple Street, picks it up, pays $8 at the checkout and leaves. The money goes into your bank account.
 5. Spend the earnings on more ingredients and keep the shop stocked.
 
 The checklist in the top left walks new players through this the first time.
@@ -48,6 +61,8 @@ Sugarbell is hosting its **Candy Festival** this week.
 | File | What it holds |
 | --- | --- |
 | `src/economy.js` | All the rules: prices, recipes, timings, shelf sizes, inventory limit, and save/load. No 3D code, so you can tune numbers here safely |
+| `src/character.js` | The customizable character: every option, the default look, random customer looks, and the walk animation |
+| `src/menu.js`, `src/menu.css` | Title screen, character creator and pause menu |
 | `src/hud.js` | Bank account, inventory bar, goal checklist, messages and sounds |
 | `src/main.js` | The main buildings, the machine, the display, customers and controls |
 | `src/decor.js` | Everything decorative: interior and exterior details, the houses, chapel, town hall and park, landscaping, the town edge and the sky |
@@ -76,4 +91,4 @@ npm run dev
 
 Create the production build with `npm run build`. GitHub Actions deploys `dist/` to GitHub Pages whenever `main` changes.
 
-The town, buildings, props and characters are all original procedural Three.js geometry. Sounds are synthesized in the browser. No downloaded assets are needed.
+The town, buildings, props and characters are all original procedural Three.js geometry, and the sounds are synthesized in the browser. The only download is the Fredoka font from Google Fonts, used by the menus; the game falls back to a system font without it.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
+import './menu.css';
 import {
   SCALE, SW, mat, M, boxGeo, sphereGeo, cylGeo, capsuleGeo, domeGeo, coneGeo, mesh, cube, ball, label, tileMaterial, paver, rand,
   world, colliders, raised, rooms, doors, wallMeshes, block, slab, Site, quad, gableRoof, shelfUnit, counter, table, reservedSpot,
@@ -7,6 +8,8 @@ import {
   fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial,
 } from './kit.js';
 import { decorateTown } from './decor.js';
+import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK } from './character.js';
+import { createMenus } from './menu.js';
 import * as Econ from './economy.js';
 import { renderHud, toast, floatCoins, SOUNDS } from './hud.js';
 
@@ -332,47 +335,9 @@ export const SPOTS = {
 // ---------------------------------------------------------------------------
 // Hero
 // ---------------------------------------------------------------------------
-// A wrapped chocolate bar, used on the machine tray, the display and in hands.
-function chocolateBar(parent, x = 0, y = 0, z = 0, s = 1) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
-  cube(g, 0, 0.1, 0, 0.9, 0.2, 0.42, mat('#e0577f', 0.5));
-  for (const sx of [-1, 1]) cube(g, sx * 0.43, 0.1, 0, 0.1, 0.22, 0.44, mat('#e5ad55', 0.35, { metalness: 0.4 }));
-  cube(g, 0, 0.1, 0, 0.3, 0.215, 0.43, mat('#fff4e6', 0.6));
-  cube(g, 0, 0.21, 0, 0.16, 0.02, 0.16, mat('#6b3f2a', 0.6));
-  return g;
-}
+// The hero uses the shared character model (character.js); the look comes from the creator.
 
-// Shared character model for the hero and customers. Front is local +z.
-function makeCharacter(colors) {
-  const c = { skin: '#f2c49c', hair: '#754b3a', coat: '#6b94c9', scarf: '#f0bd5c', pants: '#4e5e76', shoes: '#f5e7d0', ...colors };
-  const m = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, mat(v)]));
-  const root = new THREE.Group(), model = new THREE.Group(); root.add(model);
-  ball(model, 0, 2.35, 0, 0.62, 0.76, 0.52, m.skin); ball(model, 0, 2.76, -0.18, 0.67, 0.5, 0.56, m.hair); ball(model, 0, 2.24, 0.47, 0.47, 0.37, 0.13, m.hair);
-  mesh(capsuleGeo, m.coat, model, 0, 1.15, 0, 0.72, 0.78, 0.62);
-  cube(model, 0, 1.68, 0.28, 0.48, 0.22, 0.2, m.scarf);
-  const limbs = []; let hand = null;
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(side * 0.27, 0.68, 0); model.add(leg);
-    mesh(capsuleGeo, m.pants, leg, 0, -0.28, 0, 0.28, 0.54, 0.3); cube(leg, 0, -0.68, 0.1, 0.43, 0.22, 0.64, m.shoes); limbs.push(leg);
-    const arm = new THREE.Group(); arm.position.set(side * 0.58, 1.52, 0); model.add(arm);
-    mesh(capsuleGeo, m.coat, arm, 0, -0.37, 0, 0.23, 0.5, 0.24); ball(arm, 0, -0.68, 0.02, 0.2, 0.21, 0.2, m.skin); limbs.push(arm);
-    if (side === 1) { hand = chocolateBar(arm, 0.05, -0.86, 0.22, 0.75); hand.rotation.set(0.2, Math.PI / 2, 0); hand.visible = false; }
-  }
-  return { root, model, limbs, hand, walkTime: 0 };
-}
-function animateWalk(ch, moving, dt) {
-  if (moving) {
-    ch.walkTime += dt * 11;
-    ch.limbs.forEach((l, i) => { l.rotation.x = Math.sin(ch.walkTime + (i % 2) * Math.PI) * 0.42; });
-    ch.model.position.y = Math.abs(Math.sin(ch.walkTime * 2)) * 0.06;
-  } else {
-    for (const l of ch.limbs) l.rotation.x = THREE.MathUtils.damp(l.rotation.x, 0, 8, dt);
-    ch.model.position.y = THREE.MathUtils.damp(ch.model.position.y, 0, 8, dt);
-  }
-}
-const turnToward = (model, face, dt, rate = 14) => { model.rotation.y += Math.atan2(Math.sin(face - model.rotation.y), Math.cos(face - model.rotation.y)) * Math.min(1, dt * rate); };
-
-const hero = makeCharacter();
+const hero = makeCharacter(Econ.load().profile?.look ?? DEFAULT_LOOK);
 const player = hero.root, avatar = hero.model;
 world.add(player);
 player.position.set(SPOTS.heroStart.x, 0, SPOTS.heroStart.z);
@@ -562,15 +527,11 @@ const BROWSE_SPOTS = [
 ];
 const pathLength = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
 const travelTime = home => pathLength([...routeFromHome(home), BROWSE_SPOTS[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
-const LOOKS = [
-  { coat: '#e8a33d', hair: '#2f2a28', scarf: '#fffaf0' }, { coat: '#7cc4a4', hair: '#c96d3c', scarf: '#f37c9c' },
-  { coat: '#b18ad8', hair: '#e6c27a', scarf: '#ffd166' }, { coat: '#e46a6a', hair: '#4b3025', scarf: '#87b7cf' },
-  { coat: '#5b9bd5', hair: '#1f1b1a', skin: '#a66b47', scarf: '#ffd166' }, { coat: '#f0a3c0', hair: '#8b5a3c', skin: '#d79b72' },
-];
+// Customers get a random look from the same options the player chooses from.
 const customers = [];
 let lastSpawn = -99, gameTime = 0;
 function spawnCustomer(entry) {
-  const ch = makeCharacter(LOOKS[Math.floor(Math.random() * LOOKS.length)]);
+  const ch = makeCharacter(randomLook());
   const inPath = routeFromHome(entry.home);
   ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
   const taken = new Set(customers.filter(o => o.phase === 'arriving' || o.phase === 'browsing').map(o => o.browse));
@@ -621,17 +582,37 @@ function syncVisuals() {
 }
 function changed() { hudDirty = true; Econ.save(state); }
 function fail(reason) { SOUNDS.nope(); toast(reason, 'bad'); }
-function resetGame() {
-  for (const c of customers) world.remove(c.root);
-  customers.length = 0;
-  Econ.clearSave(); state = Econ.newState(); changed();
-  player.position.set(SPOTS.heroStart.x, 0, SPOTS.heroStart.z); avatar.rotation.y = Math.PI; camYaw = 0; cameraSnap = true;
-  toast('New game — you have $' + state.coins + ' to start your candy empire!', 'good');
+function clearCustomers() { for (const c of customers) world.remove(c.root); customers.length = 0; }
+// Put the hero in front of their shop, camera behind them looking at it.
+function placeHeroAtShop() {
+  player.position.set(0, groundAt(0, -33), -33); avatar.rotation.y = Math.PI; camYaw = 0; cameraSnap = true;
+  camera.fov = 50; camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
-document.querySelector('#reset').addEventListener('click', e => {
-  e.currentTarget.blur();
-  if (confirm('Start a new game? Your money, items and displayed candy will be cleared.')) resetGame();
+function resetGame(profile = state.profile) { // fresh economy, same character
+  clearCustomers();
+  Econ.clearSave(); state = Econ.newState(profile); changed();
+  placeHeroAtShop();
+}
+
+// ---------------------------------------------------------------------------
+// Title screen, character creator and pause menu (menu.js).
+// ---------------------------------------------------------------------------
+const menus = createMenus({
+  root, hero, world, camera,
+  setLook: look => setLook(hero, look),
+  getSave: () => (state.profile ? state : null),
+  onStart(profile, isNew) {
+    if (isNew) resetGame(profile);
+    else { state.profile = profile; changed(); placeHeroAtShop(); }
+    setLook(hero, profile.look);
+    toast(isNew ? `Welcome to Sugarbell, ${profile.name}! Start by buying chocolate and sugar at Sugar & Spice.` : `Looking sweet, ${profile.name}!`, 'good');
+  },
+  onResume(fromPause) {
+    setLook(hero, state.profile?.look ?? DEFAULT_LOOK);
+    if (fromPause) { cameraSnap = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); } else placeHeroAtShop();
+  },
 });
+document.querySelector('#reset').addEventListener('click', e => { e.currentTarget.blur(); menus.pause(); });
 addEventListener('beforeunload', () => Econ.save(state));
 
 // ---------------------------------------------------------------------------
@@ -719,6 +700,7 @@ function setRoom(room) {
 }
 
 addEventListener('keydown', e => {
+  if (menus.active) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   const k = e.key.toLowerCase(); keys.add(k);
   if (k === 'g') debug.visible = !debug.visible;
@@ -726,10 +708,10 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
-renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerdown', e => { if (menus.active) return; dragging = true; lastX = e.clientX; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
 renderer.domElement.addEventListener('pointermove', e => { if (dragging) { camYaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
-renderer.domElement.addEventListener('wheel', e => { camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.018, 38, 68); camera.updateProjectionMatrix(); }, { passive: true });
+renderer.domElement.addEventListener('wheel', e => { if (menus.active) return; camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.018, 38, 68); camera.updateProjectionMatrix(); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 function moveHero(dt) {
@@ -763,7 +745,17 @@ function updateDoors(dt) {
 const sunOffset = new THREE.Vector3(-22, 38, 18);
 let timeScale = 1, saveClock = 0;
 const clock = new THREE.Clock();
+const shopFocus = new THREE.Vector3(0, 0, -36);
 function frame(dt) {
+  if (menus.active) { // the world holds still behind the menus
+    keys.clear(); dragging = false;
+    setRoom(null); updateDoors(dt); animateMachine(0);
+    sun.position.copy(shopFocus).add(sunOffset); sun.target.position.copy(shopFocus);
+    if (!menus.update(dt)) updateCamera(dt);
+    decor.update(dt, camera);
+    return;
+  }
+  menus.update(dt);
   const gdt = dt * timeScale;
   gameTime += gdt;
   moveHero(dt);
@@ -789,7 +781,9 @@ function animate() {
   renderer.render(scene, camera);
 }
 locationChip.textContent = 'Sugarbell Lane';
+placeHeroAtShop();
 updateCamera(1);
+menus.openTitle();
 animate();
 
 if (import.meta.env.DEV) {
@@ -798,7 +792,7 @@ if (import.meta.env.DEV) {
     teleport(x, z, yaw = camYaw) { player.position.set(x, groundAt(x, z), z); camYaw = yaw; cameraSnap = true; },
     look(yaw) { camYaw = yaw; cameraSnap = true; },
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
-    get state() { return state; }, customers, interact, resetGame, changed,
+    get state() { return state; }, customers, interact, resetGame, changed, menus,
     speed(n) { timeScale = n; },
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
   };

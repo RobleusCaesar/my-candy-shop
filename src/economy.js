@@ -27,8 +27,9 @@ export const RULES = {
 
 const SAVE_KEY = 'my-candy-shop.save.v1';
 
-export function newState() {
+export function newState(profile = null) {
   return {
+    profile,              // { name, look } from the character creator
     coins: RULES.startCoins,
     inv: { chocolate: 0, sugar: 0, chocolateBar: 0 },
     stock: { ...RULES.shelfMax },
@@ -146,6 +147,7 @@ export function load() {
       ...base, ...data,
       inv: { ...base.inv, ...data.inv }, stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
       machine: { ...base.machine, ...data.machine },
+      profile: data.profile && typeof data.profile.name === 'string' ? { name: data.profile.name.slice(0, 16), look: data.profile.look && typeof data.profile.look === 'object' ? data.profile.look : {} } : null,
       display: Array.isArray(data.display) ? data.display.slice(0, RULES.displaySlots).map(d => ({ sellIn: Number(d.sellIn) || 0 })) : [],
     };
   } catch { return newState(); }

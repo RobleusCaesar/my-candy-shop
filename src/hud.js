@@ -8,7 +8,7 @@ export const ICONS = {
 };
 
 const $ = sel => document.querySelector(sel);
-const els = { coins: $('#coins'), sold: $('#sold'), inv: $('#inventory'), goals: $('#goals'), toast: $('#toast'), bank: $('#bank') };
+const els = { label: $('.bank-label'), coins: $('#coins'), sold: $('#sold'), inv: $('#inventory'), goals: $('#goals'), toast: $('#toast'), bank: $('#bank') };
 
 const GOALS = [
   'Buy chocolate and sugar at Sugar & Spice',
@@ -24,6 +24,7 @@ export function renderHud(s) {
     if (shownCoins !== null) { els.bank.classList.remove('bump'); void els.bank.offsetWidth; els.bank.classList.add('bump'); }
     shownCoins = s.coins;
   }
+  els.label.textContent = s.profile?.name ? `${s.profile.name}'s bank` : 'Bank account';
   els.sold.textContent = s.sold ? `${s.sold} sold · $${s.earned} earned` : 'No sales yet';
   els.inv.innerHTML = Object.keys(ITEMS).map(id => `
     <div class="slot${s.inv[id] ? '' : ' empty'}" title="${ITEMS[id].name}">

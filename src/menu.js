@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { mat, mesh, cylGeo, sphereGeo } from './kit.js';
-import { OPTIONS, DEFAULT_LOOK, sanitizeLook, buildCharacter } from './character.js';
+import { OPTIONS, DEFAULT_LOOK, GIRL_HAIR, BOY_HAIR, sanitizeLook, buildCharacter } from './character.js';
+
+// Switching between girl and boy swaps anything that only suits the other (keeps colours).
+function switchBody(look, body) {
+  if (look.body === body) return look;
+  const out = { ...look, body };
+  if (body === 'boy') {
+    if (GIRL_HAIR.includes(out.hair)) out.hair = 'swoop';
+    if (['bow', 'flower'].includes(out.accessory)) out.accessory = 'none';
+    if (out.eyeStyle === 'lashes') out.eyeStyle = 'round';
+    if (out.topStyle === 'dress') out.topStyle = 'tee';
+    if (out.bottoms === 'skirt') out.bottoms = 'jeans';
+    out.blush = false;
+  } else if (BOY_HAIR.includes(out.hair) && out.hair !== 'curly') { out.hair = 'ponytail'; out.blush = true; }
+  return out;
+}
 
 /*
  * Title screen, character creator and pause menu.
@@ -49,6 +64,7 @@ function makeThumbnailer() {
     face: [[0, 2.4, 1.9], [0, 2.32, 0]],
     body: [[1.6, 1.9, 6.2], [0, 1.45, 0]],
     back: [[-2.2, 2.6, -2.6], [0, 2.2, 0]],
+    feet: [[1.3, 0.9, 2.6], [0, 0.3, 0.1]],
   };
   return (look, frame = 'head', rotY = 0.25) => {
     buildCharacter(model, look); model.rotation.y = rotY;
@@ -177,6 +193,7 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
     }
     let html = '';
     if (tab === 'hair') {
+      html += row('Girl or Boy', thumbsRow('body', OPTIONS.body, id => switchBody(look, id), 'body'));
       html += row('Hairstyle', thumbsRow('hair', OPTIONS.hair, id => ({ ...look, hair: id, accessory: 'none' }), 'head'), true);
       html += row('Hair Color', swatches('hairColor', OPTIONS.hairColor));
       // Quick picks from the other appearance tabs, as in the concept art.
@@ -190,10 +207,12 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
       html += row('Smile', thumbsRow('smile', OPTIONS.smile, id => ({ ...look, smile: id }), 'face'));
       html += row('Details', toggle('blush', 'Rosy cheeks') + toggle('freckles', 'Freckles'));
     } else if (tab === 'outfit') {
-      html += row('Top', swatches('top', OPTIONS.top));
+      html += row('Top', thumbsRow('topStyle', OPTIONS.topStyle.filter(t => look.body === 'girl' || t.id !== 'dress'), id => ({ ...look, topStyle: id, apron: 'none' }), 'body'), true);
+      html += row('Top Color', swatches('top', OPTIONS.top));
       html += row('Apron', thumbsRow('apron', OPTIONS.apron, id => ({ ...look, apron: id }), 'body') + swatches('apronColor', OPTIONS.apronColor, 'small'));
-      html += row('Bottoms', thumbsRow('bottoms', OPTIONS.bottoms, id => ({ ...look, bottoms: id }), 'body') + swatches('bottomsColor', OPTIONS.bottomsColor, 'small'));
-      html += row('Shoes', swatches('shoes', OPTIONS.shoes));
+      html += row('Bottoms', thumbsRow('bottoms', OPTIONS.bottoms, id => ({ ...look, bottoms: id, apron: 'none' }), 'body'), true);
+      html += row('Bottoms Color', swatches('bottomsColor', OPTIONS.bottomsColor));
+      html += row('Shoes', thumbsRow('shoeStyle', OPTIONS.shoeStyle, id => ({ ...look, shoeStyle: id }), 'feet') + swatches('shoes', OPTIONS.shoes, 'small'));
     } else if (tab === 'accessories') {
       html += row('Accessory', thumbsRow('accessory', OPTIONS.accessory, id => ({ ...look, accessory: id }), 'head'), true);
       html += row('Accessory Color', swatches('accessoryColor', OPTIONS.accessoryColor));
@@ -247,7 +266,7 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
     else if (b.dataset.tab) { const i = STEPS.findIndex(s => s.tabs.includes(b.dataset.tab)); step = i; tab = b.dataset.tab; render(); }
     else if (b.dataset.key) {
       const key = b.dataset.key;
-      look = { ...look, [key]: b.dataset.toggle ? !look[key] : b.dataset.val };
+      look = key === 'body' ? switchBody(look, b.dataset.val) : { ...look, [key]: b.dataset.toggle ? !look[key] : b.dataset.val };
       setLook(look);
       const scroll = [...el.querySelectorAll('.track')].map(tr => tr.scrollLeft);
       renderBody();

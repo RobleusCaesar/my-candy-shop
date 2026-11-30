@@ -13,7 +13,7 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 - **G** shows the collision boxes, drawn at the hero's height
 - A quiet background track ("Candy Shop Morning") loops while you play. It starts on your first click or key press; turn it off with the **♪** button (bottom left) or **M**, and the game remembers your choice
 - **Esc** (or **Menu**, bottom right) pauses. From there you can change your look, start a new game or return to the title screen
-- Your progress and character save automatically in the browser. The title screen offers **Continue** when a save exists
+- Up to **four players** can each have their own saved game. The title screen shows a circle for each one with the character's face and name; click a face to keep playing as them. **New Game** fills the next empty spot, and once all four are taken it asks which game to replace. Progress saves automatically in the browser. A save from before spots existed becomes spot 1
 
 ## Days, nights and home
 

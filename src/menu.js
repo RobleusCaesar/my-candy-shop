@@ -74,14 +74,15 @@ function makeThumbnailer() {
   };
 }
 
-export function createMenus({ root, hero, setLook, world, camera, getSave, onStart, onResume }) {
+export function createMenus({ root, hero, setLook, world, camera, getSave, getSlots, activeSlot, loadSlot, onStart, onResume }) {
   const el = document.createElement('div'); el.id = 'menus'; root.append(el);
   el.innerHTML = `
     <section class="screen title-screen" hidden>
       ${logo()}
       <p class="tagline">Bake it, display it, sell it — and grow your very own candy empire on Sugarbell Lane.</p>
       <div class="title-buttons">
-        <button class="btn-candy" data-act="continue" hidden><span>Continue</span><small class="continue-who"></small></button>
+        <p class="save-hint" hidden></p>
+        <div class="save-slots" role="group" aria-label="Saved games"></div>
         <button class="btn-candy" data-act="new">New Game</button>
         <button class="btn-soft" data-act="how">How to Play</button>
       </div>
@@ -136,6 +137,7 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
   let mode = 'none'; // 'title' | 'creator' | 'pause' | 'none'
   let editing = false; // creator opened from the pause menu (keeps progress)
   let look = sanitizeLook(DEFAULT_LOOK), name = '', step = 0, tab = 'hair';
+  let newSlot, replacing = false; // which save slot a new game goes into; choosing a slot to replace
   let spin = 0, spinTarget = 0, t = 0;
   let thumbs = null; const thumb = (...a) => (thumbs ||= makeThumbnailer())(...a);
 
@@ -147,19 +149,47 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
   };
 
   // --- Title -----------------------------------------------------------------
+  // Four saved-game circles: each shows the character's face with their name below. Click one to play.
+  let slots = [];
+  function renderSlots() {
+    slots = getSlots();
+    const any = slots.some(Boolean), active = activeSlot(), box = $('.save-slots');
+    box.hidden = !any;
+    box.classList.toggle('replacing', replacing);
+    box.innerHTML = slots.map((sv, i) => sv
+      ? `<button class="save-slot filled${i === active && !replacing ? ' last' : ''}" data-slot="${i}" aria-label="${replacing ? 'Replace' : 'Play as'} ${escapeHtml(sv.name)}"><span class="save-face"><img alt="" src="${thumb(sanitizeLook(sv.look), 'head', 0.12)}"></span><b class="save-name">${escapeHtml(sv.name)}</b><small>Day ${sv.day} · $${sv.coins}</small></button>`
+      : `<button class="save-slot empty" data-slot="${i}" aria-label="New game in spot ${i + 1}"${replacing ? ' disabled' : ''}><span class="save-face">+</span><b class="save-name">New Game</b><small>&nbsp;</small></button>`).join('');
+    const hint = $('.save-hint');
+    hint.hidden = !replacing; hint.textContent = 'All 4 spots are full. Pick a game to replace:';
+    const nb = $('[data-act="new"]');
+    nb.textContent = replacing ? 'Cancel' : 'New Game';
+    nb.className = any ? 'btn-soft' : 'btn-candy';
+  }
   function openTitle() {
-    const save = getSave();
-    const cont = $('[data-act="continue"]');
-    cont.hidden = !save?.profile;
-    if (save?.profile) $('.continue-who').textContent = `${save.profile.name} · $${save.coins}`;
-    $('[data-act="new"]').className = save?.profile ? 'btn-soft' : 'btn-candy';
+    replacing = false;
+    renderSlots();
     $('.how-card').hidden = true;
     show('title');
   }
+  // New Game fills the first empty spot; once all four are taken, pick one to replace.
+  function startNew() {
+    const free = slots.findIndex(sv => !sv);
+    if (free >= 0) return openCreator({ slot: free });
+    replacing = true; renderSlots();
+  }
+  function pickSlot(i) {
+    const sv = slots[i];
+    if (replacing) {
+      if (!confirm(`Replace ${sv.name}'s game? ${sv.name}'s shop, money and items will be gone for good.`)) return;
+      replacing = false; return openCreator({ slot: i });
+    }
+    if (!sv) return openCreator({ slot: i });
+    loadSlot(i); show('none'); onResume(false);
+  }
 
   // --- Creator ---------------------------------------------------------------
-  function openCreator({ edit = false, profile = null } = {}) {
-    editing = edit;
+  function openCreator({ edit = false, profile = null, slot } = {}) {
+    editing = edit; newSlot = slot;
     look = sanitizeLook(profile?.look ?? DEFAULT_LOOK); name = profile?.name ?? '';
     step = 0; tab = 'hair'; spin = spinTarget = 0;
     setLook(look);
@@ -238,7 +268,7 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
     if (!name.trim()) return;
     const profile = { name: name.trim(), look: { ...look } };
     show('none');
-    onStart(profile, !editing);
+    onStart(profile, !editing, newSlot);
   }
   function back() {
     if (step > 0) return goStep(step - 1);
@@ -249,17 +279,15 @@ export function createMenus({ root, hero, setLook, world, camera, getSave, onSta
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
     const act = b.dataset.act;
-    if (act === 'continue') { show('none'); onResume(false); }
-    else if (act === 'new') {
-      if (getSave()?.profile && !confirm('Start a new game? Your current shop, money and items will be replaced.')) return;
-      openCreator();
-    } else if (act === 'how') $('.how-card').hidden = false;
+    if (b.dataset.slot !== undefined) pickSlot(+b.dataset.slot);
+    else if (act === 'new') { if (replacing) { replacing = false; renderSlots(); } else startNew(); }
+    else if (act === 'how') $('.how-card').hidden = false;
     else if (act === 'how-close') $('.how-card').hidden = true;
     else if (act === 'back') back();
     else if (act === 'dice') { name = NAMES[Math.floor(Math.random() * NAMES.length)]; const i = $('#hero-name'); if (i) i.value = name; updatePreview(); updateNext(); }
     else if (act === 'resume') { show('none'); onResume(true); }
     else if (act === 'edit') openCreator({ edit: true, profile: getSave()?.profile });
-    else if (act === 'newgame') { if (confirm('Start a new game? Your current shop, money and items will be replaced.')) openCreator(); }
+    else if (act === 'newgame') { openTitle(); startNew(); }
     else if (act === 'title') openTitle();
     else if (b.classList.contains('btn-next')) next();
     else if (b.dataset.step) goStep(+b.dataset.step);

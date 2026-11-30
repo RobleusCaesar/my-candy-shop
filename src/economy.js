@@ -113,7 +113,34 @@ export const RULES = {
   starterBouquets: 4,   // bouquets the bucket stands come with
 };
 
-const SAVE_KEY = 'my-candy-shop.save.v1';
+// Up to four saved games, one per player. The old single save (from before slots) becomes slot 1.
+export const SLOT_COUNT = 4;
+const LEGACY_KEY = 'my-candy-shop.save.v1';
+const ACTIVE_KEY = 'my-candy-shop.activeSlot';
+const slotKey = i => `my-candy-shop.slot${i + 1}.v1`;
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage may be unavailable */ } },
+  del: k => { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+(function migrateLegacySave() {
+  const old = store.get(LEGACY_KEY);
+  if (old && !store.get(slotKey(0))) { store.set(slotKey(0), old); store.set(ACTIVE_KEY, '0'); }
+  // The old key is left in place as a backup.
+})();
+let slot = Math.max(0, Math.min(SLOT_COUNT - 1, Math.floor(Number(store.get(ACTIVE_KEY))) || 0));
+export const activeSlot = () => slot;
+export function useSlot(i) { slot = i; store.set(ACTIVE_KEY, String(i)); }
+// What the title screen shows for each slot: { name, look, coins, day } or null when empty.
+export function listSlots() {
+  return Array.from({ length: SLOT_COUNT }, (_, i) => {
+    try {
+      const d = JSON.parse(store.get(slotKey(i)));
+      if (!d?.profile || typeof d.profile.name !== 'string') return null;
+      return { name: d.profile.name.slice(0, 16), look: d.profile.look ?? {}, coins: Number(d.coins) || 0, day: Number(d.day) || 1 };
+    } catch { return null; }
+  });
+}
 const zeroes = ids => Object.fromEntries(ids.map(id => [id, 0]));
 
 export function newState(profile = null) {
@@ -490,13 +517,14 @@ export function save(s) {
   const gummyDisplay = [...s.gummyDisplay, ...s.sellingGummy.map(colors => ({ sellIn: 0, colors }))].map(d => ({ sellIn: d.sellIn, colors: d.colors, kind: 'gummy' }));
   const lollyDisplay = [...s.lollyDisplay, ...s.sellingLolly.map(e => ({ sellIn: 0, ...e }))].map(d => ({ sellIn: d.sellIn, color: d.color, stand: d.stand, kind: 'lolly' }));
   const flowerDisplay = s.flowerDisplay.map(d => ({ sellIn: d.taken ? 0 : d.sellIn, slot: d.slot }));
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, display, gummyDisplay, lollyDisplay, flowerDisplay, selling: 0, sellingGummy: [], sellingLolly: [] })); } catch { /* storage may be unavailable */ }
+  if (!s.profile) return; // nothing worth keeping until a character is made
+  store.set(slotKey(slot), JSON.stringify({ ...s, display, gummyDisplay, lollyDisplay, flowerDisplay, selling: 0, sellingGummy: [], sellingLolly: [] }));
 }
 
 const validColors = c => Array.isArray(c) && c.length ? c.filter(id => COLOR_IDS.includes(id)) : ['colorRed'];
-export function load() {
+export function load(i = slot) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = store.get(slotKey(i));
     if (!raw) return newState();
     const base = newState(), data = JSON.parse(raw);
     const inv = Object.fromEntries(Object.keys(base.inv).map(id => [id, Math.max(0, Math.floor(Number(data.inv?.[id]) || 0))]));
@@ -540,4 +568,4 @@ export function load() {
   } catch { return newState(); }
 }
 
-export function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
+export function clearSave(i = slot) { store.del(slotKey(i)); }

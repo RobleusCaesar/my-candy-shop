@@ -2145,8 +2145,20 @@ const menus = createMenus({
   root, hero, world, camera,
   setLook: look => setLook(hero, look),
   getSave: () => (state.profile ? state : null),
-  onStart(profile, isNew) {
-    if (isNew) { resetGame(profile); onMorning(false); }
+  getSlots: () => { Econ.save(state); return Econ.listSlots(); },
+  activeSlot: () => Econ.activeSlot(),
+  // Switch to another player's saved game (the current one is saved first).
+  loadSlot(i) {
+    if (i !== Econ.activeSlot() || !state.profile) {
+      Econ.save(state); clearCustomers();
+      Econ.useSlot(i); state = Econ.load(); changed();
+    }
+  },
+  onStart(profile, isNew, slot) {
+    if (isNew) {
+      if (slot !== undefined) { Econ.save(state); clearCustomers(); Econ.useSlot(slot); }
+      resetGame(profile); onMorning(false);
+    }
     else { state.profile = profile; changed(); placeHeroAtShop(); }
     setLook(hero, profile.look); syncHomeLocks(); syncMarketing(); drawMarketingBoard(); syncShops();
     toast(isNew ? `Welcome to Sugarbell, ${profile.name}! Start by buying chocolate and sugar at Sugar & Spice.` : `Looking sweet, ${profile.name}!`, 'good');

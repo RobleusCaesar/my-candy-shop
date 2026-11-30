@@ -27,11 +27,21 @@ The checklist in the top left walks new players through this the first time.
 
 | Place | What's there |
 | --- | --- |
-| My Candy Shop | Shop floor with wall shelves, the candy display, three spare display tables and the checkout. An archway leads to the bakery |
-| Bakery | The Chocolate Bar Maker in bay 1, two bays marked for future machines, steel counters and shelving |
-| Sugar & Spice | Chocolate and sugar shelves, an island and a checkout |
-| Sugarbell Park | Fountain, flower beds and benches facing the street |
-| Flowers, Post Office, Books | Storefronts facing the lane (exteriors only for now) |
+| My Candy Shop | A classic small-town candy shop. Wall shelves of glass candy jars, penny-candy barrels, gumball machines, lollipop trees and the candy display. A marble-topped checkout has an old brass register and a chalkboard menu, and the window displays face the street. An archway leads to the bakery |
+| Bakery | The Chocolate Bar Maker in bay 1, two bays for future machines, steel counters with canister shelves, an oven, a sink, utensil pegboards and a wall clock |
+| Sugar & Spice | A brick shop with a painted "ghost sign" and a hanging blade sign. Inside are the chocolate and sugar shelves plus stocked spice shelves, bulk bins and a price chalkboard |
+| Around the square | Sugarbell Chapel and the Town Hall flank the candy shop forecourt. Festival bunting, a sandwich board, a bike rack and topiaries complete it |
+| Maple Street | Six cottages with porches and picket fences. Customers walk out of these front doors and come home to them |
+| West side shops | Bloom & Petal Flowers, the Post Office and Chapter & Verse Books, each two storeys with its own sidewalk props |
+| Sugarbell Park | Fountain, gazebo, picnic tables, flower beds, blossom trees and benches facing the street |
+
+### Why you can't leave town
+
+Sugarbell is hosting its **Candy Festival** this week.
+- Every road out is barricaded: "Road closed — streets closed to traffic all week, please enjoy the town on foot!"
+- Behind the candy shop, a rail fence guards **Sugarbell Creek**.
+- The orchards' split-rail fences and hedgerows close off the other sides.
+- Beyond them you can see orchards, fields, a red barn, the town water tower, wooded hills and distant mountains.
 
 ## Building on it
 
@@ -39,11 +49,13 @@ The checklist in the top left walks new players through this the first time.
 | --- | --- |
 | `src/economy.js` | All the rules: prices, recipes, timings, shelf sizes, inventory limit, and save/load. No 3D code, so you can tune numbers here safely |
 | `src/hud.js` | Bank account, inventory bar, goal checklist, messages and sounds |
-| `src/main.js` | The 3D town, the machine, the display, customers and controls |
+| `src/main.js` | The main buildings, the machine, the display, customers and controls |
+| `src/decor.js` | Everything decorative: interior and exterior details, the houses, chapel, town hall and park, landscaping, the town edge and the sky |
+| `src/kit.js` | The shared building kit: materials, textures, shapes, the `Site` frame, furniture, flowers and instancing |
 
 - **Add a candy:** put the item in `ITEMS` and its recipe in `RECIPES` (in `economy.js`), then build its machine like the Chocolate Bar Maker in `main.js`.
-- `SCALE` in `main.js` holds the size rules. The hero is 3.1 units tall, doors are 4 × 4.8, counters are 1.25 high and aisles are at least 3.5 wide.
-- `SPOTS` lists key world positions, such as the machine bays, checkouts and the customer spawn point.
+- `SCALE` in `kit.js` holds the size rules. The hero is 3.1 units tall, doors are 4 × 4.8, counters are 1.25 high and aisles are at least 3.5 wide.
+- `SPOTS` lists key world positions, such as the machine bays, checkouts and the front doors customers come from.
 - Anything you can press E on is an entry in `interactables`, with a prompt and an action.
 - In `npm run dev`, `window.game` has testing helpers:
   - `teleport(x, z)` moves the hero
@@ -52,6 +64,8 @@ The checklist in the top left walks new players through this the first time.
   - `interact()` presses E
   - `resetGame()` starts a new game
   - `state` is the live game state
+  - `view([x,y,z],[x,y,z])` fixes the camera for screenshots (`view(null)` releases it)
+- Small repeated props should go through `inst()` in `kit.js`. It batches them into one draw call, which keeps the frame rate up.
 
 ## Run locally
 

@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import './style.css';
+import {
+  SCALE, SW, mat, M, boxGeo, sphereGeo, cylGeo, capsuleGeo, domeGeo, coneGeo, mesh, cube, ball, label, tileMaterial, paver, rand,
+  world, colliders, raised, rooms, doors, wallMeshes, block, slab, Site, quad, gableRoof, shelfUnit, counter, table, reservedSpot,
+  awning, lantern, flower, flowerBed, flowerCircle, buildFlowers, PALETTES,
+  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial,
+} from './kit.js';
+import { decorateTown } from './decor.js';
 import * as Econ from './economy.js';
 import { renderHud, toast, floatCoins, SOUNDS } from './hud.js';
 
@@ -19,22 +26,6 @@ import { renderHud, toast, floatCoins, SOUNDS } from './hud.js';
  * Press G in game to show collision boxes drawn at hero height.
  */
 
-// ---------------------------------------------------------------------------
-// Scale guide. The hero is ~3.1 units tall (1 unit ≈ 0.55 m), so everything is
-// sized against that. Use these when adding machines, displays and customers.
-// ---------------------------------------------------------------------------
-export const SCALE = {
-  hero: 3.1,          // top of the character's head
-  heroRadius: 0.5,    // collision radius used for walking
-  doorWidth: 4.0,     // clear opening for shop doors (two people can pass)
-  doorHeight: 4.8,
-  wallHeight: 8,
-  counter: 1.25,      // checkout and work counters (about waist height on the hero)
-  table: 1.1,         // candy display tables
-  shelfDepth: 1.1,
-  shelfTop: 3.8,      // highest shelf board the hero can plausibly reach
-  aisleMin: 3.5,      // keep walkways at least this wide
-};
 
 const root = document.querySelector('#game');
 const prompt = document.querySelector('#interaction');
@@ -59,9 +50,10 @@ renderer.domElement.setAttribute('aria-label', 'Sugarbell Lane. Use W A S D or a
 root.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#a9def4');
-scene.fog = new THREE.Fog('#c4e5ee', 85, 210);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 320);
+scene.add(world);
+scene.background = new THREE.Color('#d6eef4'); // the sky dome (decor.js) covers this
+scene.fog = new THREE.Fog('#d6eef4', 90, 235);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 440);
 scene.add(new THREE.HemisphereLight('#eafaff', '#7c8b5a', 2.0));
 const sun = new THREE.DirectionalLight('#fff4d6', 3.2);
 sun.castShadow = true;
@@ -73,278 +65,11 @@ const fill = new THREE.DirectionalLight('#c6e5ff', 0.7);
 fill.position.set(30, 20, -30);
 scene.add(fill);
 
-// ---------------------------------------------------------------------------
-// Materials and primitive helpers
-// ---------------------------------------------------------------------------
-const mat = (color, roughness = 0.88, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
-const M = {
-  grass: mat('#8dbb70'), lawn: mat('#9cc97a'), road: mat('#7a7d7b'), line: mat('#f2ecdc'), curb: mat('#cfc4ae'),
-  pink: mat('#e87991'), deepPink: mat('#c95676'), blush: mat('#f6b8c6'), peach: mat('#f7d9c0'), cream: mat('#fff0d7'),
-  white: mat('#fffaf0'), gold: mat('#e5ad55', 0.5, { metalness: 0.18 }), dark: mat('#4c5150'), wood: mat('#986c50'),
-  darkWood: mat('#6e4c3a'), leaf: mat('#50865c'), leaf2: mat('#78a969'), hedge: mat('#5f9a5f'), soil: mat('#795847'),
-  stone: mat('#d8cdb7'), water: mat('#8fd3e6', 0.15, { metalness: 0.1 }), red: mat('#cf735c'), mint: mat('#a9c9ae'),
-  blue: mat('#87b7cf'), roof: mat('#815e55'),
-  glass: new THREE.MeshStandardMaterial({ color: '#bfe6f0', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.32, depthWrite: false }),
-};
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const sphereGeo = new THREE.SphereGeometry(1, 16, 12);
-const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
-const capsuleGeo = new THREE.CapsuleGeometry(0.5, 1, 5, 10);
-const domeGeo = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-const coneGeo = new THREE.ConeGeometry(1, 1, 18);
-
-function mesh(geometry, material, parent, x, y, z, sx = 1, sy = 1, sz = 1, cast = true) {
-  const o = new THREE.Mesh(geometry, material);
-  o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = cast; o.receiveShadow = true;
-  parent.add(o); return o;
-}
-const cube = (parent, x, y, z, sx, sy, sz, material, cast = true) => mesh(boxGeo, material, parent, x, y, z, sx, sy, sz, cast);
-const ball = (parent, x, y, z, sx, sy, sz, material) => mesh(sphereGeo, material, parent, x, y, z, sx, sy, sz);
-
-// Canvas text sign; the canvas keeps the plane's aspect so text is never squashed.
-function label(parent, text, x, y, z, width, height, bg, fg, weight = 800, family = '"DM Sans", Arial') {
-  const W = 1024, H = Math.max(64, Math.round(W * height / width));
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  if (bg) { ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(6, 6, W - 12, H - 12, Math.min(H * 0.22, 40)); ctx.fill(); }
-  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let size = H * 0.58; ctx.font = `${weight} ${size}px ${family}`;
-  while (ctx.measureText(text).width > W * 0.9) { size *= 0.94; ctx.font = `${weight} ${size}px ${family}`; }
-  ctx.fillText(text, W / 2, H / 2 + size * 0.04);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
-  m.position.set(x, y, z); parent.add(m); return m;
-}
-
-// Tiled surface textures (floors, pavers). `cell` is the tile size in world units.
-function tileMaterial(a, b, w, d, cell, { grout = null, roughness = 0.75 } = {}) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = a; ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = b; ctx.fillRect(64, 0, 64, 64); ctx.fillRect(0, 64, 64, 64);
-  if (grout) { ctx.strokeStyle = grout; ctx.lineWidth = 3; for (const p of [1.5, 64]) { ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 128); ctx.moveTo(0, p); ctx.lineTo(128, p); ctx.stroke(); } }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(w / (cell * 2), d / (cell * 2)); tex.anisotropy = 4;
-  return new THREE.MeshStandardMaterial({ map: tex, roughness });
-}
-const paver = (w, d) => tileMaterial('#e6dbc6', '#dccfb8', w, d, 1.5, { grout: '#c8baa0' });
-
-// Small deterministic random so the town looks the same on every load.
-let seed = 20261129;
-const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-
-// ---------------------------------------------------------------------------
-// World registries: collisions, walkable heights, rooms, doors.
-// ---------------------------------------------------------------------------
-const world = new THREE.Group(); scene.add(world);
-const colliders = [];   // {x,z,w,d} world-space boxes the hero cannot enter
-const raised = [];      // walkable surfaces above the grass: {x,z,w,d,y} or {x,z,r,y}
-const rooms = [];       // interiors: when the hero is inside, that building's roof and facade hide
-const doors = [];       // automatic doors
-const wallMeshes = [];  // used to keep the camera from clipping through walls
-
-const block = (x, z, w, d) => colliders.push({ x, z, w, d });
-function slab(x, z, w, d, top, material) { // world-space raised surface (sidewalks, paths)
-  cube(world, x, top - 0.13, z, w, 0.26, d, material, false);
-  raised.push({ x, z, w, d, y: top });
-}
-
-// A building site with its own local frame: the front faces local +z.
-class Site {
-  constructor(x, z, rot = 0) {
-    Object.assign(this, { x, z, rot, c: Math.cos(rot), s: Math.sin(rot) });
-    this.g = new THREE.Group(); this.g.position.set(x, 0, z); this.g.rotation.y = rot; world.add(this.g);
-    this.roof = new THREE.Group(); this.facade = new THREE.Group(); this.walls = new THREE.Group();
-    this.g.add(this.roof, this.facade, this.walls);
-  }
-  toWorld(lx, lz) { return { x: this.x + lx * this.c + lz * this.s, z: this.z - lx * this.s + lz * this.c }; }
-  rect(lx, lz, w, d) { const p = this.toWorld(lx, lz), swap = Math.abs(this.s) > 0.5; return { x: p.x, z: p.z, w: swap ? d : w, d: swap ? w : d }; }
-  box(x, y, z, w, h, d, material, { solid = false, parent = this.g, cast = true } = {}) {
-    const m = cube(parent, x, y, z, w, h, d, material, cast);
-    if (solid) colliders.push(this.rect(x, z, w, d));
-    return m;
-  }
-  solid(x, z, w, d) { colliders.push(this.rect(x, z, w, d)); }
-  floor(x, z, w, d, top, material) { this.box(x, top - 0.15, z, w, 0.3, d, material, { cast: false }); raised.push({ ...this.rect(x, z, w, d), y: top }); }
-  room(name, x, z, w, d) { rooms.push({ name, site: this, ...this.rect(x, z, w, d) }); }
-
-  // A straight wall along local x ('x') or z ('z') with door and window openings.
-  // openings: [{c, w, y0, y1}] — c is the centre along the wall; y0 = 0 makes a doorway.
-  wall(axis, at, from, to, h, t, material, openings = [], parent = this.walls) {
-    const seg = (a, b, y0, y1, solid) => {
-      if (b - a < 0.01 || y1 - y0 < 0.01) return;
-      const c = (a + b) / 2, len = b - a, cy = (y0 + y1) / 2, hh = y1 - y0;
-      const m = axis === 'x' ? this.box(c, cy, at, len, hh, t, material, { solid, parent }) : this.box(at, cy, c, t, hh, len, material, { solid, parent });
-      wallMeshes.push(m);
-    };
-    let cur = from;
-    for (const o of [...openings].sort((p, q) => p.c - q.c)) {
-      const a = o.c - o.w / 2, b = o.c + o.w / 2;
-      seg(cur, a, 0, h, true);
-      if (o.y0 > 0) { seg(a, b, 0, o.y0, true); this.pane(axis, at, o.c, o.w, o.y0, o.y1, t, parent); }
-      seg(a, b, o.y1, h, false);
-      cur = b;
-    }
-    seg(cur, to, 0, h, true);
-  }
-  pane(axis, at, c, w, y0, y1, t, parent) {
-    const put = (along, y, across, lw, lh, ld, m) => axis === 'x' ? this.box(along, y, at + across, lw, lh, ld, m, { parent, cast: false }) : this.box(at + across, y, along, ld, lh, lw, m, { parent, cast: false });
-    put(c, (y0 + y1) / 2, 0, w, y1 - y0, 0.06, M.glass);
-    for (const side of [-1, 1]) {
-      put(c, y1 - 0.08, side * (t / 2 + 0.03), w + 0.2, 0.16, 0.08, M.white);            // header
-      put(c, y0 + 0.06, side * (t / 2 + 0.06), w + 0.3, 0.14, 0.16, M.white);           // sill
-      put(c - w / 2 + 0.06, (y0 + y1) / 2, side * (t / 2 + 0.03), 0.14, y1 - y0, 0.08, M.white);
-      put(c + w / 2 - 0.06, (y0 + y1) / 2, side * (t / 2 + 0.03), 0.14, y1 - y0, 0.08, M.white);
-      if (w > 3) put(c, (y0 + y1) / 2, side * (t / 2 + 0.03), 0.1, y1 - y0, 0.06, M.white); // mullion
-    }
-  }
-  // Automatic double door set in a wall along local x at z; the leaves swing inward.
-  door(x, z, w, h, frameMat, leafMat, parent = this.facade) {
-    const pivots = [];
-    for (const side of [-1, 1]) {
-      const g = new THREE.Group(); g.position.set(x + side * w / 2, 0, z); parent.add(g);
-      const lw = w / 2, cx = -side * lw / 2;
-      cube(g, cx, h / 2, 0, lw - 0.04, h, 0.16, frameMat);
-      cube(g, cx, h / 2, 0.06, lw - 0.36, h - 0.4, 0.08, leafMat);
-      cube(g, cx, h * 0.66, 0.11, lw - 0.6, h * 0.42, 0.04, M.glass, false);
-      ball(g, -side * (lw - 0.28), h * 0.46, 0.16, 0.09, 0.09, 0.09, M.gold);
-      pivots.push({ g, open: side < 0 ? 1.45 : -1.45 });
-    }
-    doors.push({ pivots, ...this.toWorld(x, z), t: 0 });
-  }
-}
-
-// Pitched roof with gable ends; ridge runs along local x.
-function quad(parent, pts, material) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
-  g.setIndex(pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, material); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
-}
-function gableRoof(parent, cz, w, d, eave, rise, roofMat, endMat, overhang = 0.7) {
-  const hw = w / 2 + overhang, hd = d / 2 + overhang, top = eave + rise;
-  const rm = roofMat.clone(); rm.side = THREE.DoubleSide;
-  const em = endMat.clone(); em.side = THREE.DoubleSide;
-  quad(parent, [[-hw, eave, cz + hd], [hw, eave, cz + hd], [hw, top, cz], [-hw, top, cz]], rm);
-  quad(parent, [[-hw, top, cz], [hw, top, cz], [hw, eave, cz - hd], [-hw, eave, cz - hd]], rm);
-  for (const x of [-w / 2, w / 2]) quad(parent, [[x, eave, cz + d / 2], [x, top, cz], [x, eave, cz - d / 2]], em);
-  cube(parent, 0, top + 0.08, cz, w + overhang * 2 + 0.1, 0.18, 0.3, roofMat);
-}
-
-// Interior furniture, all built in a site's local frame. rot is 0 or ±π/2.
-function shelfUnit(site, x, z, len, rot, frame, board, trim) {
-  const g = new THREE.Group(); g.position.set(x, 0.3, z); g.rotation.y = rot; site.g.add(g);
-  const D = SCALE.shelfDepth;
-  for (const sx of [-len / 2 + 0.09, len / 2 - 0.09]) cube(g, sx, SCALE.shelfTop / 2, 0, 0.18, SCALE.shelfTop, D, frame);
-  cube(g, 0, SCALE.shelfTop / 2, -D / 2 + 0.05, len, SCALE.shelfTop, 0.1, frame);
-  for (const y of [0.25, 1.15, 2.05, 2.95, SCALE.shelfTop - 0.05]) {
-    cube(g, 0, y, 0.02, len - 0.2, 0.1, D - 0.1, board);
-    if (trim && y > 0.3) cube(g, 0, y + 0.08, D / 2 - 0.04, len - 0.2, 0.08, 0.06, trim, false);
-  }
-  const turned = Math.abs(Math.sin(rot)) > 0.5;
-  site.solid(x, z, turned ? D : len, turned ? len : D);
-  return g;
-}
-function counter(site, x, z, w, d, body, top, { kick = null } = {}) {
-  site.box(x, 0.3 + (SCALE.counter - 0.1) / 2, z, w, SCALE.counter - 0.1, d, body, { solid: true });
-  site.box(x, 0.3 + SCALE.counter - 0.05, z, w + 0.14, 0.1, d + 0.14, top);
-  if (kick) site.box(x, 0.38, z, w - 0.1, 0.16, d + 0.02, kick, { cast: false });
-}
-function table(site, x, z, w, d, legs, top) {
-  for (const dx of [-w / 2 + 0.2, w / 2 - 0.2]) for (const dz of [-d / 2 + 0.2, d / 2 - 0.2]) site.box(x + dx, 0.3 + (SCALE.table - 0.12) / 2, z + dz, 0.16, SCALE.table - 0.12, 0.16, legs);
-  site.box(x, 0.3 + SCALE.table - 0.06, z, w, 0.12, d, top);
-  site.box(x, 0.3 + 0.35, z, w - 0.4, 0.06, d - 0.4, legs);
-  site.solid(x, z, w, d);
-}
-// Floor marking for spots reserved for next sprint's machines and displays.
-function reservedSpot(site, x, z, w, d, text, color = '#e6b74f') {
-  const m = mat(color, 0.6);
-  site.box(x, 0.31, z, w, 0.02, d, mat('#fff6dc', 0.7), { cast: false });
-  for (const [px, pz, pw, pd] of [[x, z - d / 2, w, 0.14], [x, z + d / 2, w, 0.14], [x - w / 2, z, 0.14, d], [x + w / 2, z, 0.14, d]]) site.box(px, 0.325, pz, pw, 0.02, pd, m, { cast: false });
-  const l = label(site.g, text, x, 0.34, z + d / 2 - 0.55, Math.min(w - 0.4, 4.2), 0.6, null, color, 800);
-  l.rotation.x = -Math.PI / 2;
-}
-function awning(parent, x, y, z, w, depth, a, b, stripes) {
-  const sw = w / stripes;
-  for (let i = 0; i < stripes; i++) {
-    const m = i % 2 ? b : a;
-    const s = cube(parent, x - w / 2 + sw * (i + 0.5), y, z + depth / 2 - 0.1, sw, 0.12, depth, m);
-    s.rotation.x = 0.32;
-    const f = mesh(cylGeo, m, parent, x - w / 2 + sw * (i + 0.5), y - depth * 0.32 - 0.12, z + depth * 0.95, sw * 0.5, 0.2, sw * 0.5);
-    f.rotation.z = Math.PI / 2; f.scale.set(sw / 2, sw, sw / 2);
-  }
-}
-function lantern(parent, x, y, z) {
-  cube(parent, x, y + 0.55, z - 0.15, 0.12, 0.12, 0.5, M.dark);
-  mesh(cylGeo, M.dark, parent, x, y + 0.36, z + 0.05, 0.36, 0.08, 0.36);
-  mesh(cylGeo, mat('#ffe1a0', 0.3, { emissive: '#ffcf7a', emissiveIntensity: 0.6 }), parent, x, y, z + 0.05, 0.28, 0.6, 0.28);
-  mesh(cylGeo, M.dark, parent, x, y - 0.33, z + 0.05, 0.32, 0.07, 0.32);
-}
-
-// ---------------------------------------------------------------------------
-// Detailed flowers, batched into a few instanced meshes.
-// ---------------------------------------------------------------------------
-const flowerBatches = { stem: [], leaf: [], petal: [], center: [] };
-const dummy = new THREE.Object3D();
-const pushPart = (list, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, color) => {
-  dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(sx, sy, sz); dummy.updateMatrix();
-  list.push({ m: dummy.matrix.clone(), color });
-};
-const PALETTES = {
-  candy: ['#f37c9c', '#ffd166', '#fffaf0', '#c98bdb', '#ff9f80'],
-  pink: ['#f37c9c', '#f9a8c0', '#fffaf0'],
-  sunny: ['#ffd166', '#ff9f80', '#fffaf0'],
-  cool: ['#c98bdb', '#8fb8ff', '#fffaf0'],
-};
-function flower(x, z, color, s = 1, base = 0) {
-  const h = (0.55 + rand() * 0.35) * s;
-  pushPart(flowerBatches.stem, x, base + h / 2, z, 0.045 * s, h, 0.045 * s);
-  const ry = rand() * Math.PI * 2;
-  for (const side of [-1, 1]) pushPart(flowerBatches.leaf, x + Math.cos(ry) * side * 0.11 * s, base + h * 0.38, z + Math.sin(ry) * side * 0.11 * s, 0.15 * s, 0.035 * s, 0.07 * s, -ry, 0, side * 0.5);
-  const petals = 5 + (rand() < 0.4 ? 1 : 0);
-  for (let i = 0; i < petals; i++) {
-    const a = ry + i * Math.PI * 2 / petals;
-    pushPart(flowerBatches.petal, x + Math.cos(a) * 0.12 * s, base + h + 0.02 * s, z + Math.sin(a) * 0.12 * s, 0.12 * s, 0.035 * s, 0.075 * s, -a, 0, 0.25, color);
-  }
-  pushPart(flowerBatches.center, x, base + h + 0.05 * s, z, 0.065 * s, 0.05 * s, 0.065 * s);
-}
-function flowerBed(x, z, w, d, palette, { edge = M.stone, solid = true, density = 2.4 } = {}) {
-  cube(world, x, 0.12, z, w, 0.24, d, edge, false);
-  cube(world, x, 0.2, z, w - 0.3, 0.12, d - 0.3, M.soil, false);
-  const nx = Math.max(1, Math.round((w - 0.5) * density)), nz = Math.max(1, Math.round((d - 0.5) * density));
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    const fx = x - (w - 0.6) / 2 + (i + 0.5) * (w - 0.6) / nx + (rand() - 0.5) * 0.18;
-    const fz = z - (d - 0.6) / 2 + (j + 0.5) * (d - 0.6) / nz + (rand() - 0.5) * 0.18;
-    flower(fx, fz, palette[Math.floor(rand() * palette.length)], 0.9 + rand() * 0.35, 0.26);
-  }
-  if (solid) block(x, z, w, d);
-}
-function flowerCircle(x, z, r, palette) {
-  mesh(cylGeo, M.stone, world, x, 0.25, z, r * 2, 0.5, r * 2, false);
-  mesh(cylGeo, M.soil, world, x, 0.4, z, r * 2 - 0.4, 0.22, r * 2 - 0.4, false);
-  for (let ring = 0; ring < 4; ring++) {
-    const rr = (r - 0.45) * (ring + 0.5) / 4, n = Math.max(4, Math.round(rr * 7));
-    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + ring; flower(x + Math.cos(a) * rr, z + Math.sin(a) * rr, palette[(i + ring) % palette.length], 1.05, 0.5); }
-  }
-  block(x, z, r * 1.8, r * 1.8);
-}
-function buildFlowers() {
-  const make = (list, geometry, material, colored) => {
-    if (!list.length) return;
-    const im = new THREE.InstancedMesh(geometry, material, list.length);
-    list.forEach((p, i) => { im.setMatrixAt(i, p.m); if (colored) im.setColorAt(i, new THREE.Color(p.color)); });
-    im.castShadow = true; im.receiveShadow = true; world.add(im);
-  };
-  make(flowerBatches.stem, cylGeo, mat('#4f8a4d'));
-  make(flowerBatches.leaf, sphereGeo, mat('#69a45a'));
-  make(flowerBatches.petal, sphereGeo, mat('#ffffff', 0.7), true);
-  make(flowerBatches.center, sphereGeo, mat('#f2b33d', 0.6));
-}
 
 // ---------------------------------------------------------------------------
 // Ground, roads and sidewalks
 // ---------------------------------------------------------------------------
-cube(world, 0, -0.3, -20, 260, 0.6, 260, M.grass, false);
+cube(world, 0, -0.3, -20, 260, 0.6, 260, grassMaterial(260, 260), false);
 // Sugarbell Lane (north–south) and Maple Street (east–west).
 cube(world, 0, -0.02, 20, 17, 0.1, 104, M.road, false);       // x ∈ [-8.5, 8.5], z ∈ [-32, 72]
 cube(world, 0, -0.019, 12, 150, 0.1, 15, M.road, false);       // z ∈ [4.5, 19.5]
@@ -354,7 +79,6 @@ for (let x = 16; x < 76; x += 6) for (const sx of [-1, 1]) cube(world, sx * x, 0
 for (const z of [2.25, 21.75]) for (let x = -7.2; x <= 7.3; x += 1.6) cube(world, x, 0.036, z, 0.75, 0.012, 3.3, M.line, false);
 for (const x of [-10.75, 10.75]) for (let z = 5.6; z <= 18.5; z += 1.6) cube(world, x, 0.036, z, 3.3, 0.012, 0.75, M.line, false);
 // Sidewalks: continuous along both sides of both streets, raised on a curb.
-const SW = 0.2;
 for (const sx of [-1, 1]) {
   slab(sx * 10.75, -13.75, 4.5, 36.5, SW, paver(4.5, 36.5));   // z ∈ [-32, 4.5]
   slab(sx * 10.75, 45.75, 4.5, 52.5, SW, paver(4.5, 52.5));    // z ∈ [19.5, 72]
@@ -374,9 +98,9 @@ cube(world, 0, 0.11, -32.07, 17, 0.22, 0.14, M.curb, false);
 
 // Distant hills soften the horizon on every side.
 for (let i = 0; i < 18; i++) {
-  const a = i / 18 * Math.PI * 2, r = 135 + (i * 37 % 19);
-  const h = 14 + (i * 7 % 11);
-  const hill = ball(world, Math.cos(a) * r, h * 0.3, -20 + Math.sin(a) * r, 22, h, 16, i % 2 ? M.leaf : M.lawn);
+  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19);
+  const h = 9 + (i * 7 % 8);
+  const hill = ball(world, Math.cos(a) * r, h * 0.3, -20 + Math.sin(a) * r, 38, h, 26, i % 2 ? M.leaf : M.lawn);
   hill.castShadow = false;
 }
 
@@ -536,34 +260,6 @@ for (const [x, z] of [[-4, -8], [4, -8]]) { const p = new THREE.PointLight('#fff
 flowerBed(23.5, -2.6, 14, 2.6, PALETTES.sunny);   // bed between the shop and Maple St
 
 // ---------------------------------------------------------------------------
-// Neighbouring shops (facades for now), all facing the lane from the west side.
-// ---------------------------------------------------------------------------
-function storefront({ x, z, rot, w, d, h, wall, accent, roof, sign, awningColor }) {
-  const s = new Site(x, z, rot);
-  s.box(0, h / 2, -d / 2, w, h, d, wall, { solid: true });
-  s.floor(0, 1.5, Math.min(w, 8), 3, SW, paver(8, 3));
-  cube(s.g, 0, 2.45, 0.08, 3.4, 4.9, 0.16, accent);
-  cube(s.g, 0, 2.4, 0.16, 2.8, 4.5, 0.1, M.wood);
-  cube(s.g, 0, 3.3, 0.23, 2.0, 1.6, 0.04, M.glass, false);
-  ball(s.g, 1.0, 2.3, 0.24, 0.1, 0.1, 0.1, M.gold);
-  for (const sx of [-1, 1]) {
-    const wx = sx * w * 0.29;
-    cube(s.g, wx, 3.0, 0.07, w * 0.3, 3.2, 0.14, M.white);
-    cube(s.g, wx, 3.0, 0.15, w * 0.3 - 0.4, 2.8, 0.06, M.glass, false);
-    cube(s.g, wx, 1.25, 0.45, w * 0.3, 0.5, 0.7, M.wood);
-    awning(s.g, wx, 4.95, 0.15, w * 0.3 + 0.4, 1.2, awningColor, M.white, 8);
-  }
-  cube(s.g, 0, h - 1.0, 0.12, 6.2, 1.1, 0.12, M.white);
-  label(s.g, sign, 0, h - 1.0, 0.2, 5.8, 0.95, null, '#76524a', 900);
-  gableRoof(s.g, -d / 2, w, d, h, 3.2, roof, wall);
-  s.solid(0, -d / 2, w + 0.4, d + 0.4);
-  return s;
-}
-storefront({ x: -16, z: -15, rot: Math.PI / 2, w: 18, d: 12, h: 7, wall: mat('#b7d3ea'), accent: mat('#e87991'), roof: mat('#cc855f'), sign: 'FLOWERS', awningColor: M.pink });
-storefront({ x: -16, z: 34, rot: Math.PI / 2, w: 16, d: 12, h: 7, wall: mat('#eed4a6'), accent: mat('#c95f4f'), roof: mat('#a96d59'), sign: 'POST OFFICE', awningColor: M.red });
-storefront({ x: -16, z: 54, rot: Math.PI / 2, w: 14, d: 11, h: 6.5, wall: mat('#cfe3c6'), accent: mat('#4d8d82'), roof: mat('#6c7d9a'), sign: 'BOOKS', awningColor: M.blue });
-
-// ---------------------------------------------------------------------------
 // Sugarbell Park — replaces the old lot south of Sugar & Spice.
 // ---------------------------------------------------------------------------
 cube(world, 32.5, 0.01, 45, 35, 0.04, 38, M.lawn, false);          // x ∈ [15, 50], z ∈ [26, 64]
@@ -580,82 +276,17 @@ mesh(cylGeo, M.water, world, 32, 2.86, 45, 2.6, 0.06, 2.6, false);
 ball(world, 32, 3.4, 45, 0.45, 0.6, 0.45, M.water);
 block(32, 45, 6.6, 6.6);
 for (const [x, z] of [[22, 34], [42, 34], [22, 56], [42, 56]]) flowerBed(x, z, 8, 5.5, rand() < 0.5 ? PALETTES.pink : PALETTES.cool, { density: 2.6 });
-// Low white picket fence along both streets, with gaps at the paths.
-function fence(x0, z0, x1, z1) {
-  const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / 0.55), along = x1 !== x0;
-  for (let i = 0; i <= n; i++) {
-    const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
-    cube(world, x, 0.55, z, 0.16, 1.1, 0.12, M.white);
-  }
-  for (const y of [0.45, 0.85]) cube(world, (x0 + x1) / 2, y, (z0 + z1) / 2, along ? len : 0.08, 0.1, along ? 0.08 : len, M.white);
-  block((x0 + x1) / 2, (z0 + z1) / 2, along ? len : 0.3, along ? 0.3 : len);
-}
 fence(14.6, 26, 14.6, 43); fence(14.6, 47, 14.6, 64);
 fence(14.6, 25.4, 30, 25.4); fence(34, 25.4, 50, 25.4);
 
 // ---------------------------------------------------------------------------
 // Street furniture and greenery
 // ---------------------------------------------------------------------------
-function tree(x, z, s = 1, pit = false) {
-  const t = new THREE.Group(); t.position.set(x, 0, z); world.add(t);
-  if (pit) { cube(t, 0, 0.21, 0, 1.9, 0.04, 1.9, M.soil, false); }
-  mesh(cylGeo, M.wood, t, 0, 2.1 * s, 0, 0.5 * s, 4.2 * s, 0.5 * s);
-  ball(t, -0.9 * s, 5.0 * s, 0, 1.8 * s, 1.6 * s, 1.6 * s, M.leaf);
-  ball(t, 0.8 * s, 5.4 * s, 0.25 * s, 1.85 * s, 1.75 * s, 1.7 * s, M.leaf2);
-  ball(t, 0, 6.5 * s, -0.15 * s, 1.6 * s, 1.5 * s, 1.6 * s, M.leaf);
-  block(x, z, 0.9 * s + 0.3, 0.9 * s + 0.3);
-}
-function bush(x, z, s = 1) {
-  ball(world, x - 0.5 * s, 0.62 * s, z, 0.8 * s, 0.65 * s, 0.7 * s, M.leaf2);
-  ball(world, x + 0.42 * s, 0.6 * s, z + 0.2 * s, 0.75 * s, 0.6 * s, 0.75 * s, M.leaf);
-  ball(world, x, 0.85 * s, z - 0.3 * s, 0.7 * s, 0.6 * s, 0.65 * s, M.leaf2);
-  block(x, z, 2 * s, 1.6 * s);
-}
-// rot: the direction the sitter faces (bench front is local +z).
-function bench(x, z, rot, y = SW) {
-  const b = new THREE.Group(); b.position.set(x, y, z); b.rotation.y = rot; world.add(b);
-  for (const xx of [-0.75, -0.38, 0, 0.38, 0.75]) cube(b, xx, 0.78, 0.05, 0.32, 0.12, 0.62, M.wood);
-  for (const yy of [1.2, 1.55]) cube(b, 0, yy, -0.3, 2.3, 0.22, 0.1, M.wood);
-  for (const xx of [-0.95, 0.95]) {
-    cube(b, xx, 0.38, 0.05, 0.14, 0.76, 0.6, M.dark);
-    cube(b, xx, 1.1, -0.32, 0.14, 1.0, 0.12, M.dark);
-    cube(b, xx, 1.05, 0.05, 0.12, 0.08, 0.6, M.dark);
-  }
-  const turned = Math.abs(Math.sin(rot)) > 0.5;
-  block(x, z, turned ? 0.9 : 2.4, turned ? 2.4 : 0.9);
-}
-function trashcan(x, z, y = SW) {
-  const b = new THREE.Group(); b.position.set(x, y, z); world.add(b);
-  mesh(cylGeo, mat('#4d5c58', 0.7, { metalness: 0.35 }), b, 0, 0.72, 0, 0.9, 1.35, 0.9);
-  mesh(cylGeo, M.dark, b, 0, 1.45, 0, 1.0, 0.14, 1.0);
-  mesh(cylGeo, M.gold, b, 0, 0.22, 0, 0.98, 0.1, 0.98);
-  block(x, z, 1.1, 1.1);
-}
-function lamp(x, z, y = SW) {
-  const l = new THREE.Group(); l.position.set(x, y, z); world.add(l);
-  mesh(cylGeo, M.dark, l, 0, 0.25, 0, 0.5, 0.5, 0.5);
-  mesh(cylGeo, M.dark, l, 0, 2.9, 0, 0.18, 5.6, 0.18);
-  mesh(cylGeo, M.dark, l, 0, 5.75, 0, 0.7, 0.12, 0.7);
-  ball(l, 0, 6.15, 0, 0.42, 0.5, 0.42, mat('#ffe7b0', 0.3, { emissive: '#ffd27a', emissiveIntensity: 0.45 }));
-  mesh(coneGeo, M.dark, l, 0, 6.78, 0, 0.55, 0.42, 0.55);
-  block(x, z, 0.6, 0.6);
-}
-function planter(x, z, rot, palette) {
-  const turned = Math.abs(Math.sin(rot)) > 0.5, w = turned ? 1.2 : 2.8, d = turned ? 2.8 : 1.2;
-  cube(world, x, SW + 0.35, z, w, 0.7, d, M.wood);
-  cube(world, x, SW + 0.68, z, w + 0.12, 0.08, d + 0.12, M.darkWood);
-  cube(world, x, SW + 0.68, z, w - 0.25, 0.06, d - 0.25, M.soil, false);
-  for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) {
-    const a = (i + 0.5) / 7 - 0.5, b = (j + 0.5) / 2 - 0.5;
-    flower(x + (turned ? b * 0.7 : a * 2.4), z + (turned ? a * 2.4 : b * 0.7), palette[(i + j) % palette.length], 0.95, SW + 0.7);
-  }
-  block(x, z, w, d);
-}
 const EAST = -Math.PI / 2, WEST = Math.PI / 2; // benches on the east side face west toward the lane, and vice versa
 
 // Sidewalk furniture (x ≈ ±12 is the building-side edge of each sidewalk).
 for (const z of [-24, -6, 28, 46, 64]) { lamp(-9.2, z); lamp(9.2, z + 3); }
-for (const z of [-29, 44.5, 66]) tree(-11.6, z, 1, true);
+for (const z of [-29, 44.5]) tree(-11.6, z, 1, true);
 for (const z of [-29, 31, 58]) tree(11.6, z, 1, true);
 bench(-12.2, -27, WEST); trashcan(-12.2, -24.6);
 bench(12.2, -26, EAST); trashcan(12.2, -23.6);
@@ -676,15 +307,8 @@ bench(17.2, 38, EAST, 0); bench(17.2, 52, EAST, 0); bench(26, 27.4, Math.PI, 0);
   label(g, 'MAPLE ST', 0, 3.5, 0, 2.6, 0.5, '#3f7a54', '#ffffff');
   block(12.4, 3.9, 0.4, 0.4);
 }
-// Greenery pushed well back from the candy shop, framing it rather than crowding it.
-for (const [x, z, s] of [[-30, -40, 1.25], [30, -40, 1.2], [-31, -58, 1.1], [31, -60, 1.3], [-30, -80, 1.15], [30, -82, 1.05],
-  [-14, -104, 1.3], [6, -106, 1.15], [24, -103, 1.2], [-34, -97, 1], [36, -96, 1.1]]) tree(x, z, s);
-for (const [x, z, s] of [[-25.5, -48, 1.1], [25.5, -48, 1.1], [-25, -66, 1], [25, -70, 1], [-24, -88, 0.9], [24, -88, 0.95]]) bush(x, z, s);
-// Behind and between the side-street buildings.
-for (const [x, z, s] of [[-36, -12, 1.2], [-38, -4, 1], [-36, 30, 1.15], [-35, 52, 1.25], [-24, 66, 1], [38, -14, 1.1], [40, -28, 1.25],
-  [18.5, 29.5, 1.05], [46.5, 29.5, 1.15], [46.5, 45, 1], [46.5, 61, 1.2], [19, 61, 1.1], [32, 61.5, 0.95], [60, 30, 1.2], [-58, 30, 1.1],
-  [58, -10, 1.25], [-58, -12, 1.2], [-30, -26, 1], [24, -28.5, 1]]) tree(x, z, s);
-for (const [x, z, s] of [[-30, -6, 1], [-30, 27, 0.9], [-27.5, 62, 0.9], [33, -26, 0.95]]) bush(x, z, s);
+// Town dressing: neighbours, houses, landscaping, festival edge and sky (decor.js).
+const decor = decorateTown({ scene, candy, spice, C, S, prices: { chocolate: Econ.ITEMS.chocolate.buyPrice, sugar: Econ.ITEMS.sugar.buyPrice } });
 
 buildFlowers();
 
@@ -694,7 +318,7 @@ buildFlowers();
 const spot = (site, x, z) => site.toWorld(x, z);
 export const SPOTS = {
   heroStart: { x: 0, z: 30 },
-  customerSpawn: { x: 0, z: 70 },
+  customerHomes: decor.homes.map(h => h.door), // customers walk out of these front doors
   candyShopDoor: spot(candy, 0, 2.5),
   candyCheckout: spot(candy, 12.5, -5.6),
   firstCandyDisplay: spot(candy, -9, -4.4),
@@ -903,6 +527,7 @@ interactables.push({
     const n = state.display.length, max = Econ.RULES.displaySlots, price = Econ.ITEMS.chocolateBar.sellPrice;
     if (state.inv.chocolateBar > 0 && n < max) return { ok: true, text: `Put a chocolate bar on display — sells for $${price}  ·  ${n}/${max}` };
     if (state.inv.chocolateBar > 0) return { ok: false, text: 'The display is full — wait for a customer' };
+    if (n && state.display.some(d => d.customer)) return { ok: false, text: `${n} on display  ·  a customer is on the way!` };
     if (n) return { ok: false, text: `${n} on display  ·  a customer comes in about ${Math.ceil(nextSale())}s` };
     return { ok: false, text: 'Candy display — make chocolate bars in the bakery to sell here' };
   },
@@ -916,10 +541,18 @@ interactables.push({
 // Customers walk up the lane, take a bar from the display, pay at the checkout and leave.
 // ---------------------------------------------------------------------------
 const CUSTOMER_SPEED = 4.6;
+// Customers are townsfolk: they walk out of a house on Maple Street, along the sidewalks
+// (crossing at the crosswalk if they live on the south side), up the lane and into the shop.
+function routeFromHome(home) {
+  const s = home.side, sidewalkZ = home.south ? 21.8 : 2.2;
+  const pts = [home.door, home.gate, { x: home.gate.x, z: sidewalkZ }, { x: s * 10.7, z: sidewalkZ }];
+  if (home.south) pts.push({ x: s * 10.7, z: 2.2 });
+  pts.push({ x: s * 10.6, z: -30.5 }, { x: s * 1.5, z: -40 }, { x: 0, z: -44.5 }, { x: -1, z: -48.6 });
+  return pts;
+}
 const route = {
-  in: [{ x: 2.6, z: 76 }, { x: 2.6, z: -30 }, { x: 0.8, z: -40 }, { x: 0, z: -44.5 }, { x: -1, z: -48.6 }],
   checkout: [{ x: -4.5, z: -48.4 }, { x: 2, z: -50.8 }, candy.toWorld(12.5, -5.5)],
-  out: [{ x: 3, z: -49 }, { x: 0, z: -46.5 }, { x: 0, z: -43.5 }, { x: -0.8, z: -40 }, { x: -2.6, z: -30 }, { x: -2.6, z: 78 }],
+  home: home => [{ x: 3, z: -49 }, { x: 0, z: -46.5 }, ...routeFromHome(home).slice(0, -2).reverse()],
 };
 // Where customers stand to look at the display (front side, then the end), so several can browse at once.
 const BROWSE_SPOTS = [
@@ -928,7 +561,7 @@ const BROWSE_SPOTS = [
   { ...candy.toWorld(-10.2, -2.6), face: Math.PI },
 ];
 const pathLength = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
-const TRAVEL_TIME = pathLength([...route.in, BROWSE_SPOTS[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
+const travelTime = home => pathLength([...routeFromHome(home), BROWSE_SPOTS[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
 const LOOKS = [
   { coat: '#e8a33d', hair: '#2f2a28', scarf: '#fffaf0' }, { coat: '#7cc4a4', hair: '#c96d3c', scarf: '#f37c9c' },
   { coat: '#b18ad8', hair: '#e6c27a', scarf: '#ffd166' }, { coat: '#e46a6a', hair: '#4b3025', scarf: '#87b7cf' },
@@ -938,10 +571,11 @@ const customers = [];
 let lastSpawn = -99, gameTime = 0;
 function spawnCustomer(entry) {
   const ch = makeCharacter(LOOKS[Math.floor(Math.random() * LOOKS.length)]);
-  ch.root.position.set(route.in[0].x, 0, route.in[0].z); world.add(ch.root);
+  const inPath = routeFromHome(entry.home);
+  ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
   const taken = new Set(customers.filter(o => o.phase === 'arriving' || o.phase === 'browsing').map(o => o.browse));
   const browse = BROWSE_SPOTS.find(b => !taken.has(b)) || BROWSE_SPOTS[0];
-  const c = { ...ch, entry, browse, path: [...route.in.slice(1), browse], phase: 'arriving', wait: 0 };
+  const c = { ...ch, entry, home: entry.home, browse, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
   entry.customer = c; customers.push(c); lastSpawn = gameTime;
 }
 function stepCustomer(c, dt) {
@@ -967,13 +601,14 @@ function stepCustomer(c, dt) {
     if ((c.wait -= dt) <= 0) {
       const price = Econ.pay(state); c.hand.visible = false;
       SOUNDS.sale(); floatCoins(price); toast(`A customer bought a chocolate bar! +$${price}`, 'good'); changed();
-      c.phase = 'leaving'; c.path = route.out.slice();
+      c.phase = 'leaving'; c.path = route.home(c.home);
     }
   } else if (c.phase === 'leaving') { world.remove(c.root); c.gone = true; }
 }
 function updateCustomers(dt) {
   // Send a customer for each bar whose sale is due, a few seconds apart so they don't bunch up.
-  const due = state.display.find(d => !d.customer && d.sellIn <= TRAVEL_TIME);
+  for (const d of state.display) d.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)];
+  const due = state.display.find(d => !d.customer && d.sellIn <= travelTime(d.home));
   if (due && gameTime - lastSpawn > 6) spawnCustomer(due);
   for (const c of customers) stepCustomer(c, dt);
   for (let i = customers.length - 1; i >= 0; i--) if (customers[i].gone) customers.splice(i, 1);
@@ -1012,7 +647,7 @@ for (const c of colliders) { const l = new THREE.LineSegments(edgeGeo, edgeMat);
 const keys = new Set();
 let camYaw = 0, dragging = false, lastX = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
-const BOUNDS = { minX: -62, maxX: 62, minZ: -100, maxZ: 72 };
+const BOUNDS = { minX: -57, maxX: 57, minZ: -104, maxZ: 69 }; // festival barricades, creek and orchard fences mark these
 
 function groundAt(x, z) {
   let y = 0;
@@ -1146,6 +781,7 @@ function frame(dt) {
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }
   sun.position.copy(player.position).add(sunOffset); sun.target.position.copy(player.position);
   updateCamera(dt);
+  decor.update(dt, camera);
 }
 function animate() {
   requestAnimationFrame(animate);
@@ -1158,7 +794,7 @@ animate();
 
 if (import.meta.env.DEV) {
   window.game = {
-    SPOTS, SCALE, player, colliders, rooms,
+    SPOTS, SCALE, player, colliders, rooms, renderer, scene, camera,
     teleport(x, z, yaw = camYaw) { player.position.set(x, groundAt(x, z), z); camYaw = yaw; cameraSnap = true; },
     look(yaw) { camYaw = yaw; cameraSnap = true; },
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },

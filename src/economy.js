@@ -97,6 +97,7 @@ export const UPGRADES = {
 export const RULES = {
   startCoins: 10,       // enough for three chocolate + three sugar, with a dollar left
   inventoryCap: 20,     // total items the hero can carry
+  pantryCap: 40,        // the two storage shelves in the bakery (20 each)
   shelfMax: { chocolate: 7, sugar: 7, gelatin: 6, gumballs: 6, ...Object.fromEntries(COLOR_IDS.map(id => [id, 5])) },
   restockSeconds: 30,   // each ingredient shelf refills one unit this often
   displaySlots: 4,      // chocolate bar display
@@ -117,6 +118,9 @@ export function newState(profile = null) {
     inv: { chocolate: 0, sugar: 0, gelatin: 0, gumballs: 0, ...zeroes(COLOR_IDS), chocolateBar: 0, gummyBag: 0, lollipop: 0 },
     bags: [],             // colours of each gummy bag being carried (same order as inv.gummyBag)
     lollies: [],          // colour of each lollipop being carried (same order as inv.lollipop)
+    pantry: zeroes(Object.keys(ITEMS)), // things put away on the bakery shelves
+    pantryBags: [],       // colours of gummy bags on the bakery shelves
+    pantryLollies: [],    // colours of lollipops on the bakery shelves
     stock: { ...RULES.shelfMax },
     restock: zeroes(Object.keys(RULES.shelfMax)),
     owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false, coffeeShop: false },
@@ -178,6 +182,61 @@ export function sellGumball(s, k) {
   if (s.gumball[k] <= 0) return 0;
   s.gumball[k] -= 1; s.coins += GUMBALL.price; s.earned += GUMBALL.price;
   return GUMBALL.price;
+}
+
+// The bakery shelves: put things from your bag away for later, and take them back out.
+export const stored = s => Object.values(s.pantry).reduce((a, b) => a + b, 0);
+export const pantryLeft = s => RULES.pantryCap - stored(s);
+const moveColors = (from, to, n) => { if (n > 0) to.push(...from.splice(from.length - n, n)); };
+export function storeItem(s, id, n = 1) {
+  if (!(s.inv[id] > 0)) return fail(`You don't have any ${ITEMS[id].plural.toLowerCase()}`);
+  n = Math.min(n, s.inv[id], pantryLeft(s));
+  if (n <= 0) return fail('The bakery shelves are full');
+  s.inv[id] -= n; s.pantry[id] += n;
+  if (id === 'gummyBag') moveColors(s.bags, s.pantryBags, n);
+  if (id === 'lollipop') moveColors(s.lollies, s.pantryLollies, n);
+  return { ok: true, n };
+}
+export function takeItem(s, id, n = 1) {
+  if (!(s.pantry[id] > 0)) return fail(`There are no ${ITEMS[id].plural.toLowerCase()} on the shelves`);
+  n = Math.min(n, s.pantry[id], spaceLeft(s));
+  if (n <= 0) return fail('Your bag is full');
+  s.pantry[id] -= n; s.inv[id] += n;
+  if (id === 'gummyBag') moveColors(s.pantryBags, s.bags, n);
+  if (id === 'lollipop') moveColors(s.pantryLollies, s.lollies, n);
+  return { ok: true, n };
+}
+export function storeAll(s) {
+  let moved = 0;
+  for (const id of Object.keys(ITEMS)) if (s.inv[id] > 0 && pantryLeft(s) > 0) moved += storeItem(s, id, s.inv[id]).n ?? 0;
+  return moved ? { ok: true, n: moved } : fail(carried(s) ? 'The bakery shelves are full' : 'Your bag is already empty');
+}
+export function takeAll(s) {
+  let moved = 0;
+  for (const id of Object.keys(ITEMS)) if (s.pantry[id] > 0 && spaceLeft(s) > 0) moved += takeItem(s, id, s.pantry[id]).n ?? 0;
+  return moved ? { ok: true, n: moved } : fail(stored(s) ? 'Your bag is full' : 'The shelves are empty');
+}
+// "Grab a set": take just what's missing from your bag to make one batch of a candy.
+export const KITS = [
+  { id: 'chocolateBar', name: 'Chocolate bar', icon: 'chocolateBar', needs: { chocolate: 1, sugar: 1 } },
+  { id: 'lollipop', name: 'Lollipops', icon: 'lollipop', needs: { sugar: 1 }, color: true },
+  { id: 'gummyBag', name: 'Gummy bears', icon: 'gummyBag', needs: { gelatin: 1, sugar: 1 }, color: true },
+];
+export function kitPlan(s, kit) {
+  const take = {};
+  for (const [id, n] of Object.entries(kit.needs)) if (s.inv[id] < n) take[id] = n - s.inv[id];
+  if (kit.color && !colorsCarried(s).length) { const c = COLOR_IDS.find(id => s.pantry[id] > 0); take[c ?? 'colorRed'] = 1; }
+  const short = Object.entries(take).filter(([id, n]) => s.pantry[id] < n).map(([id]) => ITEMS[id].name.toLowerCase());
+  const count = Object.values(take).reduce((a, b) => a + b, 0);
+  return { take, count, short, ready: count === 0 };
+}
+export function takeKit(s, kit) {
+  const plan = kitPlan(s, kit);
+  if (plan.ready) return fail(`You already have what you need for ${kit.name.toLowerCase()}`);
+  if (plan.short.length) return fail(`The shelves need ${plan.short.join(' and ')} for ${kit.name.toLowerCase()}`);
+  if (plan.count > spaceLeft(s)) return fail('Your bag is too full');
+  for (const [id, n] of Object.entries(plan.take)) takeItem(s, id, n);
+  return { ok: true, n: plan.count };
 }
 
 export function buyUpgrade(s, id) {
@@ -392,11 +451,18 @@ export function load() {
     const lollies = Array.isArray(data.lollies) ? data.lollies.map(validColor) : [];
     while (lollies.length < inv.lollipop) lollies.push('colorRed');
     lollies.length = inv.lollipop;
+    const pantry = Object.fromEntries(Object.keys(base.pantry).map(id => [id, Math.max(0, Math.floor(Number(data.pantry?.[id]) || 0))]));
+    const pantryBags = Array.isArray(data.pantryBags) ? data.pantryBags.map(validColors) : [];
+    while (pantryBags.length < pantry.gummyBag) pantryBags.push(['colorRed']);
+    pantryBags.length = pantry.gummyBag;
     const lollyDisplay = Array.isArray(data.lollyDisplay) ? data.lollyDisplay.filter(d => d && (d.stand === 0 || d.stand === 1)).map(d => ({ sellIn: Number(d.sellIn) || 0, color: validColor(d.color), stand: d.stand, kind: 'lolly' })) : [];
+    const pantryLollies = Array.isArray(data.pantryLollies) ? data.pantryLollies.map(validColor) : [];
+    while (pantryLollies.length < pantry.lollipop) pantryLollies.push('colorRed');
+    pantryLollies.length = pantry.lollipop;
     const lolly = { ...base.lolly, ...data.lolly }; lolly.color = lolly.state === 'idle' ? null : validColor(lolly.color);
     return {
       ...base, ...data,
-      inv, bags, lollies, lolly,
+      inv, bags, lollies, lolly, pantry, pantryBags, pantryLollies,
       stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
       owned: { ...base.owned, ...data.owned },
       gumball: Array.isArray(data.gumball) ? [0, 1].map(k => Math.max(0, Math.min(GUMBALL.cap, Math.floor(Number(data.gumball[k]) || 0)))) : [0, 0],

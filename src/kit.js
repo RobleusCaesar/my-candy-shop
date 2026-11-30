@@ -257,7 +257,7 @@ export class Site {
       ball(g, -side * (lw - 0.28), h * 0.46, 0.16, 0.09, 0.09, 0.09, M.gold);
       pivots.push({ g, open: side < 0 ? 1.45 : -1.45 });
     }
-    doors.push({ pivots, ...this.toWorld(x, z), t: 0 });
+    doors.push({ pivots, ...this.toWorld(x, z), t: 0, site: this });
     // A glowing outline of the doorway and an arrow on the floor, for finding the way out from inside.
     const ex = new THREE.Group(); ex.position.set(x, parent.position.y, z); ex.visible = false; this.g.add(ex);
     for (const sx of [-1, 1]) cube(ex, sx * (w / 2 + 0.05), h / 2, 0, 0.14, h, 0.14, EXIT_MAT, false);

@@ -17,7 +17,7 @@ import { makeDog, stepDog, makeLeash, makeRabbit, stepRabbit } from './critters.
 import * as DN from './daynight.js';
 import { buildTown, POIS } from './townsfolk.js';
 import * as Econ from './economy.js';
-import { renderHud, toast, notice, floatCoins, SOUNDS } from './hud.js';
+import { renderHud, toast, notice, floatCoins, SOUNDS, ICONS } from './hud.js';
 
 /*
  * My Candy Shop — Sugarbell Lane (wireframe pass)
@@ -646,7 +646,7 @@ for (const h of decor.homes) {
     when: () => !ownsHome(h),
     prompt() {
       const price = Econ.homePrice(h.name);
-      return state.coins >= price ? { ok: true, text: `Buy ${h.name} for $${price}` } : { ok: false, text: `${h.name} is for sale — $${price} (you have $${state.coins})` };
+      return state.coins >= price ? { ok: true, text: `Buy ${h.name} for $${price}` } : { ok: false, text: `${h.name} is locked — buy it for $${price} (you have $${state.coins})` };
     },
     use() {
       const r = Econ.buyHome(state, h.name); if (!r.ok) return fail(r.reason);
@@ -720,7 +720,7 @@ function openPicker(mode = 'gummy') {
   picked = new Set(mode === 'lolly' ? Econ.colorsCarried(state).slice(0, 1) : Econ.colorsCarried(state));
   pickerOpen = true; picker.hidden = false; renderPicker(); releaseAll();
 }
-function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; }
+function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; pantryPanel.hidden = true; }
 picker.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.color && pickerMode === 'lolly') { picked = new Set([b.dataset.color]); return renderPicker(); }
@@ -1102,7 +1102,7 @@ function spawnCustomer(entry) {
   const inPath = routeFromHome(entry.home);
   ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
   const browse = pickBrowse(entry);
-  const c = { ...ch, entry, home: entry.home, browse, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
+  const c = { ...ch, entry, home: entry.home, browse, inPath, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
   entry.customer = c; customers.push(c); lastSpawn = gameTime;
 }
 function walk(c, dt, speed) {
@@ -1116,7 +1116,22 @@ function walk(c, dt, speed) {
   p.y = THREE.MathUtils.damp(p.y, groundAt(p.x, p.z, p.y), 20, dt);
   return c.path.length === 0;
 }
+// When the candy shop closes, anyone still outside on their way in turns around and heads home.
+function turnAwayAtClosing(c) {
+  if (DN.isOpen(state.clock) || insideCandy(c.root)) return;
+  if (c.kind === 'stroller') {
+    if (c.phase !== 'walk' || !(c.goal === 'SHOP_IN' || String(c.goal).startsWith('SI_'))) return;
+    c.plan = []; c.goal = c.home.node; c.path = town.route(c.at, c.goal);
+    if (!c.path.length) { removeWalker(c); c.gone = true; }
+    return;
+  }
+  if (c.phase !== 'arriving' || !c.inPath) return;
+  const at = c.inPath.indexOf(c.path[0]), next = at < 0 ? c.inPath.length : at; // the route point they're heading to
+  c.entry.customer = null; c.entry = null;
+  c.phase = 'leaving'; c.path = c.inPath.slice(0, Math.max(1, next)).reverse();
+}
 function stepCustomer(c, dt) {
+  turnAwayAtClosing(c);
   if (c.kind === 'stroller') return stepStroller(c, dt);
   if (!walk(c, dt, CUSTOMER_SPEED)) return;
   if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.6; }
@@ -1296,6 +1311,7 @@ function syncVisuals() {
   displayBars.forEach((b, i) => { b.visible = i < state.display.length; });
   syncGummyShelf();
   syncLollyStands();
+  syncPantry();
   hero.hand.visible = state.inv.chocolateBar > 0;
 }
 function changed() { hudDirty = true; Econ.save(state); }
@@ -1777,6 +1793,110 @@ for (const [kind, shop] of Object.entries(decor.shops)) {
 syncShops();
 
 // ---------------------------------------------------------------------------
+// The bakery shelves: put things from your bag away and take them back whenever you like.
+// Press E anywhere near either shelf; a big tap-to-move panel does the rest.
+// ---------------------------------------------------------------------------
+const PANTRY_SHELVES = [-14, 14];
+const pantrySlots = [];
+for (const sx of PANTRY_SHELVES) for (const y of [1.15, 2.05, 0.25, 2.95]) for (const dx of [-2.2, -1.1, 0, 1.1, 2.2]) {
+  const g = new THREE.Group(); g.position.set(sx + dx, 0.3 + y + 0.05, -49.0); candy.g.add(g); pantrySlots.push(g);
+}
+for (const sx of PANTRY_SHELVES) label(candy.g, 'MY BAKERY SHELF', sx, 4.32, -48.55, 3.4, 0.42, '#2f8f8a', '#ffffff');
+const PM = { slab: mat('#5c3423', 0.55), square: mat('#7a4a32', 0.5), sack: mat('#fffaf0', 0.95), tie: mat('#c9b48e'), band: mat('#87b7cf'),
+  box: mat('#fbe7c6', 0.8), boxBand: mat('#f3a6bd', 0.7), cap: mat('#ffffff', 0.5), bow: mat('#e0457d') };
+const pantryMats = {};
+function pantryModel(id, extra) {
+  const g = new THREE.Group();
+  if (id === 'chocolate') {
+    cube(g, 0, 0.1, 0, 0.8, 0.2, 0.5, PM.slab);
+    for (const x of [-0.26, 0, 0.26]) for (const z of [-0.12, 0.12]) cube(g, x, 0.21, z, 0.2, 0.04, 0.18, PM.square, false);
+  } else if (id === 'sugar') {
+    mesh(cylGeo, PM.sack, g, 0, 0.27, 0, 0.52, 0.54, 0.4); ball(g, 0, 0.57, 0, 0.21, 0.11, 0.17, PM.sack);
+    mesh(cylGeo, PM.tie, g, 0, 0.63, 0, 0.09, 0.09, 0.09); cube(g, 0, 0.29, 0.2, 0.33, 0.19, 0.03, PM.band, false);
+  } else if (id === 'gelatin') {
+    cube(g, 0, 0.32, 0, 0.5, 0.64, 0.32, PM.box); cube(g, 0, 0.38, 0, 0.51, 0.2, 0.33, PM.boxBand, false);
+  } else if (id.startsWith('color')) {
+    const m = pantryMats[id] ??= mat(Econ.ITEMS[id].hex, 0.35);
+    mesh(cylGeo, m, g, 0, 0.26, 0, 0.3, 0.52, 0.3); mesh(cylGeo, PM.cap, g, 0, 0.6, 0, 0.12, 0.18, 0.12);
+  } else if (id === 'gumballs') {
+    mesh(boxGeo, bagFilm, g, 0, 0.3, 0, 0.44, 0.6, 0.26, false);
+    for (let k = 0; k < 6; k++) ball(g, -0.1 + (k % 2) * 0.2, 0.11 + Math.floor(k / 2) * 0.16, 0, 0.09, 0.09, 0.09, pantryMats['gb' + k] ??= mat(['#f37c9c', '#ffd166', '#7bd389', '#8fb8ff', '#c98bdb', '#ff9f80'][k], 0.35));
+    cube(g, 0, 0.64, 0, 0.24, 0.07, 0.14, PM.bow);
+  } else if (id === 'chocolateBar') {
+    chocolateBar(g, 0, 0, 0, 0.95); chocolateBar(g, 0, 0.22, 0, 0.9).rotation.y = 0.15;
+  } else if (id === 'gummyBag') {
+    g.add(gummyBagModel(extra ?? ['colorRed'], 0.85));
+  } else if (id === 'lollipop') {
+    const l = makeLolly(extra ?? 'colorRed', 0.62); l.rotation.z = 0.12; g.add(l);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+let pantryShown = '';
+function syncPantry() {
+  const list = [];
+  let bag = 0, lolly = 0;
+  for (const id of Object.keys(Econ.ITEMS)) for (let i = 0; i < state.pantry[id]; i++) {
+    list.push([id, id === 'gummyBag' ? state.pantryBags[bag++] : id === 'lollipop' ? state.pantryLollies[lolly++] : undefined]);
+  }
+  const sig = JSON.stringify(list);
+  if (sig === pantryShown) return;
+  pantryShown = sig;
+  pantrySlots.forEach((slot, i) => {
+    const want = list[i] ? JSON.stringify(list[i]) : '';
+    if (slot.userData.shown === want) return;
+    slot.userData.shown = want;
+    while (slot.children.length) slot.remove(slot.children[0]);
+    if (list[i]) slot.add(pantryModel(...list[i]));
+  });
+}
+const pantryPanel = document.createElement('div'); pantryPanel.className = 'picker'; pantryPanel.hidden = true; document.querySelector('#game').append(pantryPanel);
+function pantryTiles(counts, act) {
+  const ids = Object.keys(Econ.ITEMS).filter(id => counts[id] > 0);
+  if (!ids.length) return `<p class="pantry-empty">${act === 'store' ? 'Your bag is empty.' : 'Nothing on the shelves yet.'}</p>`;
+  return `<div class="pantry-tiles">${ids.map(id => `<button class="pantry-tile" data-${act}="${id}" title="${Econ.ITEMS[id].name}">${ICONS[id]}<span class="count">${counts[id]}</span><span class="name">${Econ.ITEMS[id].plural}</span></button>`).join('')}</div>`;
+}
+function renderPantry() {
+  const kits = Econ.KITS.map(k => {
+    const plan = Econ.kitPlan(state, k);
+    const note = plan.ready ? 'In your bag ✓' : plan.short.length ? `Needs ${plan.short.join(' + ')}` : `Takes ${plan.count}`;
+    return `<button class="pantry-kit" data-kit="${k.id}" ${plan.ready || plan.short.length || plan.count > Econ.spaceLeft(state) ? 'disabled' : ''}>${ICONS[k.icon]}<b>${k.name}</b><small>${note}</small></button>`;
+  }).join('');
+  pantryPanel.innerHTML = `<div class="picker-card pantry-card" role="dialog" aria-label="Bakery shelves">
+    <h2>My bakery shelves</h2>
+    <p>Tap something to move it. Keep ingredients here so you're always ready to make candy.</p>
+    <div class="pantry-cols">
+      <section><h3>🎒 My bag <small>${Econ.carried(state)}/${Econ.RULES.inventoryCap}</small></h3><small class="pantry-hint">Tap to put it on the shelf ➜</small>${pantryTiles(state.inv, 'store')}
+        <button class="pantry-all" data-act="storeAll" ${Econ.carried(state) && Econ.pantryLeft(state) ? '' : 'disabled'}>Put everything away</button></section>
+      <section><h3>🧺 Shelves <small>${Econ.stored(state)}/${Econ.RULES.pantryCap}</small></h3><small class="pantry-hint">⬅ Tap to put it in your bag</small>${pantryTiles(state.pantry, 'take')}
+        <button class="pantry-all" data-act="takeAll" ${Econ.stored(state) && Econ.spaceLeft(state) ? '' : 'disabled'}>Take everything</button></section>
+    </div>
+    <h3 class="pantry-kits-title">Grab what I need to make…</h3>
+    <div class="pantry-kits">${kits}</div>
+    <div class="picker-actions"><button data-act="close" class="primary">Done</button></div></div>`;
+}
+pantryPanel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.act === 'close') return closePicker();
+  let r;
+  if (b.dataset.store) r = Econ.storeItem(state, b.dataset.store);
+  else if (b.dataset.take) r = Econ.takeItem(state, b.dataset.take);
+  else if (b.dataset.act === 'storeAll') r = Econ.storeAll(state);
+  else if (b.dataset.act === 'takeAll') r = Econ.takeAll(state);
+  else if (b.dataset.kit) r = Econ.takeKit(state, Econ.KITS.find(k => k.id === b.dataset.kit));
+  if (!r) return;
+  if (!r.ok) { renderPantry(); return fail(r.reason); }
+  (b.dataset.store || b.dataset.act === 'storeAll' ? SOUNDS.place : SOUNDS.pickup)();
+  changed(); syncPantry(); renderPantry();
+});
+function openPantry() { pickerOpen = true; pantryPanel.hidden = false; renderPantry(); releaseAll(); }
+for (const sx of PANTRY_SHELVES) interactables.push({
+  ...candy.toWorld(sx, -47.9), r: 3.6,
+  prompt() { const n = Econ.stored(state); return { ok: true, text: n ? `My bakery shelves · ${n} thing${n === 1 ? '' : 's'} stored` : 'My bakery shelves · put things away for later' }; },
+  use() { openPantry(); },
+});
+
+// ---------------------------------------------------------------------------
 // The telescope in Maple Manor's front bedroom: zoom in on the town and the hills.
 // ---------------------------------------------------------------------------
 let peering = null, fovBeforeScope = 50;
@@ -2111,9 +2231,19 @@ function moveHero(dt) {
   } else hero.model.scale.lerp(new THREE.Vector3(1, 1, 1), 1 - Math.exp(-12 * dt));
 }
 
+// Locks that keep a building's door shut: closed for the night, for sale, or not bought yet.
+const doorLocks = new Map();
+const addDoorLock = (site, lock) => { if (!doorLocks.has(site)) doorLocks.set(site, []); doorLocks.get(site).push(lock); };
+for (const a of afterHours) addDoorLock(a.site, a.lock);
+for (const h of decor.homes) addDoorLock(h.site, h.lock);
+for (const shop of Object.values(decor.shops)) addDoorLock(shop.site, shop.lock);
+const doorShut = d => doorLocks.get(d.site)?.some(l => !l.off);
+const insideCandy = r => r.position.z < -46.2 && Math.abs(r.position.x) < 20;
 function updateDoors(dt) {
+  const open = DN.isOpen(state.clock);
   for (const d of doors) {
-    const near = [player, clerk.root, ...customers.map(c => c.root)].some(r => r.visible !== false && Math.hypot(r.position.x - d.x, r.position.z - d.z) < 4.5);
+    const who = d.site === candy && !open ? [player, clerk.root, ...customers.map(c => c.root).filter(insideCandy)] : [player, clerk.root, ...customers.map(c => c.root)];
+    const near = !doorShut(d) && who.some(r => r.visible !== false && Math.hypot(r.position.x - d.x, r.position.z - d.z) < 4.5);
     d.t = THREE.MathUtils.damp(d.t, near ? 1 : 0, 7, dt);
     const e = d.t * d.t * (3 - 2 * d.t);
     for (const p of d.pivots) p.g.rotation.y = p.open * e;

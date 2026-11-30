@@ -122,3 +122,28 @@ body.menu-open .action-buttons { display: none; }
 .picker-actions button { padding: 10px 16px; border-radius: 999px; border: 3px solid #f6c3d3; background: #fff; color: #6b2346; font: 600 16px inherit; font-family: inherit; cursor: pointer; }
 .picker-actions .primary { border-color: #fff3f7; color: #fff; background: linear-gradient(180deg, #ff86b2, #e0457d); }
 .picker-actions .primary:disabled { filter: grayscale(.6) opacity(.6); cursor: not-allowed; }
+
+/* Bakery shelves panel */
+.pantry-card { width: min(780px, 94vw); max-height: 92vh; overflow-y: auto; }
+.pantry-card h3 { margin: 0 0 2px; font-size: 18px; color: #2f8f8a; display: flex; justify-content: space-between; align-items: baseline; }
+.pantry-card h3 small { font-size: 14px; color: #8e6b77; }
+.pantry-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pantry-cols section { display: grid; align-content: start; gap: 8px; padding: 12px; border-radius: 18px; background: #eaf7f5; border: 3px solid #bfe6e0; }
+.pantry-hint { color: #8e6b77; font-size: 13px; }
+.pantry-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.pantry-tile { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 4px 6px; border: 3px solid #f6c3d3; border-radius: 16px; background: #fff; cursor: pointer; font-family: inherit; color: #5a2238; transition: transform .08s; }
+.pantry-tile:hover { transform: translateY(-2px); border-color: #e0457d; }
+.pantry-tile:active { transform: scale(.94); }
+.pantry-tile svg { width: 44px; height: 44px; }
+.pantry-tile .count { position: absolute; top: 4px; right: 6px; min-width: 22px; padding: 1px 5px; border-radius: 999px; background: #e0457d; color: #fff; font-weight: 700; font-size: 14px; }
+.pantry-tile .name { font-size: 12px; line-height: 1.1; text-align: center; }
+.pantry-empty { margin: 10px 0 !important; text-align: center; }
+.pantry-all { justify-self: center; padding: 8px 16px; border-radius: 999px; border: 3px solid #bfe6e0; background: #2f8f8a; color: #fff; font: 600 15px inherit; font-family: inherit; cursor: pointer; }
+.pantry-all:disabled, .pantry-kit:disabled { filter: grayscale(.7) opacity(.55); cursor: not-allowed; }
+.pantry-kits-title { margin-top: 14px !important; }
+.pantry-kits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }
+.pantry-kit { display: grid; justify-items: center; gap: 2px; padding: 8px; border: 3px solid #f6c3d3; border-radius: 16px; background: #fff; cursor: pointer; font-family: inherit; color: #5a2238; }
+.pantry-kit:not(:disabled):hover { border-color: #e0457d; }
+.pantry-kit svg { width: 38px; height: 38px; }
+.pantry-kit small { color: #8e6b77; font-size: 12px; }
+@media (max-width: 640px) { .pantry-cols { grid-template-columns: 1fr; } .pantry-kits { grid-template-columns: 1fr; } }

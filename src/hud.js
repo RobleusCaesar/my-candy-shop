@@ -102,4 +102,6 @@ export const SOUNDS = {
   pickup: () => chime([784, 988]),
   place: () => chime([587, 740]),
   sale: () => chime([988, 1319, 1568], 0.08, 'sine'),
+  jump: () => chime([523, 784], 0.05, 'sine'),
+  land: () => chime([330], 0.04, 'sine'),
 };

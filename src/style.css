@@ -67,6 +67,14 @@ canvas { width: 100%; height: 100%; display: block; outline: none; }
 
 .controls { position: absolute; z-index: 2; right: 18px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 10px; color: #6d4a55; background: rgba(255,250,245,.78); font-size: 12px; }
 .controls b { color: #c2456b; }
+/* Jump and Run buttons (also Space and Shift) */
+.action-buttons { position: absolute; z-index: 3; right: 18px; bottom: 58px; display: flex; gap: 10px; }
+.action-buttons button { display: grid; justify-items: center; width: 74px; height: 74px; align-content: center; gap: 1px; border-radius: 50%; border: 3px solid #fff; background: linear-gradient(160deg, #ff8fb6, #e0577f); color: #fff; font: 800 14px Fredoka, sans-serif; box-shadow: 0 6px 16px rgba(97,56,73,.3); cursor: pointer; touch-action: manipulation; user-select: none; }
+.action-buttons button span { font-size: 24px; line-height: 1; }
+.action-buttons button:active { transform: scale(.93); }
+#btn-run { background: linear-gradient(160deg, #9fd8c8, #4d8d82); }
+#btn-run[aria-pressed="true"] { background: linear-gradient(160deg, #ffd166, #f5913e); box-shadow: 0 0 0 4px rgba(255,209,102,.5), 0 6px 16px rgba(97,56,73,.3); }
+body.menu-open .action-buttons { display: none; }
 .controls button { margin-left: 6px; padding: 4px 9px; border: 1px solid #e9c3cf; border-radius: 8px; background: #fff; color: #8e4a60; font: inherit; font-weight: 700; cursor: pointer; }
 .controls button:hover { background: #fdeef2; }
 

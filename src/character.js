@@ -560,10 +560,11 @@ export function setLook(ch, look) {
   if (ch.hand) ch.hand.visible = !!handVisible;
 }
 
-export function animateWalk(ch, moving, dt) {
+// pace > 1 is a jog: quicker, bigger strides.
+export function animateWalk(ch, moving, dt, pace = 1) {
   if (moving) {
-    ch.walkTime += dt * 11;
-    for (const l of ch.limbs) l.rotation.x = Math.sin(ch.walkTime + l.userData.phase) * 0.45;
+    ch.walkTime += dt * 11 * pace;
+    for (const l of ch.limbs) l.rotation.x = Math.sin(ch.walkTime + l.userData.phase) * 0.45 * Math.min(1.5, pace);
     ch.model.position.y = Math.abs(Math.sin(ch.walkTime)) * 0.07;
   } else {
     for (const l of ch.limbs) l.rotation.x = THREE.MathUtils.damp(l.rotation.x, 0, 8, dt);

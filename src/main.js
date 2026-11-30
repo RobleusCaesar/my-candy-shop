@@ -1780,7 +1780,14 @@ const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', 
 const KEY_FALLBACK = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', g: 'KeyG', arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight' };
 const held = new Map(); // code → { last: time of the latest keydown, repeats: auto-repeat seen, seq: press order }
 const codeOf = e => e.code || KEY_FALLBACK[(e.key || '').toLowerCase()] || '';
-const releaseAll = () => held.clear();
+const releaseAll = () => { held.clear(); runKey = false; };
+// Running: hold Shift (or switch on the Run button). Jumping: Space (or the Jump button).
+let runKey = false, runToggle = false, jumpBuffer = 0, heroVy = 0, airborne = false;
+const JUMP_SPEED = 11.5, GRAVITY = 30; // about a 2.2-unit-high hop: clears a counter
+const runBtn = document.querySelector('#btn-run'), jumpBtn = document.querySelector('#btn-jump');
+runBtn.addEventListener('click', () => { runToggle = !runToggle; runBtn.setAttribute('aria-pressed', String(runToggle)); runBtn.blur(); });
+jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); jumpBuffer = 0.15; });
+jumpBtn.addEventListener('click', () => jumpBtn.blur());
 let pressSeq = 0, latestKey = ''; // latestKey: the last key pressed (any key), the only one the keyboard repeats
 // The press order of the newest held key for a direction (0 = not held).
 const dirSeq = name => { let n = 0; for (const [c, h] of held) if (MOVE_KEYS[c] === name && h.seq > n) n = h.seq; return n; };
@@ -1899,6 +1906,8 @@ addEventListener('keydown', e => {
   const code = codeOf(e);
   if (MOVE_KEYS[code] || code === 'Space') e.preventDefault();
   if (!e.repeat) latestKey = code;
+  runKey = e.shiftKey || code === 'ShiftLeft' || code === 'ShiftRight';
+  if (code === 'Space' && !e.repeat) jumpBuffer = 0.15;
   if (MOVE_KEYS[code]) {
     const h = held.get(code);
     held.set(code, { last: performance.now(), repeats: e.repeat || !!h?.repeats, seq: h?.seq ?? ++pressSeq });
@@ -1915,6 +1924,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   held.delete(codeOf(e));
+  runKey = e.shiftKey && e.key !== 'Shift';
   if (['Meta', 'OS', 'Control', 'Alt'].includes(e.key)) releaseAll(); // keyups go missing while these are held
 });
 addEventListener('blur', releaseAll);
@@ -1979,7 +1989,8 @@ function moveHero(dt) {
   // (instead of cancelling out and stopping), so mashing keys always goes somewhere.
   const axis = (neg, pos) => { const a = dirSeq(neg), b = dirSeq(pos); return a || b ? (b > a ? 1 : -1) : 0; };
   let x = axis('left', 'right'), z = axis('up', 'down');
-  const speed = currentRoom ? 5 : 7;
+  const running = runKey || runToggle;
+  const speed = (currentRoom ? 5 : 7) * (running ? 1.6 : 1); // running is a fast jog
   let wx = 0, wz = 0;
   if (x || z) {
     const len = Math.hypot(x, z); x /= len; z /= len;
@@ -1995,8 +2006,20 @@ function moveHero(dt) {
     walkHero(heroVel.x * dt, heroVel.z * dt);
     if (v > 0.6) turnToward(avatar, Math.atan2(heroVel.x, heroVel.z), dt);
   }
-  animateWalk(hero, v > 0.8, dt);
-  player.position.y = THREE.MathUtils.damp(player.position.y, groundAt(player.position.x, player.position.z, player.position.y), 20, dt);
+  animateWalk(hero, v > 0.8 && !airborne, dt, running ? 1.6 : 1);
+  // Jumping and falling: a real hop with gravity; small steps (stairs, curbs) still glide.
+  const p = player.position, ground = groundAt(p.x, p.z, p.y);
+  jumpBuffer = Math.max(0, jumpBuffer - dt);
+  if (jumpBuffer > 0 && !airborne && p.y - ground < 0.2) { heroVy = JUMP_SPEED; airborne = true; jumpBuffer = 0; SOUNDS.jump(); }
+  if (airborne || p.y - ground > 0.6) {
+    airborne = true; heroVy -= GRAVITY * dt; p.y += heroVy * dt;
+    if (p.y <= ground && heroVy <= 0) { p.y = ground; heroVy = 0; airborne = false; hero.model.scale.set(1.08, 0.9, 1.08); }
+  } else p.y = THREE.MathUtils.damp(p.y, ground, 20, dt);
+  if (airborne) { // tuck the legs and throw the arms up
+    hero.limbs[0].rotation.x = -0.9; hero.limbs[1].rotation.x = 0.35;
+    hero.limbs[2].rotation.x = -2.4; hero.limbs[3].rotation.x = -2.6;
+    const st = THREE.MathUtils.clamp(heroVy / JUMP_SPEED, -1, 1) * 0.08; hero.model.scale.set(1 - st * 0.5, 1 + st, 1 - st * 0.5);
+  } else hero.model.scale.lerp(new THREE.Vector3(1, 1, 1), 1 - Math.exp(-12 * dt));
 }
 
 function updateDoors(dt) {

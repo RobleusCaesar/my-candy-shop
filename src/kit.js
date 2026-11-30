@@ -116,7 +116,8 @@ export class Site {
   rect(lx, lz, w, d) { const p = this.toWorld(lx, lz), swap = Math.abs(this.s) > 0.5; return { x: p.x, z: p.z, w: swap ? d : w, d: swap ? w : d }; }
   box(x, y, z, w, h, d, material, { solid = false, parent = this.g, cast = true } = {}) {
     const m = cube(parent, x, y, z, w, h, d, material, cast);
-    if (solid) colliders.push(this.rect(x, z, w, d));
+    // Low things (under ~1.8 high, like counters) only block up to their top, so you can jump over them.
+    if (solid) colliders.push(h <= 1.8 ? { ...this.rect(x, z, w, d), y0: y - h / 2 - 0.3, y1: y + h / 2 } : this.rect(x, z, w, d));
     return m;
   }
   solid(x, z, w, d) { colliders.push(this.rect(x, z, w, d)); }
@@ -251,6 +252,7 @@ export function shelfUnit(site, x, z, len, rot, frame, board, trim) {
 export function counter(site, x, z, w, d, body, top, { kick = null } = {}) {
   site.box(x, 0.3 + (SCALE.counter - 0.1) / 2, z, w, SCALE.counter - 0.1, d, body, { solid: true });
   site.box(x, 0.3 + SCALE.counter - 0.05, z, w + 0.14, 0.1, d + 0.14, top);
+  raised.push({ ...site.rect(x, z, w + 0.14, d + 0.14), y: 0.3 + SCALE.counter }); // land on top after a jump
   if (kick) site.box(x, 0.38, z, w - 0.1, 0.16, d + 0.02, kick, { cast: false });
 }
 export function table(site, x, z, w, d, legs, top) {

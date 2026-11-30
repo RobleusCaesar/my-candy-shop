@@ -625,7 +625,22 @@ for (const c of colliders) { const l = new THREE.LineSegments(edgeGeo, edgeMat);
 // ---------------------------------------------------------------------------
 // Movement, camera, doors and rooms
 // ---------------------------------------------------------------------------
-const keys = new Set();
+// Movement keys are tracked by physical key (e.code), not by the character typed (e.key).
+// Holding Option/Alt on a Mac (W types "∑") or some keyboard layouts change e.key between
+// press and release, so the release never matched and the hero kept walking on its own.
+// Releases can also go missing entirely (⌘ held on a Mac, a right-click menu, the window or
+// tab losing focus), so those clear every key, and a held key whose auto-repeat stops
+// arriving is treated as released.
+const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+const KEY_FALLBACK = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', g: 'KeyG', arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight' };
+const held = new Map(); // code → { last: time of the latest keydown, repeats: auto-repeat seen }
+const codeOf = e => e.code || KEY_FALLBACK[(e.key || '').toLowerCase()] || '';
+const releaseAll = () => held.clear();
+const heldDir = name => { for (const c of held.keys()) if (MOVE_KEYS[c] === name) return true; return false; };
+function pruneStaleKeys() {
+  const now = performance.now();
+  for (const [c, h] of held) if (h.repeats && now - h.last > 1000) held.delete(c);
+}
 let camYaw = 0, dragging = false, lastX = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
 const BOUNDS = { minX: -57, maxX: 57, minZ: -104, maxZ: 69 }; // festival barricades, creek and orchard fences mark these
@@ -701,13 +716,20 @@ function setRoom(room) {
 
 addEventListener('keydown', e => {
   if (menus.active) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-  const k = e.key.toLowerCase(); keys.add(k);
-  if (k === 'g') debug.visible = !debug.visible;
-  if (k === 'e' && !e.repeat) interact();
+  const code = codeOf(e);
+  if (MOVE_KEYS[code] || code === 'Space') e.preventDefault();
+  if (MOVE_KEYS[code]) held.set(code, { last: performance.now(), repeats: e.repeat || !!held.get(code)?.repeats });
+  if (e.repeat) return;
+  if (code === 'KeyG') debug.visible = !debug.visible;
+  if (code === 'KeyE') interact();
 });
-addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', e => {
+  held.delete(codeOf(e));
+  if (['Meta', 'OS', 'Control', 'Alt'].includes(e.key)) releaseAll(); // keyups go missing while these are held
+});
+addEventListener('blur', releaseAll);
+addEventListener('contextmenu', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 renderer.domElement.addEventListener('pointerdown', e => { if (menus.active) return; dragging = true; lastX = e.clientX; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
 renderer.domElement.addEventListener('pointermove', e => { if (dragging) { camYaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
@@ -716,10 +738,11 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 function moveHero(dt) {
   let x = 0, z = 0;
-  if (keys.has('w') || keys.has('arrowup')) z -= 1;
-  if (keys.has('s') || keys.has('arrowdown')) z += 1;
-  if (keys.has('a') || keys.has('arrowleft')) x -= 1;
-  if (keys.has('d') || keys.has('arrowright')) x += 1;
+  pruneStaleKeys();
+  if (heldDir('up')) z -= 1;
+  if (heldDir('down')) z += 1;
+  if (heldDir('left')) x -= 1;
+  if (heldDir('right')) x += 1;
   const speed = currentRoom ? 5 : 7;
   if (x || z) {
     const len = Math.hypot(x, z); x /= len; z /= len;
@@ -748,7 +771,7 @@ const clock = new THREE.Clock();
 const shopFocus = new THREE.Vector3(0, 0, -36);
 function frame(dt) {
   if (menus.active) { // the world holds still behind the menus
-    keys.clear(); dragging = false;
+    releaseAll(); dragging = false;
     setRoom(null); updateDoors(dt); animateMachine(0);
     sun.position.copy(shopFocus).add(sunOffset); sun.target.position.copy(shopFocus);
     if (!menus.update(dt)) updateCamera(dt);

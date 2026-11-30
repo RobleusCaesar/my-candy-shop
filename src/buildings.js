@@ -4,6 +4,7 @@ import {
   inst, brickMaterial, stripeMaterial, sidingMaterial, plankMaterial, tileMaterial, flower, PALETTES,
 } from './kit.js';
 import { board, D, HOUSE, WINDOW_GLOW, bushAt } from './decor.js';
+import { doormat } from './kit.js';
 
 /*
  * The bigger buildings you can walk all through:
@@ -152,7 +153,7 @@ export function mapleManor({ x, z, name }) {
   s.wallAt('x', -8, 3, hw, FL1, gh, 0.2, paperB, [], g);
   // Stairs up the middle, from the hall toward the back.
   s.stairs(1.5, -3.0, -11.8, 2.4, FL1, FL2, W.stair, W.rail, g);
-  rug(g, -1.3, -1.6, FL1, 2.2, 2.6, '#c98bdb');
+  doormat(s, 0, -1.2, FL1, 2.4, 1.1, 'leaves');
   // Coat rack and a little hall table by the door.
   mesh(cylGeo, W.darkWood, g, -2.4, FL1 + 1.6, -0.8, 0.12, 3.2, 0.12); for (let k = 0; k < 4; k++) ball(g, -2.4 + Math.cos(k * 1.6) * 0.2, FL1 + 3.1, -0.8 + Math.sin(k * 1.6) * 0.2, 0.08, 0.08, 0.08, W.brass);
   s.solidAt(-2.4, -0.8, 0.5, 0.5, FL1 - 0.3, FL1 + 3);
@@ -398,7 +399,8 @@ export function cityHall({ x, z }) {
   s.stairs(0, -6, -16, 3.6, FL1, FL2, mat('#c9a47c', 0.7), trim, g);
   for (let i = 0; i < 10; i++) cube(g, 0, FL1 + 0.02 + i * 0.001, -6.3 - i * 1.0, 1.6, 0.02, 0.9, mat('#c95367', 0.9), false); // runner
   // Lobby: a big rug with the town flower, benches, plants, an information desk at the back.
-  rug(g, 0, -2.8, FL1, 8, 4.6, '#e87991', '#fff3e4');
+  rug(g, 0, -3.6, FL1, 8, 4.0, '#e87991', '#fff3e4');
+  doormat(s, 0, -0.9, FL1, 4.2, 1.2, 'red');
   ball(g, 0, FL1 + 0.04, -2.8, 1.0, 0.01, 1.0, mat('#ffffff', 0.9));
   for (const sx of [-1, 1]) {
     cube(g, sx * 4.3, FL1 + 0.5, -10, 0.9, 0.12, 3.0, W.oak, false); cube(g, sx * 4.7, FL1 + 0.95, -10, 0.12, 0.8, 3.0, W.oak, false);

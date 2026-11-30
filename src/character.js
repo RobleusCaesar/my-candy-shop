@@ -408,9 +408,22 @@ function buildAccessory(head, look) {
 // ---------------------------------------------------------------------------
 // Costumes: built over the normal body, leaving the face showing.
 // ---------------------------------------------------------------------------
-const hoodBack = new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.95, Math.PI * 1.1, 0, Math.PI * 0.85);
+const hoodBack = new THREE.SphereGeometry(1, 40, 26, Math.PI * 0.95, Math.PI * 1.1, 0, Math.PI * 0.85);
+const hoodGeo = hoodBack;
+// Banana suit skin: yellow with faint ridges and a few freckles.
+let bananaMat = null;
+function bananaSkin() {
+  if (bananaMat) return bananaMat;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#e9c24a'); g.addColorStop(0.15, '#f8d855'); g.addColorStop(0.85, '#f8d855'); g.addColorStop(1, '#d9b23a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 512);
+  ctx.fillStyle = 'rgba(200,150,30,.35)'; for (let i = 0; i < 5; i++) ctx.fillRect(i * 51.2 + 22, 0, 7, 512);
+  ctx.fillStyle = 'rgba(120,80,30,.4)'; for (let i = 0; i < 30; i++) { ctx.beginPath(); ctx.ellipse((i * 83) % 256, (i * 151) % 512, 3 + (i % 3), 2, 0.5, 0, Math.PI * 2); ctx.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (bananaMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
+}
 // Banana suit: a tall shell open at the front (phi 0.75π..2.25π wraps the sides and back).
-const bananaShell = new THREE.SphereGeometry(1, 28, 18, Math.PI * 0.72, Math.PI * 1.56, 0, Math.PI);
 // The candy mascot's suit: a shiny wrapped sweet with a candy swirl.
 let swirlMat = null;
 function candySwirl() {
@@ -446,55 +459,97 @@ function buildCostume(model, head, kind) {
       break;
     }
     case 'bunny': {
-      const fur = m('#f1eef0', 0.95), pink = m('#f6a9bd', 0.8);
-      mesh(capsuleGeo, fur, model, 0, 1.25, -0.02, 0.86, 0.7, 0.68);
-      ball(model, 0, 1.25, 0.3, 0.36, 0.42, 0.06, m('#ffffff', 0.95));
-      mesh(hoodBack, fur, model, 0, H + 0.02, -0.02, 0.92, 0.9, 0.86);
-      for (const sx of [-1, 1]) {
-        const ear = mesh(capsuleGeo, fur, model, sx * 0.3, H + 1.02, -0.12, 0.26, 0.55, 0.14); ear.rotation.z = -sx * 0.18;
-        const inner = mesh(capsuleGeo, pink, model, sx * 0.31, H + 1.02, -0.05, 0.15, 0.45, 0.06); inner.rotation.z = -sx * 0.18;
+      const fur = m('#f7f3f5', 0.9), pink = m('#f6a9bd', 0.7), white = m('#ffffff', 0.95);
+      sph(model, 0, 1.36, -0.02, 0.54, 0.64, 0.47, fur);                         // plump, fuzzy suit
+      sph(model, 0, 1.3, 0.24, 0.34, 0.46, 0.24, white);                          // belly patch
+      mesh(hoodGeo, fur, model, 0, H + 0.02, -0.03, 0.93, 0.91, 0.87);            // hood
+      add(cached('faceRim', () => new THREE.TorusGeometry(0.62, 0.075, 12, 48)), fur, model, 0, H - 0.03, 0.34, 1, 1.05, 1);
+      for (const sx of [-1, 1]) {                                                // tall soft ears with pink insides
+        const ear = [V(sx * 0.24, H + 0.55, -0.12), V(sx * 0.3, H + 1.0, -0.14), V(sx * 0.36, H + 1.45, -0.1), V(sx * 0.4, H + 1.62, -0.06)];
+        add(cached(`bunEar${sx}`, () => sweep(ear, { r0: 0.17, r1: 0.05, flat: 0.42, swell: 0.3, segs: 18, radial: 14, hint: V(0, 0, 1) })), fur, model);
+        add(cached(`bunEarIn${sx}`, () => sweep(ear.map(p => V(p.x, p.y, p.z + 0.05)), { r0: 0.1, r1: 0.03, flat: 0.25, swell: 0.3, segs: 18, radial: 12, hint: V(0, 0, 1) })), pink, model);
+        sph(model, sx * 0.42, 0.06, 0.12, 0.17, 0.1, 0.24, white);                // fluffy slipper toes
       }
-      ball(model, 0, 1.0, -0.48, 0.22, 0.22, 0.22, m('#ffffff', 0.95));
-      ball(model, 0, H - 0.1, 0.69, 0.07, 0.05, 0.04, pink);
+      sph(model, 0, 0.98, -0.48, 0.24, 0.24, 0.24, white);                       // pom-pom tail
+      sph(model, 0, H - 0.09, 0.67, 0.07, 0.05, 0.04, pink);                       // nose
       break;
     }
     case 'banana': {
-      const peel = m('#f6d04d', 0.7), tip = m('#6b4a2a', 0.8);
-      const body = mesh(bananaShell, peel, model, 0.05, 2.1, -0.08, 1.0, 1.95, 0.92); body.rotation.z = 0.12;
-      mesh(capsuleGeo, peel, model, 0, 1.3, 0.02, 0.9, 0.62, 0.7);
-      for (const sx of [-1, 1]) { const ridge = mesh(capsuleGeo, m('#e8bd3a', 0.7), model, sx * 0.88, 2.1, -0.05, 0.08, 1.5, 0.08); ridge.rotation.z = 0.12; }
-      const stem = mesh(cylGeo, tip, model, -0.38, 4.12, -0.08, 0.2, 0.42, 0.2); stem.rotation.z = 0.45;
-      ball(model, -0.47, 4.32, -0.08, 0.12, 0.08, 0.12, tip);
+      const skin = bananaSkin(), tip = m('#5a3e22', 0.8), rim = m('#e2b53a', 0.5);
+      // One tall curved banana wrapped round the wearer, with the face peeking out of the front.
+      add(cached('bananaBody', () => sweep([V(0.04, 0.72, -0.05), V(0.02, 1.5, -0.08), V(0, 2.4, -0.3), V(-0.12, 3.25, -0.32), V(-0.34, 3.95, -0.2), V(-0.5, 4.3, -0.05)],
+        { r0: 0.6, r1: 0.11, flat: 1, swell: 0.6, ease: 2, segs: 44, radial: 30, hint: V(0, 0, 1) })), skin, model);
+      sph(model, 0.04, 0.72, -0.05, 0.6, 0.24, 0.6, skin);                        // rounded bottom
+      add(cached('bananaStem', () => sweep([V(-0.5, 4.28, -0.05), V(-0.58, 4.48, 0.0), V(-0.64, 4.62, 0.04)], { r0: 0.11, r1: 0.08, flat: 1, segs: 6, radial: 10 })), tip, model);
+      sph(model, 0.04, 0.5, -0.05, 0.12, 0.07, 0.12, tip);
+      add(cached('bananaRim', () => new THREE.TorusGeometry(0.6, 0.07, 12, 48)), rim, model, 0, H - 0.04, 0.44, 1, 1.06, 1);
       break;
     }
     case 'dino': {
-      const scale = m('#6cc46a', 0.75), belly = m('#f6e3a1', 0.8), spike = m('#f5913e', 0.6);
-      mesh(capsuleGeo, scale, model, 0, 1.25, -0.02, 0.86, 0.7, 0.68);
-      ball(model, 0, 1.2, 0.3, 0.36, 0.45, 0.06, belly);
-      mesh(hoodBack, scale, model, 0, H + 0.04, -0.02, 0.92, 0.9, 0.86);
-      const snout = ball(model, 0, H + 0.52, 0.42, 0.42, 0.22, 0.3, scale); snout.rotation.x = -0.3;
-      for (const sx of [-1, 1]) { ball(model, sx * 0.18, H + 0.64, 0.55, 0.08, 0.08, 0.06, m('#ffffff')); ball(model, sx * 0.18, H + 0.64, 0.6, 0.04, 0.04, 0.03, m('#2a1e1c')); }
-      for (let i = 0; i < 6; i++) {
-        const a = -0.2 + i * 0.32, y = H + 0.72 * Math.cos(a) - 0.1 - i * 0.18, z = -0.52 - 0.25 * Math.sin(a) - i * 0.02;
-        mesh(coneGeo, spike, model, 0, Math.max(1.0, y), z, 0.12, 0.28, 0.12).rotation.x = -0.8 - i * 0.12;
+      const scale = m('#6cc46a', 0.55), belly = m('#f6e3a1', 0.7), spike = m('#f5913e', 0.45), white = m('#ffffff', 0.4), black = m('#1e1a18', 0.3);
+      sph(model, 0, 1.36, -0.03, 0.56, 0.66, 0.5, scale);
+      sph(model, 0, 1.3, 0.25, 0.36, 0.48, 0.24, belly);
+      for (let i = 0; i < 4; i++) cube(model, 0, 1.0 + i * 0.22, 0.47 - Math.abs(i - 1.5) * 0.03, 0.5, 0.02, 0.04, m('#e2cf86', 0.7), false); // belly ridges
+      mesh(hoodGeo, scale, model, 0, H + 0.03, -0.03, 0.94, 0.92, 0.88);
+      // The dino's head sits on top like a hat: eyes, nostrils and a row of friendly teeth.
+      sph(model, 0, H + 0.52, 0.16, 0.64, 0.32, 0.62, scale);
+      sph(model, 0, H + 0.44, 0.62, 0.46, 0.21, 0.3, scale);
+      for (const sx of [-1, 1]) {
+        sph(model, sx * 0.3, H + 0.76, 0.4, 0.14, 0.15, 0.12, white); sph(model, sx * 0.3, H + 0.78, 0.5, 0.06, 0.08, 0.04, black);
+        sph(model, sx * 0.12, H + 0.6, 0.86, 0.03, 0.025, 0.03, black);
       }
-      for (let i = 0; i < 4; i++) ball(model, 0, 0.95 - i * 0.12, -0.55 - i * 0.32, 0.28 - i * 0.05, 0.24 - i * 0.04, 0.3, scale);
+      for (let i = 0; i < 7; i++) { const a = -0.75 + i * 0.25; const t = add(coneGeo, white, model, Math.sin(a) * 0.5, H + 0.22, 0.48 + Math.cos(a) * 0.3, 0.06, 0.13, 0.06); t.rotation.x = Math.PI; }
+      // Spikes down the back and along a long tail.
+      const spikeAt = (y, z, ny, nz, s) => { const c = add(coneGeo, spike, model, 0, y, z, 0.13 * s, 0.32 * s, 0.13 * s); c.rotation.x = Math.atan2(nz, ny); };
+      for (let i = 0; i < 5; i++) { const ph = 0.25 + i * 0.3; spikeAt(H + 0.86 * Math.cos(ph), -0.03 - 0.84 * Math.sin(ph), Math.cos(ph), -Math.sin(ph), 1.1 - i * 0.08); }
+      for (let i = 0; i < 4; i++) { const ps = 0.9 + i * 0.3; spikeAt(1.36 + 0.66 * Math.cos(ps), -0.03 - 0.52 * Math.sin(ps), Math.cos(ps), -Math.sin(ps), 0.85 - i * 0.08); }
+      const tail = [V(0, 1.05, -0.42), V(0, 0.82, -0.95), V(0.08, 0.55, -1.45), V(0.22, 0.38, -1.9)];
+      add(cached('dinoTail', () => sweep(tail, { r0: 0.34, r1: 0.04, flat: 1, segs: 22, radial: 18, ease: 0.9 })), scale, model);
+      for (let i = 1; i < 4; i++) { const t = i / 4, p = new THREE.CatmullRomCurve3(tail).getPoint(t); spikeAt(p.y + 0.3 * (1 - t) + 0.05, p.z, 0.9, -0.3, 0.6 - t * 0.3); }
       break;
     }
     case 'hotdog': {
-      const bun = m('#e2a55e', 0.85), sausage = m('#c4513a', 0.6), mustard = m('#f6d04d', 0.6);
-      for (const sx of [-1, 1]) mesh(capsuleGeo, bun, model, sx * 0.64, 1.9, -0.05, 0.42, 1.25, 0.62);
-      mesh(capsuleGeo, sausage, model, 0, 2.05, -0.44, 0.62, 1.35, 0.4);
-      for (let i = 0; i < 7; i++) { const zig = cube(model, (i % 2 ? 0.08 : -0.08), 3.47 - i * 0.1, -0.22, 0.32, 0.06, 0.06, mustard, false); zig.rotation.z = i % 2 ? 0.6 : -0.6; }
+      const bun = m('#d9934a', 0.7), crumb = m('#f6d9a8', 0.9), sausage = m('#c4513a', 0.35), mustard = m('#f6d04d', 0.35), ketchup = m('#d9343a', 0.35);
+      for (const sx of [-1, 1]) {                                                // two soft bun halves
+        sph(model, sx * 0.84, 2.02, -0.2, 0.4, 1.32, 0.66, bun);
+        sph(model, sx * 0.55, 2.02, -0.2, 0.1, 1.2, 0.56, crumb);
+        sph(model, sx * 0.95, 2.4, 0.18, 0.12, 0.5, 0.2, m('#e9b06a', 0.6));      // a toasty highlight
+      }
+      // The sausage arches up behind the head and over the top.
+      const path = [V(0, 0.8, -0.55), V(0, 2.0, -0.66), V(0, 3.15, -0.5), V(0, 3.62, -0.02)];
+      add(cached('sausage', () => sweep(path, { r0: 0.34, r1: 0.31, flat: 1, segs: 30, radial: 22, ease: 1 })), sausage, model);
+      sph(model, 0, 3.62, -0.02, 0.32, 0.32, 0.32, sausage); sph(model, 0, 0.8, -0.55, 0.34, 0.34, 0.34, sausage);
+      // A wiggly line of mustard and one of ketchup along the sausage.
+      const curve = new THREE.CatmullRomCurve3(path), head = V(0, H, 0);
+      const squiggle = (off, side) => {
+        const pts = [];
+        for (let i = 0; i <= 14; i++) {
+          const t = 0.38 + i * 0.043, p = curve.getPoint(t), T = curve.getTangent(t), N = new THREE.Vector3().crossVectors(T, V(1, 0, 0)).normalize();
+          if (N.dot(p.clone().sub(head)) < 0) N.negate();
+          pts.push(p.clone().addScaledVector(N, 0.31).add(V((i % 2 ? 1 : -1) * 0.15 + side, 0, 0)));
+        }
+        return sweep(pts, { r0: 0.055, r1: 0.05, flat: 1, segs: 60, radial: 8, ease: 1 });
+      };
+      add(cached('mustard', () => squiggle(0, 0.06)), mustard, model);
+      add(cached('ketchup', () => squiggle(0, -0.12)), ketchup, model);
       break;
     }
     default:
   }
 }
 
+// What someone in each costume wears on their arms and legs.
+const COSTUME_OUTFIT = {
+  bunny: { top: '#f7f3f5', bottomsColor: '#f7f3f5', shoes: '#ffffff' },
+  banana: { top: '#f8d855', bottomsColor: '#f8d855', shoes: '#5a3e22', shoeStyle: 'boots' },
+  dino: { top: '#6cc46a', bottomsColor: '#6cc46a', shoes: '#4fa04e', shoeStyle: 'boots' },
+  hotdog: { top: '#d9934a', bottomsColor: '#c4513a', shoes: '#f6d04d' },
+  candy: { top: '#ff9ec0', bottomsColor: '#fff6fa', shoes: '#ff5f97' },
+};
 /** Build a character into `model` (cleared first). Returns { limbs, hand, head }. */
 export function buildCharacter(model, look) {
   look = sanitizeLook(look);
+  if (look.costume !== 'none') look = { ...look, topStyle: 'hoodie', bottoms: 'leggings', shoeStyle: 'sneakers', apron: 'none', accessory: 'none', ...COSTUME_OUTFIT[look.costume] };
   while (model.children.length) model.remove(model.children[0]);
   const limbs = [];
   buildLegs(model, look, limbs);
@@ -505,7 +560,7 @@ export function buildCharacter(model, look) {
   const face = add(faceGeo, faceMaterial(look), head); face.castShadow = false; face.renderOrder = 1;
   for (const sx of [-1, 1]) sph(head, sx * 0.67, -0.04, 0.0, 0.09, 0.13, 0.075, m(look.skin, 0.6)); // ears
   const costume = look.costume && look.costume !== 'none';
-  if (!costume || look.costume === 'banana') buildHair(head, look);
+  if (!costume) buildHair(head, look);
   if (costume) buildCostume(model, head, look.costume);
   else buildAccessory(head, look);
   // Merge static parts per material: ~100 meshes become a few dozen draw calls per character.

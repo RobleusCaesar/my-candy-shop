@@ -97,6 +97,49 @@ export const rooms = [];       // interiors: when the hero is inside, that build
 export const doors = [];       // automatic doors
 export const wallMeshes = [];  // used to keep the camera from clipping through walls
 export const seats = [];       // benches you can sit on: {x, z, rot, y} (you face local +z)
+export const exits = [];       // glowing door outlines shown from inside a building: {site, group, arrow, inside}
+// The way out, shown when you're inside and the front wall is hidden.
+export const EXIT_MAT = new THREE.MeshBasicMaterial({ color: '#ff6fa3', transparent: true, opacity: 0.85, depthWrite: false });
+const ARROW_GEO = (() => { const s = new THREE.Shape(); s.moveTo(-0.28, -0.55); s.lineTo(0.28, -0.55); s.lineTo(0.28, 0.05); s.lineTo(0.62, 0.05); s.lineTo(0, 0.75); s.lineTo(-0.62, 0.05); s.lineTo(-0.28, 0.05); s.closePath(); const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI); return g; })();
+
+// Welcome mats: each building gets its own design. Drawn on a canvas; reads as you come in.
+const MAT_STYLES = {
+  coir: { bg: '#c99a5e', border: '#7a5a3a', text: 'WELCOME', fg: '#5a3a24' },
+  hearts: { bg: '#f6b7c8', border: '#e0577f', text: 'HOME SWEET HOME', fg: '#ffffff', deco: 'hearts' },
+  stripes: { bg: '#bfe6d9', stripes: '#7cc4a4', text: 'HELLO!', fg: '#31685f' },
+  paws: { bg: '#e8d6bd', border: '#a0673f', text: 'WIPE YOUR PAWS', fg: '#6b4a2a', deco: 'paws' },
+  rainbow: { bg: '#fff3e4', border: '#c98bdb', text: 'HI THERE!', fg: '#c2456b', deco: 'rainbow' },
+  leaves: { bg: '#7aa85a', border: '#4d7a3a', text: 'MAPLE MANOR', fg: '#fff8ec', deco: 'leaves' },
+  spice: { bg: '#31685f', border: '#dda951', text: 'FINE BAKING', fg: '#fff1d2', deco: 'dots' },
+  red: { bg: '#b8323a', border: '#e8c25a', text: 'WELCOME TO SUGARBELL', fg: '#ffe7a8' },
+};
+const matMats = {};
+function matMaterial(style) {
+  if (matMats[style]) return matMats[style];
+  const st = MAT_STYLES[style] ?? MAT_STYLES.coir, c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = st.bg; ctx.fillRect(0, 0, 512, 256);
+  if (st.stripes) { ctx.fillStyle = st.stripes; for (let x = 0; x < 512; x += 64) ctx.fillRect(x, 0, 30, 256); }
+  if (st.deco === 'rainbow') ['#e8455a', '#f5913e', '#f6d04d', '#5cc46a', '#5b9bd5', '#9b6bd1'].forEach((col, i) => { ctx.strokeStyle = col; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(256, 250, 210 - i * 13, Math.PI, 0); ctx.stroke(); });
+  const draw = (f, n) => { for (let i = 0; i < n; i++) f(40 + (i % 2 ? 432 : 0), 50 + Math.floor(i / 2) * 75); };
+  if (st.deco === 'hearts') { ctx.fillStyle = '#e0577f'; draw((x, y) => { ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.bezierCurveTo(x - 22, y - 8, x - 8, y - 22, x, y - 8); ctx.bezierCurveTo(x + 8, y - 22, x + 22, y - 8, x, y + 12); ctx.fill(); }, 6); }
+  if (st.deco === 'paws') { ctx.fillStyle = '#a0673f'; draw((x, y) => { ctx.beginPath(); ctx.ellipse(x, y + 6, 12, 10, 0, 0, Math.PI * 2); ctx.fill(); for (const [dx, dy] of [[-12, -10], [-4, -16], [4, -16], [12, -10]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, 5, 0, Math.PI * 2); ctx.fill(); } }, 6); }
+  if (st.deco === 'leaves') { ctx.fillStyle = '#c9773a'; draw((x, y) => { ctx.beginPath(); ctx.ellipse(x, y, 16, 9, 0.6, 0, Math.PI * 2); ctx.fill(); }, 6); }
+  if (st.deco === 'dots') { ctx.fillStyle = '#dda951'; for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.arc(20 + (i * 53) % 472, 20 + (i * 37) % 216, 4, 0, Math.PI * 2); ctx.fill(); } }
+  if (st.border) { ctx.strokeStyle = st.border; ctx.lineWidth = 18; ctx.strokeRect(14, 14, 484, 228); }
+  ctx.fillStyle = st.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let size = 78; ctx.font = `900 ${size}px Fredoka, Arial`;
+  while (ctx.measureText(st.text).width > 400) { size -= 4; ctx.font = `900 ${size}px Fredoka, Arial`; }
+  ctx.fillText(st.text, 256, st.deco === 'rainbow' ? 170 : 132);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (matMats[style] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }));
+}
+export function doormat(site, x, z, y, w, d, style) {
+  cube(site.g, x, y + 0.015, z, w + 0.06, 0.03, d + 0.06, M.dark ?? mat('#4c5150'), false);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), matMaterial(style));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.035, z); m.receiveShadow = true; site.g.add(m);
+  return m;
+}
 
 export const block = (x, z, w, d) => colliders.push({ x, z, w, d });
 export function slab(x, z, w, d, top, material) { // world-space raised surface (sidewalks, paths)
@@ -215,6 +258,13 @@ export class Site {
       pivots.push({ g, open: side < 0 ? 1.45 : -1.45 });
     }
     doors.push({ pivots, ...this.toWorld(x, z), t: 0 });
+    // A glowing outline of the doorway and an arrow on the floor, for finding the way out from inside.
+    const ex = new THREE.Group(); ex.position.set(x, parent.position.y, z); ex.visible = false; this.g.add(ex);
+    for (const sx of [-1, 1]) cube(ex, sx * (w / 2 + 0.05), h / 2, 0, 0.14, h, 0.14, EXIT_MAT, false);
+    cube(ex, 0, h + 0.05, 0, w + 0.24, 0.14, 0.14, EXIT_MAT, false);
+    label(ex, 'WAY OUT', 0, h + 0.55, 0, 1.8, 0.5, '#ff6fa3', '#ffffff', 900).rotation.y = Math.PI;
+    const arrow = new THREE.Mesh(ARROW_GEO, EXIT_MAT); arrow.position.set(0, 0.6, -1.6); arrow.scale.setScalar(1.3); ex.add(arrow);
+    exits.push({ site: this, group: ex, arrow, inside: this.toWorld(x, z - 1.6) });
   }
 }
 

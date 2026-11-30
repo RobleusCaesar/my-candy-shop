@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mapleManor, cityHall, boardedUp, lockDoor } from './buildings.js';
+import { doormat } from './kit.js';
 import {
   SW, mat, M, boxGeo, sphereGeo, cylGeo, coneGeo, domeGeo, lowSphere, midSphere, lowCyl, lowCone, mesh, cube, ball, label, paver, rand,
   world, colliders, raised, block, slab, Site, gableRoof, awning, lantern, flower, PALETTES, tree, bush, bench, lamp,
@@ -510,7 +511,7 @@ export const HOUSE = {
 // A walk-in cottage: porch, front door, living room, kitchen corner and a bed.
 // Local frame: front wall at z = 0, interior x in [-w/2, w/2], z in [-d, 0], floor 0.55 high.
 // `mirror` flips the layout left-to-right; `extra` adds one piece of furniture of its own.
-function cottage({ x, z, rot, w = 10, d = 10, h = 5.2, color, roof, accent, name, mirror = false, extra = 'books' }) {
+function cottage({ x, z, rot, w = 10, d = 10, h = 5.2, color, roof, accent, name, mirror = false, extra = 'books', mat: matStyle = 'coir' }) {
   const s = new Site(x, z, rot);
   const FL = 0.55, hw = w / 2 - 0.25, back = -d + 0.25, X = v => (mirror ? -v : v);
   const siding = sidingMaterial(color, w, h);
@@ -542,6 +543,7 @@ function cottage({ x, z, rot, w = 10, d = 10, h = 5.2, color, roof, accent, name
   // ---- Inside ----
   s.floor(0, -d / 2, w - 0.3, d - 0.3, FL, plankMaterial('#c9a47c', w, d));
   s.room(name, 0, -d / 2, w - 0.6, d - 0.6);
+  doormat(s, 0, -1.2, FL, 2.4, 1.1, matStyle);
   const paper = stripeMaterial('#fff8ef', pick(['#fde4ea', '#e4f1ea', '#e7ecfb', '#fff1cf']), '#f1d6c0', d, h - FL);
   for (const sx of [-1, 1]) cube(s.g, sx * (w / 2 - 0.17), FL + (h - FL) / 2, -d / 2, 0.02, h - FL, d - 0.35, paper, false);
   cube(s.g, 0, FL + (h - FL) / 2, -d + 0.17, w - 0.35, h - FL, 0.02, paper, false);
@@ -1029,10 +1031,10 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   const manor = mapleManor({ x: -43, z: -7.5, name: 'Maple Manor' });
   homes.push({ ...manor, side: -1, south: false, big: true });
   for (const h of [
-    { x: 40, z: -7.5, rot: 0, w: 11, color: '#f3c9d3', roof: mat('#8a5d6b'), accent: mat('#3f5f7a'), name: '6 Maple Street', extra: 'books' },
-    { x: 52, z: -7.5, rot: 0, w: 10.5, color: '#d8ecd0', roof: mat('#6c7d6a'), accent: mat('#c9773a'), name: '8 Maple Street', mirror: true, extra: 'armchair' },
-    { x: -36, z: 31.5, rot: Math.PI, w: 11.5, color: '#e8d7f1', roof: mat('#6f6a8f'), accent: mat('#e87991'), name: '4 Maple Street', extra: 'toys' },
-    { x: -50, z: 31.5, rot: Math.PI, w: 11, color: '#fde8c8', roof: mat('#a96d59'), accent: mat('#4d8d82'), name: '2 Maple Street', mirror: true, extra: 'desk' },
+    { x: 40, z: -7.5, rot: 0, w: 11, color: '#f3c9d3', roof: mat('#8a5d6b'), accent: mat('#3f5f7a'), name: '6 Maple Street', extra: 'books', mat: 'hearts' },
+    { x: 52, z: -7.5, rot: 0, w: 10.5, color: '#d8ecd0', roof: mat('#6c7d6a'), accent: mat('#c9773a'), name: '8 Maple Street', mirror: true, extra: 'armchair', mat: 'paws' },
+    { x: -36, z: 31.5, rot: Math.PI, w: 11.5, color: '#e8d7f1', roof: mat('#6f6a8f'), accent: mat('#e87991'), name: '4 Maple Street', extra: 'toys', mat: 'rainbow' },
+    { x: -50, z: 31.5, rot: Math.PI, w: 11, color: '#fde8c8', roof: mat('#a96d59'), accent: mat('#4d8d82'), name: '2 Maple Street', mirror: true, extra: 'desk', mat: 'stripes' },
   ]) {
     const house = cottage(h);
     homes.push({ ...house, side: Math.sign(h.x), south: h.rot !== 0 });

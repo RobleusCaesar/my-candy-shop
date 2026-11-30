@@ -5,7 +5,7 @@ import {
   SCALE, SW, mat, M, boxGeo, sphereGeo, cylGeo, capsuleGeo, domeGeo, coneGeo, mesh, cube, ball, label, tileMaterial, paver, rand,
   world, colliders, raised, rooms, doors, wallMeshes, block, slab, Site, quad, gableRoof, shelfUnit, counter, table, reservedSpot,
   awning, lantern, flower, flowerBed, flowerCircle, buildFlowers, PALETTES,
-  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats,
+  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats, exits, EXIT_MAT, doormat,
 } from './kit.js';
 import { decorateTown, board } from './decor.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
@@ -237,6 +237,7 @@ spice.wall('x', 0, -10.25, 10.25, SH, 0.5, S.wall, [
   { c: -6.3, w: 5.4, y0: 1.4, y1: 5.0 }, { c: 6.3, w: 5.4, y0: 1.4, y1: 5.0 },
 ], spice.facade);
 spice.door(0, 0.05, SCALE.doorWidth + 0.3, SCALE.doorHeight, S.deepMint, S.wood);
+doormat(spice, 0, -1.6, 0.3, 3.2, 1.3, 'spice');
 spice.wall('z', -10, -16.25, 0, SH, 0.5, S.wall);
 spice.wall('z', 10, -16.25, 0, SH, 0.5, S.wall, [{ c: -4.5, w: 3.2, y0: 1.8, y1: 5 }]);
 spice.wall('x', -16, -10.25, 10.25, SH, 0.5, S.wall);
@@ -421,7 +422,7 @@ label(spice.g, `FOOD COLORING · $${Econ.ITEMS.colorRed.buyPrice} EACH`, 8.52, 4
   }
   label(spice.g, `GUMBALLS · $${Econ.ITEMS.gumballs.buyPrice} A BAG`, -5.4, 2.55, -3.75, 2.4, 0.4, '#31685f', '#fff1d2');
 }
-for (const [item, shelfX, shelfZ, r] of [['chocolate', -5, -13.1, 2.7], ['sugar', 5, -13.1, 2.7], ['gelatin', 0.4, -8.6, 2.0], ['gumballs', -5.4, -2.9, 1.5],
+for (const [item, shelfX, shelfZ, r] of [['chocolate', -5, -13.1, 2.7], ['sugar', 5, -13.1, 2.7], ['gelatin', 0.4, -8.6, 2.0], ['gumballs', -5.4, -4.6, 2.6],
   ...COLOR_COLUMNS.map(c => [c.id, 7.95, c.z, 1.1])]) {
   const p = spice.toWorld(shelfX, shelfZ);
   interactables.push({
@@ -1608,15 +1609,23 @@ const sandwichBlock = { x: -6.4, z: -37.6, w: 2.4, d: 2.0, off: true }; collider
     board(leaf, [{ text: 'SWEET DEALS', size: 0.62, color: '#ffd1dc' }, { text: 'INSIDE!', size: 0.7, color: '#ffd166' }, { text: 'Chocolate · Gummies', size: 0.42 }, { text: 'Lollipops · Gumballs', size: 0.42 }, { text: 'Come on in! ➜', size: 0.5, color: '#bfe6d9' }], 0, 1.65, k * 0.07, 1.95, 2.8, '#2f3b36', '#fff8ec').rotation.y = k > 0 ? 0 : Math.PI;
     for (const sx of [-1, 1]) mesh(cylGeo, trim, leaf, sx * 1.15, 1.6, 0, 0.12, 3.2, 0.12);
   }
-  mesh(cylGeo, mat('#fffaf0'), sandwich, 0, 3.9, 0, 0.1, 1.2, 0.1);
-  const pop = new THREE.Group(); pop.position.set(0, 4.8, 0); sandwich.add(pop);
-  mesh(cylGeo, mat('#ff5f97', 0.3), pop, 0, 0, 0, 1.2, 0.18, 1.2).rotation.x = Math.PI / 2;
-  for (const [r, c] of [[0.42, '#ffffff'], [0.24, '#ffd166']]) mesh(new THREE.TorusGeometry(r, 0.06, 8, 24), mat(c, 0.3), pop, 0, 0, 0.1);
+  // A hinge bar joins the two panels at the top; the lollipop's stick plugs into it.
+  cube(sandwich, 0, 3.17, 0, 2.5, 0.22, 0.34, trim);
+  const pop = new THREE.Group(); pop.position.set(0, 3.2, 0); sandwich.add(pop); // pivots at the hinge
+  mesh(cylGeo, mat('#fffaf0'), pop, 0, 0.85, 0, 0.12, 1.7, 0.12);
+  mesh(cylGeo, mat('#ff5f97', 0.3), pop, 0, 1.95, 0, 1.2, 0.18, 1.2).rotation.x = Math.PI / 2;
+  for (const [r, c] of [[0.42, '#ffffff'], [0.24, '#ffd166']]) for (const z of [0.1, -0.1]) mesh(new THREE.TorusGeometry(r, 0.06, 8, 24), mat(c, 0.3), pop, 0, 1.95, z);
   sandwich.userData.pop = pop;
+  // Three balloons tied together to the end of the hinge bar.
+  const knot = new THREE.Vector3(1.15, 3.2, 0);
+  ball(sandwich, knot.x, knot.y, knot.z, 0.08, 0.08, 0.08, mat('#ffffff'));
+  sandwich.userData.knot = knot;
   sandwich.userData.balloons = ['#8fb8ff', '#7bd389', '#c98bdb'].map((c, i) => {
-    const b = new THREE.Group(); b.position.set(-1.0 + i * 1.0, 0, 0.6); sandwich.add(b);
-    ball(b, 0, 4.6 + i * 0.3, 0, 0.32, 0.4, 0.32, mat(c, 0.3));
-    const str = cube(b, 0, 3.6 + i * 0.15, 0, 0.02, 2.0 + i * 0.3, 0.02, mat('#ffffff'), false); void str;
+    const b = new THREE.Group(); sandwich.add(b);
+    b.userData.home = new THREE.Vector3(0.75 + i * 0.55, 5.0 + (i % 2) * 0.55, (i - 1) * 0.45);
+    ball(b, 0, 0, 0, 0.34, 0.42, 0.34, mat(c, 0.3)); mesh(coneGeo, mat(c, 0.3), b, 0, -0.45, 0, 0.07, 0.1, 0.07);
+    const str = mesh(cylGeo, mat('#ffffff', 0.6), sandwich, 0, 0, 0, 0.025, 1, 0.025, false);
+    b.userData.string = str;
     return b;
   });
 }
@@ -1664,11 +1673,21 @@ function syncMarketing() {
   if (balloon.visible && balloon.userData.bannerName !== (state.profile?.name ? `${state.profile.name}'s Candy Shop` : 'the Candy Shop')) balloonBanner();
 }
 let mkClock = 0;
+const tmpV = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function updateMarketing(dt) {
   mkClock += dt;
   if (sandwich.visible) {
-    sandwich.userData.pop.rotation.z = Math.sin(mkClock * 1.5) * 0.15;
-    sandwich.userData.balloons.forEach((b, i) => { b.position.y = Math.sin(mkClock * 1.8 + i) * 0.15; b.rotation.z = Math.sin(mkClock * 1.2 + i * 2) * 0.12; });
+    sandwich.userData.pop.rotation.z = Math.sin(mkClock * 1.5) * 0.07;
+    const knot = sandwich.userData.knot;
+    sandwich.userData.balloons.forEach((b, i) => {
+      const h = b.userData.home;
+      b.position.set(h.x + Math.sin(mkClock * 1.1 + i * 2) * 0.12, h.y + Math.sin(mkClock * 1.8 + i) * 0.15, h.z + Math.cos(mkClock * 0.9 + i) * 0.1);
+      b.rotation.z = Math.sin(mkClock * 1.2 + i * 2) * 0.1;
+      // The string runs from the knot up to the bottom of the balloon.
+      const end = tmpV.set(b.position.x, b.position.y - 0.5, b.position.z), dir = end.clone().sub(knot), len = dir.length();
+      const str = b.userData.string; str.position.copy(knot).addScaledVector(dir, 0.5); str.scale.set(0.025, len, 0.025);
+      str.quaternion.setFromUnitVectors(UP, dir.normalize());
+    });
   }
   if (mascot.root.visible) { // a happy little dance: bounce, sway, wave the sign
     const t = mkClock * 3.2;
@@ -1686,6 +1705,28 @@ function updateMarketing(dt) {
   }
 }
 syncMarketing();
+
+// ---------------------------------------------------------------------------
+// Finding the way out: from inside, the hidden front wall leaves a glowing door outline and
+// an arrow on the floor. And after hours, Sugar & Spice and City Hall lock their doors (if
+// you're inside at closing you can still get out).
+// ---------------------------------------------------------------------------
+for (const e of exits) e.arrow.position.y = groundAt(e.inside.x, e.inside.z, e.group.position.y + 1.2) - e.group.position.y + 0.03; // the floor just inside, not upstairs
+const afterHours = [
+  { site: spice, lock: spice.solidAt(0, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: spice.toWorld(0, 1.8), msg: 'Sugar & Spice is closed for the night. Come back when it opens at 6 AM!' },
+  { site: decor.cityHall.site, lock: decor.cityHall.site.solidAt(0, -0.35, 4.8, 0.5, -1, 12), door: decor.cityHall.door, msg: 'City Hall is closed for the night. Come back when it opens at 6 AM!' },
+];
+for (const a of afterHours) {
+  a.lock.off = true;
+  interactables.push({ ...a.door, r: 2.8, when: () => !DN.isOpen(state.clock) && currentRoom?.site !== a.site, prompt: () => ({ ok: false, text: a.msg }), use() {} });
+}
+function updateExitsAndLocks() {
+  const pulse = 0.55 + Math.sin(performance.now() / 300) * 0.3, py = player.position.y;
+  EXIT_MAT.opacity = pulse;
+  for (const e of exits) e.group.visible = !e.site.facade.visible && py < e.group.position.y + 3.5;
+  const open = DN.isOpen(state.clock);
+  for (const a of afterHours) a.lock.off = open || currentRoom?.site === a.site;
+}
 
 // ---------------------------------------------------------------------------
 // The telescope in Maple Manor's front bedroom: zoom in on the town and the hills.
@@ -2092,6 +2133,7 @@ function frame(dt) {
   updateCustomers(gdt);
   updateHallWorkers(gdt);
   updateGumballs(gdt);
+  updateExitsAndLocks();
   updateMarketing(gdt);
   animateMachine(gdt);
   animateGummy(gdt);

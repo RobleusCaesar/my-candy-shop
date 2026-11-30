@@ -1,9 +1,12 @@
-import { ITEMS, RULES, carried, goalStep } from './economy.js';
+import { ITEMS, RULES, GUMMY_COLORS, carried, goalStep } from './economy.js';
 
 // Small inline icons so the HUD needs no image files.
 export const ICONS = {
   chocolate: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="9" width="26" height="22" rx="3" fill="#6b3f2a"/><path d="M7 16h26M7 23h26M16 9v22M24 9v22" stroke="#4a2a1b" stroke-width="2"/><rect x="9" y="11" width="5" height="3" rx="1" fill="#8a5a40"/></svg>`,
   sugar: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 12c0-3 18-3 18 0l3 20c0 3-24 3-24 0z" fill="#fffaf0" stroke="#d9cdb7" stroke-width="1.5"/><path d="M13 12c2-4 12-4 14 0" fill="none" stroke="#d9cdb7" stroke-width="2"/><rect x="12" y="19" width="16" height="7" rx="2" fill="#87b7cf"/></svg>`,
+  gelatin: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="8" width="22" height="26" rx="3" fill="#fbe7c6" stroke="#d9b98a" stroke-width="1.5"/><rect x="9" y="15" width="22" height="9" fill="#f3a6bd"/><circle cx="20" cy="29" r="3" fill="#f6d04d"/></svg>`,
+  gummyBag: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 12h20l2 22H8z" fill="#eaf6ff" stroke="#9fc6e6" stroke-width="1.5"/><path d="M12 9h16v4H12z" fill="#e0457d"/><circle cx="15" cy="20" r="3.2" fill="#e8455a"/><circle cx="24" cy="19" r="3.2" fill="#5cc46a"/><circle cx="19" cy="27" r="3.2" fill="#f6d04d"/><circle cx="26" cy="28" r="3.2" fill="#9b6bd1"/></svg>`,
+  ...Object.fromEntries(GUMMY_COLORS.map(c => [c.id, `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="16" y="4" width="8" height="9" rx="2" fill="#fffaf0" stroke="#ccc"/><path d="M12 14h16v18a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="${c.hex}"/><rect x="14" y="20" width="12" height="7" rx="1.5" fill="#fff" opacity=".85"/></svg>`])),
   chocolateBar: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="13" width="32" height="14" rx="2" fill="#e0577f"/><rect x="4" y="13" width="5" height="14" fill="#e5ad55"/><rect x="31" y="13" width="5" height="14" fill="#e5ad55"/><rect x="15" y="13" width="10" height="14" fill="#fff4e6"/><rect x="17" y="17" width="6" height="6" rx="1" fill="#6b3f2a"/></svg>`,
 };
 
@@ -26,7 +29,9 @@ export function renderHud(s) {
   }
   els.label.textContent = s.profile?.name ? `${s.profile.name}'s bank` : 'Bank account';
   els.sold.textContent = s.sold ? `${s.sold} sold · $${s.earned} earned` : 'No sales yet';
-  els.inv.innerHTML = Object.keys(ITEMS).map(id => `
+  // Always show the basics; anything else appears once you're carrying it.
+  const shown = Object.keys(ITEMS).filter(id => ['chocolate', 'sugar', 'chocolateBar'].includes(id) || s.inv[id] > 0);
+  els.inv.innerHTML = shown.map(id => `
     <div class="slot${s.inv[id] ? '' : ' empty'}" title="${ITEMS[id].name}">
       ${ICONS[id]}<span class="count">${s.inv[id]}</span><span class="name">${ITEMS[id].plural}</span>
     </div>`).join('') + `<div class="capacity">${carried(s)}/${RULES.inventoryCap}</div>`;

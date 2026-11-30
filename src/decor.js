@@ -147,7 +147,7 @@ function candyShop(candy, C) {
   board(g, [{ text: 'HANDMADE DAILY', size: 0.7 }], 12.5, 5.0, -27.72, 6.2, 0.9, '#fff8ec', '#c2456b', { frame: '#e2b65e' });
   // Chalkboard menu above the back bar behind the checkout.
   cube(g, 19.62, 5.9, -7.5, 0.12, 2.9, 5.4, D.darkWood, false);
-  board(g, [{ text: "TODAY'S SWEETS", size: 0.7, color: '#ffd1dc' }, { text: 'Chocolate Bar · $8', size: 0.55 }, { text: 'Fudge · coming soon', size: 0.5, color: '#cfe8d8' }, { text: 'Taffy · coming soon', size: 0.5, color: '#cfe8d8' }],
+  board(g, [{ text: "TODAY'S SWEETS", size: 0.7, color: '#ffd1dc' }, { text: 'Chocolate Bar · $8', size: 0.55 }, { text: 'Gummy Bears · $15', size: 0.55 }, { text: 'Taffy · coming soon', size: 0.5, color: '#cfe8d8' }],
     19.55, 5.9, -7.5, 5, 2.5, '#2f3b36', '#fff8ec').rotation.y = -Math.PI / 2;
 
   // Glass jars of penny candy fill the wall shelves.
@@ -287,9 +287,13 @@ function candyShop(candy, C) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ball(F, x + Math.cos(a) * 0.55, 4.6 - (i % 2) * 0.25, 1.0 + Math.sin(a) * 0.55, 0.18, 0.35, 0.18, D.leaf2); }
   }
   // OPEN sign, hours plaque and bunting strung between the turrets.
-  SIGNS.open = label(F, 'OPEN', 8.3, 4.75, 0.07, 1.9, 0.62, '#c2456b', '#ffffff', 900);
-  SIGNS.closed = label(F, 'CLOSED', 8.3, 4.75, 0.07, 1.9, 0.62, '#4a3a40', '#ffd1dc', 900); SIGNS.closed.visible = false;
-  board(F, [{ text: 'OPEN DAILY', size: 0.6 }, { text: '9 AM – 6 PM', size: 0.55 }], -4.45, 2.6, 0.36, 1.25, 0.8, '#fff8ec', '#7a4a32', { frame: '#e2b65e' });
+  // Neon OPEN sign in the window: lit while the shop is open, switched off at night.
+  cube(F, 8.3, 4.75, 0.04, 2.1, 0.8, 0.04, mat('#2a2230', 0.4), false);
+  SIGNS.open = label(F, 'OPEN', 8.3, 4.75, 0.08, 1.9, 0.62, null, '#ff6fa3', 900);
+  SIGNS.openGlow = mesh(new THREE.PlaneGeometry(2.4, 1.1), new THREE.MeshBasicMaterial({ color: '#ff6fa3', transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }), F, 8.3, 4.75, 0.1, 1, 1, 1, false);
+  // A little CLOSED plaque hangs on the door at night.
+  SIGNS.closed = label(F, "SORRY, WE'RE CLOSED", 0, 3.4, 0.62, 2.2, 0.5, '#4a3a40', '#ffd1dc', 900); SIGNS.closed.visible = false;
+  board(F, [{ text: 'SHOP HOURS', size: 0.6 }, { text: '6 AM – 8 PM', size: 0.55 }], -4.45, 2.6, 0.36, 1.25, 0.8, '#fff8ec', '#7a4a32', { frame: '#e2b65e' });
   bunting(F, { x: -19.6, y: 7.75, z: 1.0 }, { x: 19.6, y: 7.75, z: 1.0 }, 0.9, CANDY);
   // Side walls: candy-stripe skirting, frosting along the roofline, downspouts.
   for (const sx of [-1, 1]) {
@@ -348,9 +352,7 @@ function sugarAndSpice(spice, S, prices) {
   sconce(g, 9.68, 5.2, -1.3, -Math.PI / 2);
   // Side shelves: spice tins on the left wall, flour and vanilla on the right, boxes on the island.
   fillShelf(spice, -9.15, -8.5, 8, Math.PI / 2, [...BOARDS, 4.1], (x, y, z, i) => i % 3 === 2 ? jar(g, x, y, z, pick(['#c9773a', '#8a3b2c', '#d9b24a', '#6b8f3a']), 0.75) : tin(g, x, y, z, pick(['#c95367', '#4d8d82', '#dda951', '#7a4a32', '#87b7cf'])));
-  fillShelf(spice, 9.15, -11, 6, -Math.PI / 2, BOARDS, (x, y, z, i, rot) => packet(g, x, y, z, pick(['#87b7cf', '#c95367', '#4d8d82', '#dda951']), rot, 1.1));
-  fillShelf(spice, 9.15, -11, 6, -Math.PI / 2, [4.1], (x, y, z) => { inst(g, cylGeo, D.bottle, x, y + 0.3, z, 0.22, 0.6, 0.22); inst(g, cylGeo, D.gold, x, y + 0.65, z, 0.14, 0.12, 0.14); });
-  fillShelf(spice, -1.5, -8.6, 6, Math.PI / 2, BOARDS, (x, y, z, i, rot) => packet(g, x, y, z, pick(['#f3c9d3', '#fff3e4', '#c9e3d6', '#ffe0a3']), rot, 0.95));
+  // The right-hand wall shelf sells food coloring and the island sells gelatin (stocked in main.js).
   // Bulk bins under the left window.
   [['COCOA BEANS', '#6b3f2a'], ['ALMONDS', '#c99a6a'], ['GUMDROPS', '#f37c9c']].forEach(([name, color], i) => {
     const x = -8.3 + i * 1.75;
@@ -365,7 +367,7 @@ function sugarAndSpice(spice, S, prices) {
   for (let i = 0; i < 4; i++) cube(g, 5.7, 1.6 + i * 0.03, -3.95, 0.7, 0.03, 0.5, D.paper, false);
   ball(g, 6.4, 1.66, -3.15, 0.14, 0.09, 0.14, D.brass);
   // Price chalkboard above the right-hand shelf.
-  board(g, [{ text: "TODAY'S PRICES", size: 0.62, color: '#ffe7a8' }, { text: `Chocolate · $${prices.chocolate}`, size: 0.55 }, { text: `Sugar · $${prices.sugar}`, size: 0.55 }, { text: 'Fresh stock all day', size: 0.45, color: '#cfe8d8' }],
+  board(g, [{ text: "TODAY'S PRICES", size: 0.62, color: '#ffe7a8' }, { text: `Chocolate · $${prices.chocolate}   Sugar · $${prices.sugar}`, size: 0.5 }, { text: `Gelatin · $${prices.gelatin}`, size: 0.5 }, { text: `Food coloring · $${prices.coloring} each`, size: 0.5 }, { text: 'Fresh stock all day', size: 0.42, color: '#cfe8d8' }],
     9.62, 5.6, -11, 4.4, 2.3, '#2f3b36', '#fff8ec').rotation.y = -Math.PI / 2;
   cube(g, 9.68, 5.6, -11, 0.08, 2.55, 4.65, D.darkWood, false);
 
@@ -1029,7 +1031,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
       WINDOW_GLOW.emissiveIntensity = n * 1.4;
       HOUSE.tvGlow.emissiveIntensity = 0.25 + n * 0.9;
       for (const h of homes) h.light.intensity = n * 9;
-      SIGNS.open.visible = shopOpen; SIGNS.closed.visible = !shopOpen;
+      SIGNS.open.visible = shopOpen; SIGNS.openGlow.visible = shopOpen; SIGNS.closed.visible = !shopOpen; // neon switched off at night
       return sky.setNight(n);
     },
     update(dt, camera) {

@@ -32,9 +32,11 @@ export const OPTIONS = {
 export const DEFAULT_LOOK = {
   hair: 'ponytail', hairColor: '#9a6438', eyes: '#3b8fd9', eyeStyle: 'round', skin: '#f3cfae', blush: true, freckles: true,
   smile: 'smile', top: '#ffffff', apron: 'apron', apronColor: '#e86a92', bottoms: 'jeans', bottomsColor: '#3f5f8a',
-  shoes: '#e0577f', accessory: 'bow', accessoryColor: '#e0577f',
+  shoes: '#e0577f', accessory: 'bow', accessoryColor: '#e0577f', costume: 'none',
 };
 
+// Silly full-body costumes some townsfolk wear (not offered in the creator).
+export const COSTUMES = ['bunny', 'banana', 'dino', 'hotdog'];
 export function randomLook(random = Math.random) {
   const pick = list => list[Math.floor(random() * list.length)];
   const id = list => pick(list).id;
@@ -209,6 +211,63 @@ function buildApron(body, look) {
   ball(cc, 0, 0.1, 0.005, 0.03, 0.03, 0.02, m('#d4544c'));
 }
 
+// ---------------------------------------------------------------------------
+// Costumes: built over the normal body, leaving the face showing.
+// ---------------------------------------------------------------------------
+const hoodBack = new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.95, Math.PI * 1.1, 0, Math.PI * 0.85);
+// Banana suit: a tall shell open at the front (phi 0.75π..2.25π wraps the sides and back).
+const bananaShell = new THREE.SphereGeometry(1, 28, 18, Math.PI * 0.72, Math.PI * 1.56, 0, Math.PI);
+function buildCostume(model, head, kind) {
+  const H = 2.38; // head centre height
+  switch (kind) {
+    case 'bunny': {
+      const fur = m('#f1eef0', 0.95), pink = m('#f6a9bd', 0.8);
+      mesh(capsuleGeo, fur, model, 0, 1.25, -0.02, 0.86, 0.7, 0.68);           // fuzzy suit
+      ball(model, 0, 1.25, 0.3, 0.36, 0.42, 0.06, m('#ffffff', 0.95));          // belly patch
+      mesh(hoodBack, fur, model, 0, H + 0.02, 0, 0.8, 0.8, 0.78);               // hood
+      for (const sx of [-1, 1]) {
+        const ear = mesh(capsuleGeo, fur, model, sx * 0.3, H + 1.0, -0.12, 0.26, 0.55, 0.14); ear.rotation.z = -sx * 0.18;
+        const inner = mesh(capsuleGeo, pink, model, sx * 0.31, H + 1.0, -0.05, 0.15, 0.45, 0.06); inner.rotation.z = -sx * 0.18;
+      }
+      ball(model, 0, 1.0, -0.48, 0.22, 0.22, 0.22, m('#ffffff', 0.95));         // cotton tail
+      ball(model, 0, H - 0.08, 0.68, 0.07, 0.05, 0.04, pink);                    // nose
+      break;
+    }
+    case 'banana': {
+      const peel = m('#f6d04d', 0.7), tip = m('#6b4a2a', 0.8);
+      // A big curved banana body that wraps round the back and sides, with the face peeking out.
+      const body = mesh(bananaShell, peel, model, 0.05, 2.1, -0.08, 0.98, 1.95, 0.9); body.rotation.z = 0.12;
+      mesh(capsuleGeo, peel, model, 0, 1.3, 0.02, 0.9, 0.62, 0.7);
+      for (const sx of [-1, 1]) { const ridge = mesh(capsuleGeo, m('#e8bd3a', 0.7), model, sx * 0.86, 2.1, -0.05, 0.08, 1.5, 0.08); ridge.rotation.z = 0.12; }
+      const stem = mesh(cylGeo, tip, model, -0.38, 4.12, -0.08, 0.2, 0.42, 0.2); stem.rotation.z = 0.45;
+      ball(model, -0.47, 4.32, -0.08, 0.12, 0.08, 0.12, tip);
+      break;
+    }
+    case 'dino': {
+      const scale = m('#6cc46a', 0.75), belly = m('#f6e3a1', 0.8), spike = m('#f5913e', 0.6);
+      mesh(capsuleGeo, scale, model, 0, 1.25, -0.02, 0.86, 0.7, 0.68);
+      ball(model, 0, 1.2, 0.3, 0.36, 0.45, 0.06, belly);
+      mesh(hoodBack, scale, model, 0, H + 0.04, 0, 0.82, 0.82, 0.8);
+      const snout = ball(model, 0, H + 0.5, 0.42, 0.42, 0.22, 0.3, scale); snout.rotation.x = -0.3;
+      for (const sx of [-1, 1]) { ball(model, sx * 0.18, H + 0.62, 0.55, 0.08, 0.08, 0.06, m('#ffffff')); ball(model, sx * 0.18, H + 0.62, 0.6, 0.04, 0.04, 0.03, m('#2a1e1c')); }
+      for (let i = 0; i < 6; i++) {
+        const a = -0.2 + i * 0.32, y = H + 0.7 * Math.cos(a) - 0.1 - i * 0.18, z = -0.5 - 0.25 * Math.sin(a) - i * 0.02;
+        mesh(coneGeo, spike, model, 0, Math.max(1.0, y), z, 0.12, 0.28, 0.12).rotation.x = -0.8 - i * 0.12;
+      }
+      for (let i = 0; i < 4; i++) ball(model, 0, 0.95 - i * 0.12, -0.55 - i * 0.32, 0.28 - i * 0.05, 0.24 - i * 0.04, 0.3, scale);
+      break;
+    }
+    case 'hotdog': {
+      const bun = m('#e2a55e', 0.85), sausage = m('#c4513a', 0.6), mustard = m('#f6d04d', 0.6);
+      for (const sx of [-1, 1]) mesh(capsuleGeo, bun, model, sx * 0.62, 1.9, -0.05, 0.42, 1.25, 0.62);
+      mesh(capsuleGeo, sausage, model, 0, 2.05, -0.42, 0.62, 1.35, 0.4);
+      for (let i = 0; i < 7; i++) { const zig = cube(model, (i % 2 ? 0.08 : -0.08), 3.45 - i * 0.1, -0.2, 0.32, 0.06, 0.06, mustard, false); zig.rotation.z = i % 2 ? 0.6 : -0.6; }
+      break;
+    }
+    default:
+  }
+}
+
 /** Build a character into `model` (cleared first). Returns { limbs, hand }. */
 export function buildCharacter(model, look) {
   look = sanitizeLook(look);
@@ -251,7 +310,8 @@ export function buildCharacter(model, look) {
   mesh(sphereGeo, skin, head, 0, 0, 0, 0.68, 0.66, 0.64);
   buildFace(head, look);
   buildHair(head, look);
-  buildAccessory(head, look);
+  if (look.costume && look.costume !== 'none') buildCostume(model, head, look.costume);
+  else buildAccessory(head, look);
   // Merge static parts per material: ~100 meshes become ~30 draw calls per character.
   compact(model);
   for (const l of limbs) compact(l);

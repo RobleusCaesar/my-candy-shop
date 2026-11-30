@@ -8,10 +8,11 @@ import {
   fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial,
 } from './kit.js';
 import { decorateTown } from './decor.js';
-import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK } from './character.js';
+import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
 import { createTV, STATIONS } from './tv.js';
+import { makeDog, stepDog, makeLeash, makeRabbit, stepRabbit } from './critters.js';
 import * as DN from './daynight.js';
 import { buildTown, POIS } from './townsfolk.js';
 import * as Econ from './economy.js';
@@ -315,7 +316,7 @@ bench(17.2, 38, EAST, 0); bench(17.2, 52, EAST, 0); bench(26, 27.4, Math.PI, 0);
   block(12.4, 3.9, 0.4, 0.4);
 }
 // Town dressing: neighbours, houses, landscaping, festival edge and sky (decor.js).
-const decor = decorateTown({ scene, candy, spice, C, S, prices: { chocolate: Econ.ITEMS.chocolate.buyPrice, sugar: Econ.ITEMS.sugar.buyPrice } });
+const decor = decorateTown({ scene, candy, spice, C, S, prices: { chocolate: Econ.ITEMS.chocolate.buyPrice, sugar: Econ.ITEMS.sugar.buyPrice, gelatin: Econ.ITEMS.gelatin.buyPrice, coloring: Econ.ITEMS.colorRed.buyPrice } });
 
 buildFlowers();
 
@@ -383,10 +384,31 @@ stockShelf('sugar', 5, (parent, x, y, z) => {
 });
 label(spice.g, `CHOCOLATE · $${Econ.ITEMS.chocolate.buyPrice}`, -5, 4.55, -14.6, 3.6, 0.65, '#31685f', '#fff1d2');
 label(spice.g, `SUGAR · $${Econ.ITEMS.sugar.buyPrice}`, 5, 4.55, -14.6, 3.6, 0.65, '#31685f', '#fff1d2');
-for (const [item, shelfX] of [['chocolate', -5], ['sugar', 5]]) {
-  const p = spice.toWorld(shelfX, -13.1);
+// Gelatin on the centre island (it faces the door side), food coloring on the right-hand wall.
+const GEL = { box: mat('#fbe7c6', 0.8), band: mat('#f3a6bd', 0.7), cap: mat('#ffffff', 0.5) };
+shelfVisuals.gelatin = [];
+for (const [y, zs] of [[1.5, [-2.2, -0.75, 0.75, 2.2]], [2.4, [-1.2, 1.2]]]) for (const dz of zs) {
+  const gbox = new THREE.Group(); gbox.position.set(-1.4, y, -8.6 + dz); spice.g.add(gbox);
+  cube(gbox, 0, 0.36, 0, 0.36, 0.72, 0.55, GEL.box); cube(gbox, 0, 0.42, 0, 0.37, 0.22, 0.56, GEL.band, false);
+  shelfVisuals.gelatin.push(gbox);
+}
+label(spice.g, `GELATIN · $${Econ.ITEMS.gelatin.buyPrice}`, -0.9, 4.45, -8.6, 2.6, 0.55, '#31685f', '#fff1d2').rotation.y = Math.PI / 2;
+const COLOR_COLUMNS = Econ.GUMMY_COLORS.map((c, i) => ({ ...c, z: -13.2 + i * 1.1 }));
+for (const c of COLOR_COLUMNS) {
+  const bottle = mat(c.hex, 0.35);
+  shelfVisuals[c.id] = [];
+  for (const [y, dzs] of [[1.5, [-0.28, 0, 0.28]], [2.4, [-0.15, 0.15]]]) for (const dz of dzs) {
+    const b = new THREE.Group(); b.position.set(9.0, y, c.z + dz); spice.g.add(b);
+    mesh(cylGeo, bottle, b, 0, 0.26, 0, 0.24, 0.52, 0.24); mesh(cylGeo, GEL.cap, b, 0, 0.6, 0, 0.1, 0.18, 0.1);
+    shelfVisuals[c.id].push(b);
+  }
+}
+label(spice.g, `FOOD COLORING · $${Econ.ITEMS.colorRed.buyPrice} EACH`, 8.52, 4.0, -11, 3.6, 0.36, '#fff2d8', '#31685f').rotation.y = -Math.PI / 2;
+for (const [item, shelfX, shelfZ, r] of [['chocolate', -5, -13.1, 2.7], ['sugar', 5, -13.1, 2.7], ['gelatin', 0.4, -8.6, 2.0],
+  ...COLOR_COLUMNS.map(c => [c.id, 7.95, c.z, 1.1])]) {
+  const p = spice.toWorld(shelfX, shelfZ);
   interactables.push({
-    ...p, r: 2.7,
+    ...p, r,
     prompt() {
       const { name, buyPrice } = Econ.ITEMS[item], stock = state.stock[item];
       if (!DN.isOpen(state.clock)) return { ok: false, text: 'Sugar & Spice is closed for the night — it opens at 6 AM' };
@@ -475,9 +497,205 @@ function animateMachine(dt) {
     s.material.opacity = running ? (1 - t) * 0.55 : 0;
   });
 }
-// Bays 2 and 3 stay marked for future machines.
-reservedSpot(candy, 0, -46.4, 5, 4.2, 'FUTURE MACHINE', '#2f8794');
+// Bay 3 stays marked for a future machine.
 reservedSpot(candy, 7.5, -46.4, 5, 4.2, 'FUTURE MACHINE', '#2f8794');
+
+// ---------------------------------------------------------------------------
+// Gummy Bear Machine (bay 2): bought for $20. A rainbow machine with a glass dome of tumbling
+// bears, five colour nozzles, a conveyor of marching bears and a spinning swirl on top.
+// ---------------------------------------------------------------------------
+const GUMMY_HEX = Object.fromEntries(Econ.GUMMY_COLORS.map(c => [c.id, c.hex]));
+const bearMats = Object.fromEntries(Econ.GUMMY_COLORS.map(c => [c.id, mat(c.hex, 0.25, { transparent: true, opacity: 0.88 })]));
+function bear(parent, x, y, z, colorId, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
+  const m = bearMats[colorId] ?? bearMats.colorRed;
+  ball(g, 0, 0, 0, 0.16, 0.2, 0.13, m); ball(g, 0, 0.22, 0, 0.12, 0.11, 0.1, m);
+  for (const sx of [-1, 1]) { ball(g, sx * 0.08, 0.31, 0, 0.045, 0.045, 0.04, m); ball(g, sx * 0.14, 0.04, 0.02, 0.05, 0.08, 0.05, m); ball(g, sx * 0.08, -0.18, 0.02, 0.06, 0.06, 0.05, m); }
+  g.traverse(o => { o.castShadow = false; });
+  return g;
+}
+// A clear bag of gummy bears in the given colours, tied with a pink bow.
+const bagFilm = new THREE.MeshStandardMaterial({ color: '#eaf6ff', roughness: 0.1, transparent: true, opacity: 0.35, depthWrite: false });
+function gummyBagModel(colors, s = 1) {
+  const g = new THREE.Group(); g.scale.setScalar(s);
+  mesh(boxGeo, bagFilm, g, 0, 0.36, 0, 0.6, 0.72, 0.3, false);
+  for (let i = 0; i < 9; i++) bear(g, -0.17 + (i % 3) * 0.17, 0.12 + Math.floor(i / 3) * 0.2, (i % 2) * 0.06 - 0.03, colors[i % colors.length], 0.55);
+  cube(g, 0, 0.76, 0, 0.32, 0.08, 0.2, M.pink, false); ball(g, 0, 0.82, 0, 0.12, 0.07, 0.06, M.pink);
+  return g;
+}
+const GM = {
+  steel: C.steel, white: mat('#fffaf4', 0.5), dark: mat('#3e4547', 0.5), pink: mat('#ff8fb6', 0.45),
+  dome: new THREE.MeshStandardMaterial({ color: '#e8f8ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
+};
+const gummyMachine = new THREE.Group(); gummyMachine.position.set(0, 0.3, -46.6); candy.g.add(gummyMachine);
+cube(gummyMachine, 0, 0.15, 0, 4.4, 0.3, 3.2, GM.steel);
+Econ.GUMMY_COLORS.forEach((c, i) => cube(gummyMachine, 0, 0.45 + i * 0.42, -0.25, 3.8, 0.42, 2.5, mat(c.hex, 0.5)));   // rainbow body
+cube(gummyMachine, 0, 1.45, 1.0, 3.2, 1.7, 0.06, GM.white);
+label(gummyMachine, 'GUMMY BEAR MACHINE', 0, 2.08, 1.05, 3.0, 0.42, null, '#c2456b', 900);
+cube(gummyMachine, 0, 2.62, -0.25, 4.0, 0.12, 2.7, GM.steel);
+// Glass dome full of tumbling bears.
+mesh(domeGeo, GM.dome, gummyMachine, 0, 2.7, -0.3, 1.45, 1.6, 1.25, false);
+mesh(new THREE.TorusGeometry(1.45, 0.07, 8, 40), GM.pink, gummyMachine, 0, 2.7, -0.3).rotation.x = Math.PI / 2;
+const tumble = new THREE.Group(); tumble.position.set(0, 3.25, -0.3); gummyMachine.add(tumble);
+Econ.GUMMY_COLORS.forEach((c, i) => { for (let k = 0; k < 3; k++) { const a = (i * 3 + k) / 15 * Math.PI * 2; bear(tumble, Math.cos(a) * (0.45 + (k % 2) * 0.4), (k - 1) * 0.3, Math.sin(a) * 0.45, c.id, 0.9).rotation.set(a, a * 2, 0); } });
+// Swirl lollipop on top.
+const swirl = new THREE.Group(); swirl.position.set(0, 4.85, -0.3); gummyMachine.add(swirl);
+mesh(cylGeo, GM.white, gummyMachine, 0, 4.45, -0.3, 0.1, 0.5, 0.1);
+for (let i = 0; i < 8; i++) { const seg = mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.12, 12, 1, false, i * Math.PI / 4, Math.PI / 4), i % 2 ? GM.white : GM.pink, swirl, 0, 0, 0); seg.rotation.x = Math.PI / 2; }
+// Five colour nozzles feeding a mould tray, and a conveyor of marching bears.
+Econ.GUMMY_COLORS.forEach((c, i) => { const n = mesh(coneGeo, mat(c.hex, 0.4), gummyMachine, -1.2 + i * 0.6, 1.25, 1.25, 0.14, 0.3, 0.14); n.rotation.x = Math.PI; });
+cube(gummyMachine, 0, 0.82, 1.45, 3.6, 0.14, 0.7, GM.dark);
+for (const sx of [-1.75, 1.75]) mesh(cylGeo, GM.steel, gummyMachine, sx, 0.82, 1.45, 0.26, 0.7, 0.26).rotation.x = Math.PI / 2;
+const conveyor = new THREE.Group(); conveyor.position.set(0, 0.98, 1.45); gummyMachine.add(conveyor);
+const marchers = Array.from({ length: 8 }, (_, i) => bear(conveyor, -1.6 + i * 0.45, 0, 0, Econ.GUMMY_COLORS[i % 5].id, 0.8));
+// Chase lights round the base, a status light, and the output tray.
+const chase = Array.from({ length: 12 }, (_, i) => ball(gummyMachine, -2.1 + (i % 6) * 0.84, 0.32, i < 6 ? 1.62 : -1.62, 0.09, 0.09, 0.09, mat('#ffffff', 0.4, { emissive: Econ.GUMMY_COLORS[i % 5].hex, emissiveIntensity: 0.2 })));
+const gummyLight = ball(gummyMachine, 1.7, 2.9, 0.7, 0.2, 0.2, 0.2, mat('#d7c9cc', 0.4, { emissive: '#000000' }));
+cube(gummyMachine, 1.6, 0.98, 2.05, 1.1, 0.08, 0.8, GM.steel);
+const gummyTray = new THREE.Group(); gummyTray.position.set(1.6, 1.02, 2.05); gummyMachine.add(gummyTray);
+const gummyProgress = new THREE.Group(); gummyProgress.position.set(0, 5.7, 0.4); gummyMachine.add(gummyProgress);
+const gpBg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.32), new THREE.MeshBasicMaterial({ color: '#4a3a40', transparent: true, opacity: 0.75 }));
+const gpFill = new THREE.Mesh(new THREE.PlaneGeometry(2.48, 0.2), new THREE.MeshBasicMaterial({ color: '#ff8fb6' })); gpFill.position.z = 0.01;
+gummyProgress.add(gpBg, gpFill);
+// Before it's bought: a "for sale" pad with a price sign.
+const gummyForSale = new THREE.Group(); candy.g.add(gummyForSale);
+{
+  const pad = new THREE.Group(); pad.position.set(0, 0, -46.4); gummyForSale.add(pad);
+  cube(pad, 0, 0.31, 0, 5, 0.02, 4.2, mat('#fff6dc', 0.7), false);
+  for (const [x, z, w, d] of [[0, -2.1, 5, 0.14], [0, 2.1, 5, 0.14], [-2.5, 0, 0.14, 4.2], [2.5, 0, 0.14, 4.2]]) cube(pad, x, 0.325, z, w, 0.02, d, mat('#e86a92', 0.6), false);
+  mesh(cylGeo, M.dark, pad, 0, 1.3, 1.2, 0.1, 2.0, 0.1);
+  label(pad, 'GUMMY BEAR MACHINE', 0, 2.55, 1.25, 2.8, 0.42, '#fff8ec', '#c2456b');
+  label(pad, `$${Econ.UPGRADES.gummyMachine.price}`, 0, 2.05, 1.25, 1.2, 0.5, '#e86a92', '#ffffff');
+}
+candy.solid(0, -46.7, 4.5, 3.6);
+interactables.push({
+  ...candy.toWorld(0, -43.6), r: 2.9,
+  prompt() {
+    const price = Econ.UPGRADES.gummyMachine.price;
+    if (!state.owned.gummyMachine) return state.coins >= price ? { ok: true, text: `Buy the Gummy Bear Machine — $${price}` } : { ok: false, text: `Gummy Bear Machine — $${price} (you have $${state.coins})` };
+    const g = state.gummy;
+    if (g.state === 'running') return { ok: false, text: `Making gummy bears… ${Math.round(Econ.gummyProgress(state) * 100)}%` };
+    if (g.state === 'ready') return Econ.spaceLeft(state) > 0 ? { ok: true, text: 'Collect your bag of gummy bears' } : { ok: false, text: 'Your bag is full — make room to collect' };
+    const missing = Econ.missingFor(state, 'gummyBag');
+    if (missing.length) return { ok: false, text: `Gummy Bear Machine — needs ${missing.join(' and ')}, plus food coloring` };
+    if (!Econ.colorsCarried(state).length) return { ok: false, text: 'Gummy Bear Machine — needs at least one food coloring' };
+    return { ok: true, text: 'Make gummy bears  ·  choose your colors' };
+  },
+  use() {
+    if (!state.owned.gummyMachine) {
+      const r = Econ.buyUpgrade(state, 'gummyMachine'); if (!r.ok) return fail(r.reason);
+      SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.gummyMachine.price);
+      toast('You bought the Gummy Bear Machine! Bring gelatin, sugar and food coloring to make gummy bears.', 'good');
+      return changed();
+    }
+    if (state.gummy.state === 'ready') {
+      const r = Econ.collectGummy(state); if (!r.ok) return fail(r.reason);
+      SOUNDS.pickup(); toast(state.owned.gummyShelf ? 'Got a bag of gummy bears! Put it on the gummy shelf in your shop.' : 'Got a bag of gummy bears! Buy a gummy shelf in your shop to sell it.', 'good');
+      return changed();
+    }
+    openPicker();
+  },
+});
+let gummyClock = 0, trayColors = null;
+function animateGummy(dt) {
+  const owned = state.owned.gummyMachine, g = state.gummy, running = g.state === 'running', ready = g.state === 'ready';
+  gummyMachine.visible = owned; gummyForSale.visible = !owned;
+  if (!owned) return;
+  gummyClock += dt;
+  const speed = running ? 1 : 0.15;
+  tumble.rotation.y += dt * 2.2 * speed; tumble.rotation.x = Math.sin(gummyClock * 1.3) * 0.25 * speed;
+  swirl.rotation.z -= dt * (running ? 6 : 0.8);
+  marchers.forEach((b, i) => { b.position.x = ((i * 0.45 + gummyClock * (running ? 0.9 : 0.12)) % 3.6) - 1.8; b.position.y = Math.abs(Math.sin(gummyClock * 6 + i)) * 0.05; });
+  chase.forEach((c, i) => { c.material.emissiveIntensity = (running ? 1.4 : 0.35) * (Math.floor(gummyClock * (running ? 10 : 3)) % 12 === i ? 1 : 0.25); });
+  gummyProgress.visible = running;
+  const p = Econ.gummyProgress(state); gpFill.scale.x = Math.max(0.001, p); gpFill.position.x = -1.24 * (1 - p);
+  gummyLight.material.emissive.set(running ? (Math.sin(gummyClock * 8) > 0 ? '#ff6fa3' : '#7a2a4a') : ready ? '#ffbf3a' : '#000000');
+  // The finished bag on the tray shows the colours you chose.
+  const want = ready ? g.colors.join() : null;
+  if (want !== trayColors) {
+    trayColors = want; while (gummyTray.children.length) gummyTray.remove(gummyTray.children[0]);
+    if (ready) gummyTray.add(gummyBagModel(g.colors, 1));
+  }
+}
+
+// The colour picker that opens at the Gummy Bear Machine.
+const picker = document.querySelector('#gummy-picker');
+let pickerOpen = false, picked = new Set();
+function renderPicker() {
+  const have = id => state.inv[id] > 0;
+  picker.innerHTML = `<div class="picker-card" role="dialog" aria-label="Choose gummy bear colors">
+    <h2>Choose your gummy bear colors</h2>
+    <p>Each color uses one bottle of food coloring. Pick one for a single-color bag, or mix as many as you like.</p>
+    <div class="picker-colors">${Econ.GUMMY_COLORS.map(c => `<button class="pick${picked.has(c.id) ? ' on' : ''}" data-color="${c.id}" ${have(c.id) ? '' : 'disabled'} style="--c:${c.hex}"><i></i><span>${c.name}</span><small>${state.inv[c.id]} in bag</small></button>`).join('')}</div>
+    <div class="picker-preview">${[...Array(10)].map((_, i) => { const list = [...picked]; return list.length ? `<b style="--c:${GUMMY_HEX[list[i % list.length]]}"></b>` : '<b class="none"></b>'; }).join('')}</div>
+    <div class="picker-actions"><button data-act="all">Mixed bag (all I have)</button><button data-act="cancel">Cancel</button><button data-act="make" class="primary" ${picked.size ? '' : 'disabled'}>Make gummy bears</button></div>
+  </div>`;
+}
+function openPicker() {
+  picked = new Set(Econ.colorsCarried(state));
+  pickerOpen = true; picker.hidden = false; renderPicker(); releaseAll();
+}
+function closePicker() { pickerOpen = false; picker.hidden = true; }
+picker.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.color) { picked.has(b.dataset.color) ? picked.delete(b.dataset.color) : picked.add(b.dataset.color); return renderPicker(); }
+  if (b.dataset.act === 'all') { picked = new Set(Econ.colorsCarried(state)); return renderPicker(); }
+  if (b.dataset.act === 'cancel') return closePicker();
+  if (b.dataset.act === 'make') {
+    const colors = [...picked], r = Econ.startGummy(state, colors);
+    closePicker();
+    if (!r.ok) return fail(r.reason);
+    SOUNDS.machineStart(); changed();
+    const names = colors.map(id => Econ.GUMMY_COLORS.find(c => c.id === id).name.toLowerCase());
+    toast(`Making ${colors.length === 1 ? `${names[0]}` : colors.length === 5 ? 'rainbow' : names.join(' & ')} gummy bears… ready in ${Econ.RECIPES.gummyBag.seconds} seconds`);
+  }
+});
+
+// The gummy bear shelf sits on the spare display table near the lollipop tree ($20).
+const gummyShelf = new THREE.Group(); gummyShelf.position.set(9, 1.4, -18.5); candy.g.add(gummyShelf);
+cube(gummyShelf, 0, 0.12, 0.25, 3.9, 0.24, 1.2, GM.white); cube(gummyShelf, 0, 0.36, -0.45, 3.9, 0.48, 0.8, GM.white);
+for (let i = 0; i < 8; i++) cube(gummyShelf, -1.7 + i * 0.49, 0.12, 0.86, 0.24, 0.25, 0.02, M.pink, false);
+mesh(cylGeo, GM.pink, gummyShelf, -1.85, 0.75, -0.75, 0.1, 1.5, 0.1); mesh(cylGeo, GM.pink, gummyShelf, 1.85, 0.75, -0.75, 0.1, 1.5, 0.1);
+cube(gummyShelf, 0, 1.45, -0.75, 3.9, 0.5, 0.08, M.white);
+label(gummyShelf, `GUMMY BEARS · $${Econ.ITEMS.gummyBag.sellPrice}`, 0, 1.45, -0.7, 3.6, 0.45, null, '#c2456b', 900);
+const GUMMY_SLOTS = [[-0.9, 0.24, 0.3], [0.9, 0.24, 0.3], [-0.9, 0.6, -0.45], [0.9, 0.6, -0.45]];
+const gummySlotGroups = GUMMY_SLOTS.map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); gummyShelf.add(g); g.userData.shown = null; return g; });
+const shelfForSale = new THREE.Group(); shelfForSale.position.set(9, 1.4, -18.5); candy.g.add(shelfForSale);
+mesh(cylGeo, M.dark, shelfForSale, 0, 0.5, 0, 0.08, 1.0, 0.08);
+label(shelfForSale, 'GUMMY BEAR SHELF', 0, 1.25, 0.05, 2.4, 0.4, '#fff8ec', '#c2456b');
+label(shelfForSale, `$${Econ.UPGRADES.gummyShelf.price}`, 0, 0.82, 0.05, 1.0, 0.42, '#e86a92', '#ffffff');
+interactables.push({
+  ...candy.toWorld(9, -18.5), r: 3.5,
+  prompt() {
+    const price = Econ.UPGRADES.gummyShelf.price;
+    if (!state.owned.gummyShelf) return state.coins >= price ? { ok: true, text: `Buy a gummy bear shelf — $${price}` } : { ok: false, text: `Gummy bear shelf — $${price} (you have $${state.coins})` };
+    const n = state.gummyDisplay.length, max = Econ.RULES.gummySlots, sell = Econ.ITEMS.gummyBag.sellPrice;
+    if (state.inv.gummyBag > 0 && n < max) return { ok: true, text: `Put out a bag of gummy bears — sells for $${sell}  ·  ${n}/${max}` };
+    if (state.inv.gummyBag > 0) return { ok: false, text: 'The gummy shelf is full — wait for a customer' };
+    if (n && !DN.isOpen(state.clock)) return { ok: false, text: `${n} on the shelf  ·  the shop is closed until morning` };
+    if (n) return { ok: false, text: `${n} bag${n === 1 ? '' : 's'} on the shelf  ·  ${state.gummyDisplay.some(d => d.customer) ? 'a customer is on the way!' : `a customer comes in about ${Math.ceil(Math.min(...state.gummyDisplay.map(d => d.sellIn)))}s`}` };
+    return { ok: false, text: 'Gummy shelf — make gummy bears in the bakery to sell here' };
+  },
+  use() {
+    if (!state.owned.gummyShelf) {
+      const r = Econ.buyUpgrade(state, 'gummyShelf'); if (!r.ok) return fail(r.reason);
+      SOUNDS.place(); floatCoins(-Econ.UPGRADES.gummyShelf.price); toast('Your gummy bear shelf is ready for bags of gummy bears!', 'good');
+      return changed();
+    }
+    const r = Econ.placeGummy(state); if (!r.ok) return fail(r.reason);
+    SOUNDS.place(); toast('Gummy bears are out! A customer will come by in a minute or two.', 'good'); changed();
+  },
+});
+function syncGummyShelf() {
+  const owned = state.owned.gummyShelf;
+  gummyShelf.visible = owned; shelfForSale.visible = !owned;
+  gummySlotGroups.forEach((g, i) => {
+    const entry = state.gummyDisplay[i], key = entry ? entry.colors.join() : null;
+    if (g.userData.shown === key) return;
+    g.userData.shown = key; while (g.children.length) g.remove(g.children[0]);
+    if (entry) g.add(gummyBagModel(entry.colors, 1.1));
+  });
+}
 
 // The first candy display, just inside the shop's front door.
 const stand = new THREE.Group(); stand.position.set(-9, 0.3, -4.4); candy.g.add(stand);
@@ -523,6 +741,7 @@ function routeFromHome(home) {
 }
 const route = {
   checkout: [{ x: -4.5, z: -48.4 }, { x: 2, z: -50.8 }, candy.toWorld(12.5, -5.5)],
+  gummyCheckout: [candy.toWorld(9, -10.5), candy.toWorld(7, -5), candy.toWorld(12.5, -5.5)],
   home: home => [{ x: 3, z: -49 }, { x: 0, z: -46.5 }, ...routeFromHome(home).slice(0, -2).reverse()],
 };
 // Where customers stand to look at the display (front side, then the end), so several can browse at once.
@@ -531,17 +750,23 @@ const BROWSE_SPOTS = [
   { ...candy.toWorld(-7.9, -2.6), face: Math.PI },
   { ...candy.toWorld(-10.2, -2.6), face: Math.PI },
 ];
+// ...and around the gummy shelf.
+const GUMMY_SPOTS = [
+  { ...candy.toWorld(9, -16.4), face: Math.PI },
+  { ...candy.toWorld(6.2, -18.5), face: Math.PI / 2 },
+];
+const spotsFor = entry => entry.kind === 'gummy' ? GUMMY_SPOTS : BROWSE_SPOTS;
+const allEntries = () => [...state.display, ...state.gummyDisplay];
 const pathLength = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
-const travelTime = home => pathLength([...routeFromHome(home), BROWSE_SPOTS[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
+const travelTime = (home, entry) => pathLength([...routeFromHome(home), spotsFor(entry)[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
 // Customers get a random look from the same options the player chooses from.
 const customers = [];
 let lastSpawn = -99, gameTime = 0;
 function spawnCustomer(entry) {
-  const ch = makeCharacter(randomLook());
+  const ch = makeCharacter(nextLook());
   const inPath = routeFromHome(entry.home);
   ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
-  const taken = new Set(customers.filter(o => o.phase === 'arriving' || o.phase === 'browsing').map(o => o.browse));
-  const browse = BROWSE_SPOTS.find(b => !taken.has(b)) || BROWSE_SPOTS[0];
+  const browse = pickBrowse(entry);
   const c = { ...ch, entry, home: entry.home, browse, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
   entry.customer = c; customers.push(c); lastSpawn = gameTime;
 }
@@ -563,15 +788,20 @@ function stepCustomer(c, dt) {
   else if (c.phase === 'browsing') {
     turnToward(c.model, c.browse.face, dt, 8);
     if ((c.wait -= dt) <= 0) {
-      Econ.takeFromDisplay(state, c.entry); c.hand.visible = true; changed();
-      c.phase = 'toCheckout'; c.path = route.checkout.slice();
+      Econ.takeFromDisplay(state, c.entry); changed();
+      if (c.entry.kind === 'gummy') { c.carry = gummyBagModel(c.entry.colors, 0.7); c.carry.position.set(0.02, -0.95, 0.18); c.hand.parent.add(c.carry); }
+      else c.hand.visible = true;
+      c.phase = 'toCheckout'; c.path = (c.entry.kind === 'gummy' ? route.gummyCheckout : route.checkout).slice();
     }
   } else if (c.phase === 'toCheckout') { c.phase = 'paying'; c.wait = 1.3; }
   else if (c.phase === 'paying') {
     turnToward(c.model, Math.PI, dt, 8);
     if ((c.wait -= dt) <= 0) {
-      const price = Econ.pay(state); c.hand.visible = false;
-      SOUNDS.sale(); floatCoins(price); toast(`A customer bought a chocolate bar! +$${price}`, 'good'); changed();
+      const gummy = c.entry.kind === 'gummy';
+      const price = gummy ? Econ.pay(state, 'gummyBag', c.entry.colors) : Econ.pay(state);
+      c.hand.visible = false; if (c.carry) { c.carry.parent?.remove(c.carry); c.carry = null; }
+      SOUNDS.sale(); floatCoins(price); clerkWave();
+      toast(`A customer bought ${gummy ? 'a bag of gummy bears' : 'a chocolate bar'}! +$${price}`, 'good'); changed();
       c.phase = 'leaving'; c.path = route.home(c.home);
     }
   } else if (c.phase === 'leaving') { world.remove(c.root); c.gone = true; }
@@ -584,16 +814,35 @@ function stepCustomer(c, dt) {
 const town = buildTown(decor.homes);
 const STROLL_SPEED = 3.4;
 let morningCrowd = 0, crowdTimer = 0, ambientTimer = 15;
-const pickBrowse = () => {
+const pickBrowse = entry => {
+  const spots = spotsFor(entry);
   const taken = new Set(customers.filter(o => o.phase === 'arriving' || o.phase === 'browsing').map(o => o.browse));
-  return BROWSE_SPOTS.find(b => !taken.has(b)) || BROWSE_SPOTS[0];
+  return spots.find(b => !taken.has(b)) || spots[0];
 };
+// Every 5th to 10th person out and about is wearing a silly costume.
+let costumeIn = 5 + Math.floor(Math.random() * 6);
+function nextLook() {
+  const look = randomLook();
+  if (--costumeIn <= 0) { costumeIn = 5 + Math.floor(Math.random() * 6); look.costume = COSTUMES[Math.floor(Math.random() * COSTUMES.length)]; }
+  return look;
+}
 function spawnStroller() {
   const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
-  const ch = makeCharacter(randomLook());
+  const look = nextLook();
+  const ch = makeCharacter(look);
   ch.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z); world.add(ch.root);
   const c = { ...ch, kind: 'stroller', home, at: home.node, plan: town.planOuting(), path: [], phase: 'walk', wait: 0 };
+  // Now and then someone is out walking their dog (dogs wait outside, so no shop visits).
+  if ((!look.costume || look.costume === 'none') && Math.random() < 0.22) {
+    c.plan = c.plan.filter(stop => stop !== 'SHOP' && stop !== 'SS_LOOK');
+    c.dog = makeDog(); c.dog.root.position.copy(ch.root.position); world.add(c.dog.root);
+    c.dog.leash = makeLeash(); world.add(c.dog.leash);
+  }
   nextLeg(c); customers.push(c);
+}
+function removeWalker(c) {
+  world.remove(c.root);
+  if (c.dog) { world.remove(c.dog.root); world.remove(c.dog.leash); }
 }
 function nextLeg(c) {
   const stop = DN.isOpen(state.clock) ? c.plan.shift() : undefined;
@@ -602,6 +851,7 @@ function nextLeg(c) {
   if (!c.path.length && c.goal !== c.at) c.goal = c.home.node;
 }
 function stepStroller(c, dt) {
+  if (c.dog) stepDog(c.dog, c, dt, groundAt);
   if (c.phase === 'idle') {
     animateWalk(c, false, dt); turnToward(c.model, c.face, dt, 6);
     if ((c.wait -= dt) <= 0) nextLeg(c);
@@ -609,11 +859,12 @@ function stepStroller(c, dt) {
   }
   if (!walk(c, dt, STROLL_SPEED)) return;
   c.at = c.goal;
-  if (c.goal === c.home.node) { world.remove(c.root); c.gone = true; return; }
+  if (c.goal === c.home.node) { removeWalker(c); c.gone = true; return; }
   if (c.goal === 'SHOP_IN') {
-    const entry = DN.isOpen(state.clock) && state.display.find(d => !d.customer);
-    if (entry) { // they spot a bar on the display and decide to buy it
-      Object.assign(c, { kind: 'buyer', entry, browse: pickBrowse(), phase: 'arriving' });
+    const options = DN.isOpen(state.clock) ? allEntries().filter(d => !d.customer) : [];
+    const entry = options[Math.floor(Math.random() * options.length)];
+    if (entry) { // they spot some candy on display and decide to buy it
+      Object.assign(c, { kind: 'buyer', entry, browse: pickBrowse(entry), phase: 'arriving' });
       entry.customer = c; entry.home = c.home; c.path = [c.browse];
       return;
     }
@@ -624,19 +875,80 @@ function stepStroller(c, dt) {
   c.phase = 'idle'; c.face = poi?.face ?? c.model.rotation.y;
   c.wait = poi ? poi.wait[0] + Math.random() * (poi.wait[1] - poi.wait[0]) : 2;
 }
+// ---------------------------------------------------------------------------
+// Penny, the shop employee: walks in from her house when the shop opens, minds the
+// register while customers pay, and heads home at closing time.
+// ---------------------------------------------------------------------------
+const CLERK_LOOK = { hair: 'buns', hairColor: '#2b2321', eyes: '#7a4a2a', eyeStyle: 'lashes', skin: '#c98e64', blush: true, freckles: false, smile: 'grin', top: '#f9b4c6', apron: 'apron', apronColor: '#e86a92', bottoms: 'skirt', bottomsColor: '#4a4a52', shoes: '#ffffff', accessory: 'headband', accessoryColor: '#e86a92' };
+const clerk = makeCharacter(CLERK_LOOK); clerk.root.visible = false; clerk.path = []; world.add(clerk.root);
+const REGISTER = { ...candy.toWorld(12.5, -9.6), face: 0 };
+const toRegister = [candy.toWorld(7, -4.5), candy.toWorld(17.8, -4.8), candy.toWorld(17.8, -9.6), REGISTER];
+let clerkState = 'away', clerkWaveT = 0;
+function clerkCommute() {
+  const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
+  clerk.home = home; clerk.root.visible = true;
+  clerk.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z);
+  clerk.path = [...town.route(home.node, 'SHOP_IN'), ...toRegister]; clerkState = 'arriving';
+}
+function clerkAtRegister() { clerk.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)]; clerk.root.visible = true; clerk.root.position.set(REGISTER.x, groundAt(REGISTER.x, REGISTER.z), REGISTER.z); clerk.model.rotation.y = 0; clerk.path = []; clerkState = 'working'; }
+function sendClerkHome(instantly = false) {
+  if (instantly || !clerk.home) { clerk.root.visible = false; clerkState = 'away'; return; }
+  if (clerkState === 'away' || clerkState === 'leaving') return;
+  clerk.path = [...toRegister.slice(0, -1).reverse(), ...town.route('SHOP_IN', clerk.home.node)]; clerkState = 'leaving';
+}
+function clerkWave() { clerkWaveT = 1.2; }
+function updateClerk(dt) {
+  const open = DN.isOpen(state.clock);
+  if (!open && (clerkState === 'working' || clerkState === 'arriving')) sendClerkHome();
+  if (clerkState === 'away') return;
+  if (clerk.path.length) { walk(clerk, dt, CUSTOMER_SPEED); return; }
+  if (clerkState === 'leaving') { clerk.root.visible = false; clerkState = 'away'; return; }
+  clerkState = 'working';
+  animateWalk(clerk, false, dt); turnToward(clerk.model, REGISTER.face, dt, 6);
+  // A friendly wave when a customer pays.
+  clerkWaveT = Math.max(0, clerkWaveT - dt);
+  clerk.limbs[3].rotation.x = clerkWaveT > 0 ? -2.6 + Math.sin(clerkWaveT * 18) * 0.35 : THREE.MathUtils.damp(clerk.limbs[3].rotation.x, 0, 6, dt);
+}
+
+// ---------------------------------------------------------------------------
+// Garden rabbits: now and then a bunny hops about the park or a garden lawn.
+// ---------------------------------------------------------------------------
+const rabbits = [];
+const GARDENS = [[16, 49, 27, 63], [-56, -30, -26, -17], [34, 57, -26, -17], [22, 30, -95, -56], [-30, -22, -95, -56], [-56, -30, 41, 64]];
+const onLawn = (x, z) => groundAt(x, z) === 0 && !hits(x, z) && !(Math.abs(x) < 9 && z > -33 && z < 75) && Math.abs(z - 12) > 8 && Math.abs(x) < 56 && z > -102 && z < 68;
+let rabbitTimer = 6;
+function updateRabbits(dt, open) {
+  if (!open || DN.darkness(state.clock) > 0.5) { for (const r of rabbits) world.remove(r.root); rabbits.length = 0; return; }
+  if ((rabbitTimer -= dt) <= 0) {
+    rabbitTimer = 25 + Math.random() * 30;
+    if (rabbits.length < 2) {
+      const [x0, x1, z0, z1] = GARDENS[Math.floor(Math.random() * GARDENS.length)];
+      for (let i = 0; i < 12; i++) {
+        const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
+        if (onLawn(x, z)) { const r = makeRabbit(); r.root.position.set(x, 0, z); r.model.rotation.y = Math.random() * 6; world.add(r.root); rabbits.push(r); break; }
+      }
+    }
+  }
+  for (let i = rabbits.length - 1; i >= 0; i--) {
+    const r = rabbits[i]; stepRabbit(r, dt, onLawn);
+    if (r.life <= 0 && !r.target) { world.remove(r.root); rabbits.splice(i, 1); }
+  }
+}
 function updateCustomers(dt) {
   const open = DN.isOpen(state.clock);
   // Send a customer for each bar whose sale is due, a few seconds apart so they don't bunch up.
-  for (const d of state.display) d.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)];
-  const due = open && state.display.find(d => !d.customer && d.sellIn <= travelTime(d.home));
+  for (const d of allEntries()) d.home ??= decor.homes[Math.floor(Math.random() * decor.homes.length)];
+  const due = open && allEntries().find(d => !d.customer && d.sellIn <= travelTime(d.home, d));
   if (due && gameTime - lastSpawn > 6) spawnCustomer(due);
   if (open) {
-    if (morningCrowd > 0 && (crowdTimer -= dt) <= 0) { spawnStroller(); morningCrowd--; crowdTimer = 2 + Math.random() * 2.5; }
+    if (morningCrowd > 0 && (crowdTimer -= dt) <= 0) { spawnStroller(); morningCrowd--; crowdTimer = 3 + Math.random() * 3; }
     if ((ambientTimer -= dt) <= 0) {
-      ambientTimer = 18 + Math.random() * 16;
-      if (customers.filter(c => c.kind === 'stroller').length < 6) spawnStroller();
+      ambientTimer = 28 + Math.random() * 22;
+      if (customers.filter(c => c.kind === 'stroller').length < 4) spawnStroller();
     }
   }
+  updateClerk(dt);
+  updateRabbits(dt, open);
   for (const c of customers) stepCustomer(c, dt);
   for (let i = customers.length - 1; i >= 0; i--) if (customers[i].gone) customers.splice(i, 1);
 }
@@ -644,6 +956,7 @@ function updateCustomers(dt) {
 function syncVisuals() {
   for (const [item, slots] of Object.entries(shelfVisuals)) slots.forEach((s, i) => { s.visible = i < state.stock[item]; });
   displayBars.forEach((b, i) => { b.visible = i < state.display.length; });
+  syncGummyShelf();
   hero.hand.visible = state.inv.chocolateBar > 0;
 }
 function changed() { hudDirty = true; Econ.save(state); }
@@ -651,15 +964,19 @@ function fail(reason) { SOUNDS.nope(); toast(reason, 'bad'); }
 // Remove everyone from the streets (new game, sleeping). Bars a customer was carrying go back on display.
 function clearCustomers() {
   for (const c of customers) {
-    world.remove(c.root);
+    removeWalker(c);
     if (c.kind === 'stroller' || !c.entry) continue;
-    if ((c.phase === 'toCheckout' || c.phase === 'paying') && state.selling > 0) { state.selling--; state.display.push({ sellIn: 5 }); }
+    if (c.phase === 'toCheckout' || c.phase === 'paying') Econ.returnToDisplay(state, c.entry);
     else c.entry.customer = null;
   }
   customers.length = 0;
+  for (const r of rabbits) world.remove(r.root);
+  rabbits.length = 0;
+  sendClerkHome(true);
 }
 function onMorning(fromSleep) {
-  morningCrowd = 8; crowdTimer = fromSleep ? 2.5 : 1; ambientTimer = 25;
+  morningCrowd = 5; crowdTimer = fromSleep ? 2.5 : 1; ambientTimer = 35;
+  clerkCommute();
   changed();
 }
 // Put the hero in front of their shop, camera behind them looking at it.
@@ -791,7 +1108,7 @@ const menus = createMenus({
   onResume(fromPause) {
     setLook(hero, state.profile?.look ?? DEFAULT_LOOK);
     if (fromPause) { cameraSnap = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
-    else { placeHeroAtShop(); if (DN.isOpen(state.clock)) { morningCrowd = 4; crowdTimer = 1; } }
+    else { placeHeroAtShop(); if (DN.isOpen(state.clock)) { morningCrowd = 3; crowdTimer = 1; clerkAtRegister(); } }
   },
 });
 document.querySelector('#reset').addEventListener('click', e => { e.currentTarget.blur(); menus.pause(); });
@@ -911,6 +1228,7 @@ function setRoom(room) {
 
 addEventListener('keydown', e => {
   if (menus.active) return;
+  if (pickerOpen) { if (e.key === 'Escape') { e.stopImmediatePropagation(); closePicker(); } return; }
   const code = codeOf(e);
   if (MOVE_KEYS[code] || code === 'Space') e.preventDefault();
   if (MOVE_KEYS[code]) held.set(code, { last: performance.now(), repeats: e.repeat || !!held.get(code)?.repeats });
@@ -943,6 +1261,7 @@ renderer.domElement.addEventListener('wheel', e => { if (menus.active) return; c
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 function moveHero(dt) {
+  if (pickerOpen) { animateWalk(hero, false, dt); return; }
   if (watching) {
     if (heldDir('up') || heldDir('down')) stopWatching();
     return;
@@ -972,7 +1291,7 @@ function moveHero(dt) {
 
 function updateDoors(dt) {
   for (const d of doors) {
-    const near = [player, ...customers.map(c => c.root)].some(r => Math.hypot(r.position.x - d.x, r.position.z - d.z) < 4.5);
+    const near = [player, clerk.root, ...customers.map(c => c.root)].some(r => r.visible !== false && Math.hypot(r.position.x - d.x, r.position.z - d.z) < 4.5);
     d.t = THREE.MathUtils.damp(d.t, near ? 1 : 0, 7, dt);
     const e = d.t * d.t * (3 - 2 * d.t);
     for (const p of d.pivots) p.g.rotation.y = p.open * e;
@@ -1007,7 +1326,7 @@ const shopFocus = new THREE.Vector3(0, 0, -36);
 function frame(dt) {
   if (menus.active) { // the world holds still behind the menus
     releaseAll(); dragging = false;
-    setRoom(null); updateDoors(dt); animateMachine(0); applyDaylight();
+    setRoom(null); updateDoors(dt); animateMachine(0); animateGummy(0); applyDaylight();
     sun.position.copy(shopFocus).add(sunOffset); sun.target.position.copy(shopFocus);
     if (!menus.update(dt)) updateCamera(dt);
     decor.update(dt, camera);
@@ -1036,6 +1355,7 @@ function frame(dt) {
   }
   updateCustomers(gdt);
   animateMachine(gdt);
+  animateGummy(gdt);
   syncVisuals();
   updateDoors(dt);
   updateInteraction();
@@ -1064,7 +1384,7 @@ if (import.meta.env.DEV) {
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
     get state() { return state; }, customers, interact, resetGame, changed, menus, music,
     speed(n) { timeScale = n; },
-    setClock(c) { state.clock = c; changed(); }, get watching() { return watching; }, changeStation, get resting() { return resting; }, homes: decor.homes, town,
+    setClock(c) { state.clock = c; changed(); }, clerk, rabbits, openPicker, spawnStroller, setLook, get pickerOpen() { return pickerOpen; }, get watching() { return watching; }, changeStation, get resting() { return resting; }, homes: decor.homes, town,
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
   };
 }

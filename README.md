@@ -46,6 +46,20 @@ Your character stands on a glowing pedestal in front of the candy shop. Drag it,
 
 The checklist in the top left walks new players through this the first time.
 
+## Gummy bears
+
+1. **Buy the machine.** Walk to the second machine bay in the bakery and buy the **Gummy Bear Machine** for **$20**.
+2. **Buy ingredients.** In Sugar & Spice, gelatin ($2) is on the centre island and the five food colorings ($1 each: red, orange, yellow, green, purple) are on the right-hand wall. You also need sugar.
+3. **Choose your colors.** At the machine, press **E** and pick any colors you're carrying: one for a single-color bag, two, or a rainbow mix. Each batch uses 1 gelatin, 1 sugar and one bottle of each chosen color, and takes 10 seconds.
+4. **Sell them.** Buy a **gummy bear shelf** ($20) on the spare table near the lollipop tree. Put bags out and customers buy them for **$15** each, just like chocolate bars. Each bag on the shelf shows the colors you chose.
+
+## Around town
+
+- **Penny**, your shop employee, walks in from her house each morning, minds the register while customers pay (she waves), and goes home at closing.
+- At night the neon **OPEN** sign switches off and a "Sorry, we're closed" plaque hangs on the door.
+- Every 5th to 10th person out walking wears a silly costume: a bunny, a banana, a dinosaur or a hot dog. Some townsfolk walk their dogs on a leash.
+- Now and then a rabbit hops around the park or a garden, nibbling the grass.
+
 ## The town
 
 | Place | What's there |
@@ -71,11 +85,12 @@ Sugarbell is hosting its **Candy Festival** this week.
 | File | What it holds |
 | --- | --- |
 | `src/economy.js` | All the rules: prices, recipes, timings, shelf sizes, inventory limit, and save/load. No 3D code, so you can tune numbers here safely |
-| `src/character.js` | The customizable character: every option, the default look, random customer looks, and the walk animation |
+| `src/character.js` | The customizable character: every option, the default look, random customer looks, costumes, and the walk animation |
 | `src/menu.js`, `src/menu.css` | Title screen, character creator and pause menu |
 | `src/daynight.js` | Day length, closing time, the clock and the light level |
 | `src/townsfolk.js` | The sidewalk walking map, places townsfolk visit, and their daily outings |
 | `src/tv.js` | The five animated TV stations, drawn live onto the screen you're watching |
+| `src/critters.js` | Dogs on leashes and garden rabbits |
 | `src/hud.js` | Bank account, inventory bar, goal checklist, messages and sounds |
 | `src/main.js` | The main buildings, the machine, the display, customers and controls |
 | `src/decor.js` | Everything decorative: interior and exterior details, the houses, chapel, town hall and park, landscaping, the town edge and the sky |

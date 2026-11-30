@@ -6,8 +6,8 @@
  *   Chocolate bar  = 1 chocolate + 1 sugar                     (Chocolate Bar Maker, owned from the start)
  *   3 lollipops    = 1 sugar + 1 food colouring              (Lollipop Machine $10, stands $10 each)
  *   Gummy bear bag = 1 gelatin + 1 sugar + 1–5 food colourings  (Gummy Bear Machine and shelf, $20 each)
- *   Cotton candy   = 1 sugar + 1 food colouring             (Cotton Candy Machine $30, cart out front $25)
- *   Marshmallow rocket = 1 gelatin + 1 sugar                (Marshmallow Rocket Machine $40, launch pad out front $30)
+ *   Cotton candy   = 1 sugar + 1 food colouring             (Cotton Candy Machine $30, table stand $25)
+ *   Marshmallow rocket = 1 gelatin + 1 sugar                (Marshmallow Rocket Machine $40, table display $30)
  *
  * Everything here is plain data and pure-ish functions (no Three.js, no DOM), so prices,
  * timings and recipes can be tuned in one place and checked without running the 3D scene.
@@ -98,9 +98,9 @@ export const UPGRADES = {
   gummyMachine: { name: 'Gummy Bear Machine', price: 20 },
   gummyShelf: { name: 'gummy bear shelf', price: 20 },
   cottonMachine: { name: 'Cotton Candy Machine', price: 30 },
-  cottonCart: { name: 'cotton candy cart', price: 25 },
+  cottonCart: { name: 'cotton candy stand', price: 25 },
   rocketMachine: { name: 'Marshmallow Rocket Machine', price: 40 },
-  rocketPad: { name: 'rocket launch pad', price: 30 },
+  rocketPad: { name: 'rocket launch display', price: 30 },
   flowerShop: { name: 'Flower Shop', price: 100 },
   coffeeShop: { name: 'Coffee Shop', price: 250 },
 };
@@ -116,8 +116,8 @@ export const RULES = {
   displaySlots: 4,      // chocolate bar display
   gummySlots: 4,        // gummy bear shelf
   lollySlots: 8,        // each lollipop stand
-  cottonSlots: 6,       // the cotton candy cart out front
-  rocketSlots: 6,       // the marshmallow rocket launch pad out front
+  cottonSlots: 6,       // the cotton candy stand
+  rocketSlots: 6,       // the marshmallow rocket display
   saleSeconds: [75, 140], // a displayed candy sells about this long after it is put out (marketing makes it sooner)
   flowerSlots: 12,      // bouquets on the flower shop's bucket stands
   flowerSale: [45, 100], // a bouquet sells about this long after it is put out
@@ -183,8 +183,8 @@ export function newState(profile = null) {
     gummyDisplay: [],     // [{ sellIn, colors, kind: 'gummy' }] bags on the gummy shelf
     lollyDisplay: [],     // [{ sellIn, color, stand, kind: 'lolly' }] lollipops on the two stands
     flowerDisplay: [],    // [{ sellIn, slot }] bouquets on the flower shop's bucket stands
-    cottonDisplay: [],    // [{ sellIn, color, kind: 'cotton' }] cones on the cotton candy cart
-    rocketDisplay: [],    // [{ sellIn, kind: 'rocket' }] marshmallow rockets on the launch pad
+    cottonDisplay: [],    // [{ sellIn, color, kind: 'cotton' }] cones on the cotton candy stand
+    rocketDisplay: [],    // [{ sellIn, kind: 'rocket' }] marshmallow rockets on the rocket display
     patches: {},          // flower patch id → seconds until it blooms again (missing = in bloom)
     selling: 0,           // bars a customer has picked up but not paid for yet
     sellingGummy: [],     // colours of bags a customer is carrying to the checkout
@@ -460,21 +460,21 @@ export function collectRocket(s) {
   Object.assign(r, { state: 'idle', t: 0 });
   return { ok: true };
 }
-// The two displays out front take everything you're carrying that fits.
+// The two table displays take everything you're carrying that fits.
 export function placeCotton(s, random = Math.random) {
-  if (!s.owned.cottonCart) return fail('Buy the cotton candy cart first');
+  if (!s.owned.cottonCart) return fail('Buy the cotton candy stand first');
   if (s.inv.cottonCandy <= 0) return fail('You have no cotton candy');
   const free = RULES.cottonSlots - s.cottonDisplay.length;
-  if (free <= 0) return fail('The cotton candy cart is full');
+  if (free <= 0) return fail('The cotton candy stand is full');
   const n = Math.min(free, s.inv.cottonCandy), [lo, hi] = RULES.saleSeconds;
   for (let i = 0; i < n; i++) { s.inv.cottonCandy -= 1; s.cottonDisplay.push({ sellIn: lo + random() * (hi - lo), color: s.cottons.shift() ?? 'colorRed', kind: 'cotton' }); }
   return { ok: true, n };
 }
 export function placeRockets(s, random = Math.random) {
-  if (!s.owned.rocketPad) return fail('Buy the rocket launch pad first');
+  if (!s.owned.rocketPad) return fail('Buy the rocket launch display first');
   if (s.inv.marshmallow <= 0) return fail('You have no marshmallow rockets');
   const free = RULES.rocketSlots - s.rocketDisplay.length;
-  if (free <= 0) return fail('The launch pad is full');
+  if (free <= 0) return fail('The rocket display is full');
   const n = Math.min(free, s.inv.marshmallow), [lo, hi] = RULES.saleSeconds;
   for (let i = 0; i < n; i++) { s.inv.marshmallow -= 1; s.rocketDisplay.push({ sellIn: lo + random() * (hi - lo), kind: 'rocket' }); }
   return { ok: true, n };

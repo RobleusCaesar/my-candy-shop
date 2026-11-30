@@ -55,14 +55,16 @@ The checklist in the top left walks new players through this the first time.
 
 ## Cotton candy and marshmallow rockets
 
-Two more machines stand either side of the way into the bakery. Their candy sells from two displays out front, either side of the shop door, and customers pay inside at the checkout.
+Two more machines stand either side of the way into the bakery. Their candy sells from displays on the two tables on the left of the shop, and customers pay at the checkout.
 
-| Candy | Recipe | Machine | Display out front | Sells for |
+| Candy | Recipe | Machine | Display (on a shop table) | Sells for |
 | --- | --- | --- | --- | --- |
-| Cotton candy | 1 sugar + 1 food coloring (pick the color) | Cotton Candy Machine, $30: a carnival cart with a spinning bowl, bubble shield and striped canopy | Cotton candy cart, $25 (6 cones) | $18 |
-| Marshmallow rocket | 1 gelatin + 1 sugar | Marshmallow Rocket Machine, $40: a mixer whips the marshmallow, it forms in a glass launch tube, the countdown lights climb, and the rocket lifts off | Rocket launch pad, $30 (6 rockets) | $22 |
+| Cotton candy | 1 sugar + 1 food coloring (pick the color) | Cotton Candy Machine, $30: a carnival cart with a spinning bowl, bubble shield and striped canopy | Cotton candy stand, $25 (6 cones) | $18 |
+| Marshmallow rocket | 1 gelatin + 1 sugar | Marshmallow Rocket Machine, $40: a mixer whips the marshmallow, it forms in a glass launch tube, the countdown lights climb, and the rocket lifts off | Rocket launch display, $30 (6 rockets) | $22 |
 
 Each machine takes 12 seconds. They're the 4th and 5th candies, and the most expensive: lollipop $3, chocolate bar $8, gummy bears $15, cotton candy $18, marshmallow rocket $22.
+
+A display only shows its price sign, and can only be bought, once you own the machine that makes its candy. That way the table you can buy next is easy to spot. Customers carry what they bought in their hand all the way home.
 
 ## Around town
 

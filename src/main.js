@@ -959,6 +959,7 @@ LOLLY_STANDS.forEach((p, k) => {
   const id = `lollyStand${k}`;
   interactables.push({
     ...candy.toWorld(p.x, p.z), r: 2.7,
+    when: () => !!(state.owned.lollipopMachine || state.owned[id]),
     prompt() {
       const price = Econ.UPGRADES[id].price;
       if (!state.owned[id]) return state.coins >= price ? { ok: true, text: `Buy a lollipop stand — $${price}` } : { ok: false, text: `Lollipop stand — $${price} (you have $${state.coins})` };
@@ -983,7 +984,7 @@ LOLLY_STANDS.forEach((p, k) => {
 function syncLollyStands(dt = 0) {
   lollyStands.forEach((s, k) => {
     const owned = state.owned[`lollyStand${k}`];
-    s.stand.visible = owned; s.forSale.visible = !owned;
+    s.stand.visible = owned; s.forSale.visible = !owned && !!state.owned.lollipopMachine;
     if (!owned) return;
     s.spin.rotation.y += dt * 0.35;
     const list = Econ.standEntries(state, k);
@@ -1140,12 +1141,12 @@ interactables.push({
       const r = Econ.buyUpgrade(state, 'cottonMachine'); if (!r.ok) return fail(r.reason);
       SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.cottonMachine.price); notice(`🎒 Your bag now holds ${Econ.bagSize(state)} things!`);
       toast('You bought the Cotton Candy Machine!', 'good');
-      notice(`Cotton candy: bring 1 sugar and 1 food coloring to the machine. Sell it from a cotton candy cart in front of your shop ($${Econ.UPGRADES.cottonCart.price}).`);
+      notice(`Cotton candy: bring 1 sugar and 1 food coloring to the machine. Sell it from the cotton candy stand on a table in your shop ($${Econ.UPGRADES.cottonCart.price}).`);
       return changed();
     }
     if (state.cotton.state === 'ready') {
       const r = Econ.collectCotton(state); if (!r.ok) return fail(r.reason);
-      SOUNDS.pickup(); toast(state.owned.cottonCart ? 'Got a cotton candy! Put it on the cart in front of your shop.' : 'Got a cotton candy! Buy the cotton candy cart in front of your shop to sell it.', 'good');
+      SOUNDS.pickup(); toast(state.owned.cottonCart ? 'Got a cotton candy! Put it on the cotton candy stand in your shop.' : 'Got a cotton candy! Buy the cotton candy stand in your shop to sell it.', 'good');
       return changed();
     }
     openPicker('cotton');
@@ -1248,12 +1249,12 @@ interactables.push({
       const r = Econ.buyUpgrade(state, 'rocketMachine'); if (!r.ok) return fail(r.reason);
       SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.rocketMachine.price); notice(`🎒 Your bag now holds ${Econ.bagSize(state)} things!`);
       toast('You bought the Marshmallow Rocket Machine!', 'good');
-      notice(`Marshmallow rockets: bring 1 gelatin and 1 sugar to the machine. Sell them from a rocket launch pad in front of your shop ($${Econ.UPGRADES.rocketPad.price}).`);
+      notice(`Marshmallow rockets: bring 1 gelatin and 1 sugar to the machine. Sell them from the rocket launch display on a table in your shop ($${Econ.UPGRADES.rocketPad.price}).`);
       return changed();
     }
     if (state.rocket.state === 'ready') {
       const r = Econ.collectRocket(state); if (!r.ok) return fail(r.reason);
-      SOUNDS.pickup(); toast(state.owned.rocketPad ? 'Got a marshmallow rocket! Put it on the launch pad in front of your shop.' : 'Got a marshmallow rocket! Buy the launch pad in front of your shop to sell it.', 'good');
+      SOUNDS.pickup(); toast(state.owned.rocketPad ? 'Got a marshmallow rocket! Put it on the rocket display in your shop.' : 'Got a marshmallow rocket! Buy the rocket launch display in your shop to sell it.', 'good');
       return changed();
     }
     const r = Econ.startRocket(state); if (!r.ok) return fail(r.reason);
@@ -1296,55 +1297,53 @@ function animateRocket(dt) {
 }
 
 // ---------------------------------------------------------------------------
-// Out front: a cotton candy cart and a marshmallow rocket launch pad either side of the door,
-// where everyone walking by can see them. Customers pick one up and pay inside.
+// The cotton candy stand and the rocket launch display sit on the two spare tables on the
+// left of the shop (opposite the gummy shelf). Their "for sale" signs only appear once you
+// own the matching machine, so it's clear which table to buy next.
 // ---------------------------------------------------------------------------
-const CART_AT = { x: -7.5, z: 4.5 }, PAD_AT = { x: 7.5, z: 4.5 };
-function outdoorForSale(at, title, price, color) {
-  const g = new THREE.Group(); g.position.set(at.x, 0.3, at.z); candy.g.add(g);
-  mesh(cylGeo, M.dark, g, 0, 0.9, 0, 0.1, 1.8, 0.1);
-  label(g, title, 0, 2.15, 0.06, 3.0, 0.42, '#fff8ec', '#c2456b');
-  label(g, `$${price}`, 0, 1.6, 0.06, 1.2, 0.5, color, '#ffffff');
-  for (const [px, pz, w, d] of [[0, -1.2, 3.6, 0.12], [0, 1.2, 3.6, 0.12], [-1.8, 0, 0.12, 2.4], [1.8, 0, 0.12, 2.4]]) cube(g, px, 0.02, pz, w, 0.02, d, mat(color, 0.6), false);
+const TABLE_TOP = 0.3 + SCALE.table;
+const CART_AT = { x: -9, z: -9 }, PAD_AT = { x: -9, z: -18.5 };
+function tableForSale(at, title, price, color) {
+  const g = new THREE.Group(); g.position.set(at.x, TABLE_TOP, at.z); candy.g.add(g);
+  mesh(cylGeo, M.dark, g, 0, 0.5, 0, 0.08, 1.0, 0.08);
+  label(g, title, 0, 1.25, 0.05, 2.8, 0.4, '#fff8ec', '#c2456b');
+  label(g, `$${price}`, 0, 0.82, 0.05, 1.0, 0.42, color, '#ffffff');
   return g;
 }
-// Cotton candy cart: striped cart on wheels with an umbrella; cones stand in a rack on top.
-const cart = new THREE.Group(); cart.position.set(CART_AT.x, 0.3, CART_AT.z); candy.g.add(cart);
-cube(cart, 0, 0.95, 0, 3.2, 1.1, 1.5, CM.white);
-for (let i = -3; i <= 3; i++) cube(cart, i * 0.45, 0.95, 0.76, 0.2, 1.1, 0.02, CM.red, false);
-cube(cart, 0, 1.0, 0.79, 2.7, 0.5, 0.04, CM.white, false);
-label(cart, `COTTON CANDY · $${Econ.ITEMS.cottonCandy.sellPrice}`, 0, 1.0, 0.82, 2.6, 0.42, null, '#e0457d', 900);
-for (const x of [-1.15, 1.15]) for (const z of [-0.8, 0.8]) { mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 24), CM.yellow, cart, x, 0.32, z); ball(cart, x, 0.32, z, 0.08, 0.08, 0.08, CM.red); }
-stripes(cart, 1.75, 0.9, -0.3, 2, 0.5, 0.08, CM.red, CM.white); cube(cart, 1.95, 1.65, -0.3, 0.5, 0.08, 0.08, CM.red).rotation.z = -0.5; // push handle
-cube(cart, 0, 1.55, 0, 3.3, 0.1, 1.6, CM.steel);
-cube(cart, 0, 1.75, 0, 2.9, 0.3, 1.2, CM.red);                                          // the cone rack
-const CART_SLOTS = [0.32, -0.32].flatMap(z => [-1.0, 0, 1.0].map(x => ({ x, z }))); // front row fills first
-for (const s of CART_SLOTS) mesh(cylGeo, CM.white, cart, s.x, 1.91, s.z, 0.3, 0.03, 0.3, false);
-const cartSeats = CART_SLOTS.map(s => { const g = new THREE.Group(); g.position.set(s.x, 1.72, s.z); cart.add(g); g.userData.shown = null; return g; });
-stripes(cart, 0, 1.9, -0.75, 7, 0.4, 0.12, CM.red, CM.white);
-const umbrella = new THREE.Group(); umbrella.position.set(0, 0, -0.75); cart.add(umbrella);
-canopy(umbrella, 4.85, 2.0, 0.7, 8, CM.white, CM.red);
-ball(umbrella, 0, 5.25, 0, 0.12, 0.12, 0.12, CM.red);
-candy.solid(CART_AT.x, CART_AT.z, 3.8, 2.0);
-const cartForSale = outdoorForSale(CART_AT, 'COTTON CANDY CART', Econ.UPGRADES.cottonCart.price, '#e0457d');
-// Rocket launch pad: rockets stand on little pedestals round a gantry with a blinking beacon.
-const pad = new THREE.Group(); pad.position.set(PAD_AT.x, 0.3, PAD_AT.z); candy.g.add(pad);
-mesh(cylGeo, RM.navy, pad, 0, 0.18, 0, 3.6, 0.36, 3.6);
-mesh(new THREE.TorusGeometry(1.8, 0.07, 8, 48), RM.yellow, pad, 0, 0.36, 0).rotation.x = Math.PI / 2;
-mesh(cylGeo, RM.white, pad, 0, 0.42, 0, 3.0, 0.1, 3.0);
-const PAD_SLOTS = Array.from({ length: Econ.RULES.rocketSlots }, (_, i) => { const a = i / Econ.RULES.rocketSlots * Math.PI * 2 + Math.PI / 6; return { x: Math.sin(a) * 1.15, z: Math.cos(a) * 1.15 }; }).sort((p, q) => q.z - p.z); // front spots fill first
-for (const s of PAD_SLOTS) mesh(cylGeo, RM.steel, pad, s.x, 0.55, s.z, 0.42, 0.18, 0.42);
-const padSeats = PAD_SLOTS.map(s => { const g = new THREE.Group(); g.position.set(s.x, 0.64, s.z); pad.add(g); g.userData.shown = null; return g; });
-for (const dx of [-0.18, 0.18]) mesh(cylGeo, RM.red, pad, dx, 2.0, 0, 0.12, 3.2, 0.12);
-for (let i = 0; i < 5; i++) cube(pad, 0, 0.8 + i * 0.6, 0, 0.42, 0.06, 0.06, RM.red, false).rotation.z = i % 2 ? 0.6 : -0.6;
-const padBeacon = ball(pad, 0, 3.75, 0, 0.17, 0.17, 0.17, mat('#ffffff', 0.4, { emissive: '#000000' }));
-cube(pad, 0, 3.15, 0.12, 3.0, 0.62, 0.1, RM.navy);
-label(pad, `ROCKETS · $${Econ.ITEMS.marshmallow.sellPrice}`, 0, 3.15, 0.18, 2.8, 0.5, null, '#ffd166', 900);
-const padLights = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return ball(pad, Math.sin(a) * 1.65, 0.4, Math.cos(a) * 1.65, 0.07, 0.07, 0.07, mat('#ffffff', 0.4, { emissive: '#ffd166', emissiveIntensity: 0.2 })); });
-candy.solid(PAD_AT.x, PAD_AT.z, 3.8, 3.8);
-const padForSale = outdoorForSale(PAD_AT, 'ROCKET LAUNCH PAD', Econ.UPGRADES.rocketPad.price, '#34406b');
-const outdoorStand = (at, id, item, label1, place, list, slots) => interactables.push({
-  ...candy.toWorld(at.x, at.z + 1.6), r: 3.2,
+// Cotton candy stand: a candy-striped box with a rack of six cones and a little umbrella.
+const cart = new THREE.Group(); cart.position.set(CART_AT.x, TABLE_TOP, CART_AT.z); candy.g.add(cart);
+cube(cart, 0, 0.25, 0, 3.9, 0.5, 1.6, CM.white);
+for (let i = -4; i <= 4; i++) for (const z of [-0.81, 0.81]) cube(cart, i * 0.45, 0.25, z, 0.2, 0.5, 0.02, CM.red, false);
+cube(cart, 0, 0.52, 0, 4.0, 0.06, 1.7, CM.red);
+const CART_SLOTS = [0.38, -0.38].flatMap(z => [-1.25, 0, 1.25].map(x => ({ x, z }))); // front row fills first
+for (const s of CART_SLOTS) mesh(cylGeo, CM.white, cart, s.x, 0.56, s.z, 0.32, 0.03, 0.32, false);
+const cartSeats = CART_SLOTS.map(s => { const g = new THREE.Group(); g.position.set(s.x, 0.4, s.z); cart.add(g); g.userData.shown = null; return g; });
+stripes(cart, -1.9, 0.55, -0.7, 6, 0.36, 0.1, CM.red, CM.white);
+const umbrella = new THREE.Group(); umbrella.position.set(-1.9, 0, -0.7); cart.add(umbrella);
+canopy(umbrella, 2.95, 1.15, 0.5, 8, CM.white, CM.red);
+ball(umbrella, 0, 3.24, 0, 0.09, 0.09, 0.09, CM.red);
+cube(cart, 0.6, 1.75, -0.78, 3.0, 0.5, 0.08, CM.white);
+for (const x of [-0.8, 2.0]) stripes(cart, x, 0.55, -0.78, 3, 0.4, 0.08, CM.red, CM.white);
+label(cart, `COTTON CANDY · $${Econ.ITEMS.cottonCandy.sellPrice}`, 0.6, 1.75, -0.73, 2.8, 0.42, null, '#e0457d', 900);
+const cartForSale = tableForSale(CART_AT, 'COTTON CANDY STAND', Econ.UPGRADES.cottonCart.price, '#e0457d');
+// Rocket launch display: a starry launch pad with six rockets on pedestals and a gantry sign.
+const pad = new THREE.Group(); pad.position.set(PAD_AT.x, TABLE_TOP, PAD_AT.z); candy.g.add(pad);
+cube(pad, 0, 0.12, 0, 4.0, 0.24, 1.9, RM.navy);
+for (let k = 0; k < 14; k++) for (const z of [-0.96, 0.96]) cube(pad, -1.86 + k * 0.286, 0.12, z, 0.14, 0.24, 0.02, k % 2 ? RM.yellow : RM.navy, false);
+for (let k = 0; k < 6; k++) mesh(new THREE.OctahedronGeometry(0.06), RM.yellow, pad, -1.7 + k * 0.68, 0.25, (k % 2 ? 0.75 : -0.75), 1, 0.3, 1, false);
+const PAD_SLOTS = [0.42, -0.42].flatMap(z => [-1.25, 0, 1.25].map(x => ({ x, z }))); // front row fills first
+for (const s of PAD_SLOTS) mesh(cylGeo, RM.steel, pad, s.x, 0.3, s.z, 0.5, 0.12, 0.5);
+const padSeats = PAD_SLOTS.map(s => { const g = new THREE.Group(); g.position.set(s.x, 0.36, s.z); pad.add(g); g.userData.shown = null; return g; });
+for (const x of [-1.9, 1.9]) mesh(cylGeo, RM.red, pad, x, 1.15, -0.85, 0.12, 2.1, 0.12);
+for (let i = 0; i < 3; i++) cube(pad, 1.9, 0.5 + i * 0.55, -0.85, 0.06, 0.06, 0.5, RM.red, false).rotation.x = i % 2 ? 0.6 : -0.6;
+cube(pad, 0, 1.95, -0.85, 3.9, 0.55, 0.1, RM.navy);
+label(pad, `ROCKETS · $${Econ.ITEMS.marshmallow.sellPrice}`, 0, 1.95, -0.79, 3.4, 0.46, null, '#ffd166', 900);
+const padBeacon = ball(pad, 1.9, 2.35, -0.85, 0.13, 0.13, 0.13, mat('#ffffff', 0.4, { emissive: '#000000' }));
+const padLights = Array.from({ length: 12 }, (_, i) => ball(pad, -1.95 + (i % 6) * 0.78, 0.26, i < 6 ? 0.9 : -0.9, 0.05, 0.05, 0.05, mat('#ffffff', 0.4, { emissive: '#ffd166', emissiveIntensity: 0.2 })));
+const padForSale = tableForSale(PAD_AT, 'ROCKET LAUNCH DISPLAY', Econ.UPGRADES.rocketPad.price, '#34406b');
+const tableStand = (at, id, machine, item, label1, place, list, slots) => interactables.push({
+  ...candy.toWorld(at.x, at.z), r: 3.5,
+  when: () => !!(state.owned[machine] || state.owned[id]),
   prompt() {
     const price = Econ.UPGRADES[id].price, n = list().length, max = Econ.RULES[slots], sell = Econ.ITEMS[item].sellPrice, have = state.inv[item];
     if (!state.owned[id]) return state.coins >= price ? { ok: true, text: `Buy a ${Econ.UPGRADES[id].name} — $${price}` } : { ok: false, text: `${label1} — $${price} (you have $${state.coins})` };
@@ -1361,25 +1360,23 @@ const outdoorStand = (at, id, item, label1, place, list, slots) => interactables
       return changed();
     }
     const r = place(state); if (!r.ok) return fail(r.reason);
-    SOUNDS.place(); toast(`${r.n} out front! Customers will come by over the next couple of minutes.`, 'good'); changed();
+    SOUNDS.place(); toast(`${r.n} out! Customers will come by over the next couple of minutes.`, 'good'); changed();
   },
 });
-outdoorStand(CART_AT, 'cottonCart', 'cottonCandy', 'Cotton candy cart', Econ.placeCotton, () => state.cottonDisplay, 'cottonSlots');
-outdoorStand(PAD_AT, 'rocketPad', 'marshmallow', 'Rocket launch pad', Econ.placeRockets, () => state.rocketDisplay, 'rocketSlots');
-let frontClock = 0, frontPlaced = false;
+tableStand(CART_AT, 'cottonCart', 'cottonMachine', 'cottonCandy', 'Cotton candy stand', Econ.placeCotton, () => state.cottonDisplay, 'cottonSlots');
+tableStand(PAD_AT, 'rocketPad', 'rocketMachine', 'marshmallow', 'Rocket launch display', Econ.placeRockets, () => state.rocketDisplay, 'rocketSlots');
+let frontClock = 0;
 function syncFrontDisplays(dt = 0) {
-  if (!frontPlaced) { frontPlaced = true; for (const [g, at] of [[cart, CART_AT], [pad, PAD_AT], [cartForSale, CART_AT], [padForSale, PAD_AT]]) { const w = candy.toWorld(at.x, at.z); g.position.y = groundAt(w.x, w.z); } }
   frontClock += dt;
-  cart.visible = !!state.owned.cottonCart; cartForSale.visible = !state.owned.cottonCart;
-  pad.visible = !!state.owned.rocketPad; padForSale.visible = !state.owned.rocketPad;
+  cart.visible = !!state.owned.cottonCart; cartForSale.visible = !state.owned.cottonCart && !!state.owned.cottonMachine;
+  pad.visible = !!state.owned.rocketPad; padForSale.visible = !state.owned.rocketPad && !!state.owned.rocketMachine;
   cartSeats.forEach((g, i) => {
     const key = state.cottonDisplay[i]?.color ?? null;
-    if (g.userData.shown !== key) { g.userData.shown = key; g.clear(); if (key) g.add(makeCottonCandy(key, 0.95)); }
+    if (g.userData.shown !== key) { g.userData.shown = key; g.clear(); if (key) g.add(makeCottonCandy(key, 1.0)); }
   });
   padSeats.forEach((g, i) => {
     const key = state.rocketDisplay[i] ? 'r' : null;
-    if (g.userData.shown !== key) { g.userData.shown = key; g.clear(); if (key) g.add(makeRocket(1.25)); }
-    if (key) g.position.y = 0.64 + Math.sin(frontClock * 2 + i) * 0.03;
+    if (g.userData.shown !== key) { g.userData.shown = key; g.clear(); if (key) g.add(makeRocket(1.05)); }
   });
   umbrella.rotation.y += dt * 0.25;
   padBeacon.material.emissive.set(Math.sin(frontClock * 3) > 0.3 ? '#ff4d4d' : '#3a0d0d');
@@ -1401,6 +1398,7 @@ label(shelfForSale, 'GUMMY BEAR SHELF', 0, 1.25, 0.05, 2.4, 0.4, '#fff8ec', '#c2
 label(shelfForSale, `$${Econ.UPGRADES.gummyShelf.price}`, 0, 0.82, 0.05, 1.0, 0.42, '#e86a92', '#ffffff');
 interactables.push({
   ...candy.toWorld(9, -18.5), r: 3.5,
+  when: () => !!(state.owned.gummyMachine || state.owned.gummyShelf),
   prompt() {
     const price = Econ.UPGRADES.gummyShelf.price;
     if (!state.owned.gummyShelf) return state.coins >= price ? { ok: true, text: `Buy a gummy bear shelf — $${price}` } : { ok: false, text: `Gummy bear shelf — $${price} (you have $${state.coins})` };
@@ -1423,7 +1421,7 @@ interactables.push({
 });
 function syncGummyShelf() {
   const owned = state.owned.gummyShelf;
-  gummyShelf.visible = owned; shelfForSale.visible = !owned;
+  gummyShelf.visible = owned; shelfForSale.visible = !owned && !!state.owned.gummyMachine;
   gummySlotGroups.forEach((g, i) => {
     const entry = state.gummyDisplay[i], key = entry ? entry.colors.join() : null;
     if (g.userData.shown === key) return;
@@ -1478,8 +1476,9 @@ const route = {
   checkout: [{ x: -4.5, z: -48.4 }, { x: 2, z: -50.8 }, candy.toWorld(7.2, -5.4), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
   gummyCheckout: [candy.toWorld(7.2, -12), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
   lollyCheckout: [candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
-  // From the cart or launch pad out front, in through the door to pay.
-  frontCheckout: sx => [candy.toWorld(sx * 3.6, 6.8), candy.toWorld(0, 5.2), { x: 0, z: -46.5 }, { x: 3, z: -49 }, candy.toWorld(7.2, -5.4), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
+  // From the cotton candy stand or the rocket display on the left, across to the register.
+  cottonCheckout: [candy.toWorld(-5.5, -11.2), candy.toWorld(-2.5, -8), candy.toWorld(3, -6.5), candy.toWorld(7.2, -6.5), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
+  rocketCheckout: [candy.toWorld(-3, -16.5), candy.toWorld(-2.5, -8), candy.toWorld(3, -6.5), candy.toWorld(7.2, -6.5), candy.toWorld(7.2, -9.4), candy.toWorld(14.4, -9.3)],
   home: home => [candy.toWorld(7.2, -9.4), candy.toWorld(7.2, -5.4), { x: 3, z: -49 }, { x: 0, z: -46.5 }, ...routeFromHome(home).slice(0, -2).reverse()],
 };
 // Where customers stand to look at the display (front side, then the end), so several can browse at once.
@@ -1498,14 +1497,13 @@ const LOLLY_SPOTS = [
   [{ ...candy.toWorld(5.4, -11.3), face: Math.PI }, { ...candy.toWorld(3.5, -13.2), face: Math.PI / 2 }],
   [{ ...candy.toWorld(-5.4, -11.9), face: Math.PI }, { ...candy.toWorld(-3.5, -13.8), face: -Math.PI / 2 }],
 ];
-// ...and out front at the cotton candy cart and the rocket launch pad.
-const COTTON_SPOTS = [{ ...candy.toWorld(CART_AT.x, CART_AT.z + 2.4), face: Math.PI }, { ...candy.toWorld(CART_AT.x + 2.7, CART_AT.z), face: -Math.PI / 2 }];
-const ROCKET_SPOTS = [{ ...candy.toWorld(PAD_AT.x, PAD_AT.z + 2.6), face: Math.PI }, { ...candy.toWorld(PAD_AT.x - 2.7, PAD_AT.z), face: Math.PI / 2 }];
-const outFront = entry => entry.kind === 'cotton' || entry.kind === 'rocket';
+// ...and at the cotton candy stand and the rocket display (some spots need a detour round the furniture).
+const COTTON_SPOTS = [{ ...candy.toWorld(-6.2, -9), face: -Math.PI / 2 }, { ...candy.toWorld(-9, -11.2), face: 0, via: [candy.toWorld(-5.5, -11.2)] }];
+const ROCKET_SPOTS = [{ ...candy.toWorld(-9, -16.4), face: Math.PI }, { ...candy.toWorld(-6.2, -18.5), face: -Math.PI / 2, via: [candy.toWorld(-2.5, -16)] }];
 const spotsFor = entry => entry.kind === 'cotton' ? COTTON_SPOTS : entry.kind === 'rocket' ? ROCKET_SPOTS : entry.kind === 'gummy' ? GUMMY_SPOTS : entry.kind === 'lolly' ? LOLLY_SPOTS[entry.stand] : entry.kind === 'gumball' ? GUM_BROWSE[entry.machine] : BROWSE_SPOTS;
 const allEntries = () => [...state.display, ...state.gummyDisplay, ...state.lollyDisplay, ...state.cottonDisplay, ...state.rocketDisplay, ...gumEntries.filter(e => state.owned[`gumball${e.machine}`] && state.gumball[e.machine] > 0)];
 const pathLength = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
-const travelTime = (home, entry) => pathLength([...(outFront(entry) ? routeFromHome(home).slice(0, -3) : routeFromHome(home)), spotsFor(entry)[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
+const travelTime = (home, entry) => pathLength([...routeFromHome(home), spotsFor(entry)[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
 // Customers get a random look from the same options the player chooses from.
 const customers = [];
 let lastSpawn = -99, gameTime = 0;
@@ -1540,8 +1538,7 @@ function spawnCustomer(entry) {
   const inPath = routeFromHome(entry.home);
   ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
   const browse = pickBrowse(entry);
-  const path = outFront(entry) ? [...inPath.slice(1, -3), browse] : [...inPath.slice(1), browse]; // the front displays are outside
-  const c = { ...ch, ch, entry, home: entry.home, browse, inPath, path, phase: 'arriving', wait: 0, front: outFront(entry) };
+  const c = { ...ch, ch, entry, home: entry.home, browse, inPath, path: [...inPath.slice(1), ...(browse.via ?? []), browse], phase: 'arriving', wait: 0 };
   entry.customer = c; customers.push(c); lastSpawn = gameTime;
 }
 function walk(c, dt, speed) {
@@ -1565,7 +1562,7 @@ function turnAwayAtClosing(c) {
     return;
   }
   if (c.phase !== 'arriving' || !c.inPath) return;
-  const at = c.inPath.indexOf(c.path[0]), next = at < 0 ? c.inPath.length - (c.front ? 3 : 0) : at; // the route point they're heading to
+  const at = c.inPath.indexOf(c.path[0]), next = at < 0 ? c.inPath.length : at; // the route point they're heading to
   c.entry.customer = null; c.entry = null;
   c.phase = 'leaving'; c.path = c.inPath.slice(0, Math.max(1, next)).reverse();
 }
@@ -1585,7 +1582,7 @@ function stepCustomer(c, dt) {
       else if (c.entry.kind === 'cotton') { c.carry = makeCottonCandy(c.entry.color, 0.6); c.carry.position.set(0.02, -1.05, 0.12); c.hand.parent.add(c.carry); }
       else if (c.entry.kind === 'rocket') { c.carry = makeRocket(0.55); c.carry.position.set(0.02, -1.0, 0.14); c.hand.parent.add(c.carry); }
       else c.hand.visible = true;
-      c.phase = 'toCheckout'; c.path = (outFront(c.entry) ? route.frontCheckout(c.entry.kind === 'cotton' ? -1 : 1) : c.entry.kind === 'gummy' ? route.gummyCheckout : c.entry.kind === 'lolly' ? route.lollyCheckout : route.checkout).slice();
+      c.phase = 'toCheckout'; c.path = (c.entry.kind === 'cotton' ? route.cottonCheckout : c.entry.kind === 'rocket' ? route.rocketCheckout : c.entry.kind === 'gummy' ? route.gummyCheckout : c.entry.kind === 'lolly' ? route.lollyCheckout : route.checkout).slice();
     }
   } else if (c.phase === 'toCheckout') { c.phase = 'paying'; c.wait = 1.3; }
   else if (c.phase === 'paying') {
@@ -1593,8 +1590,7 @@ function stepCustomer(c, dt) {
     if ((c.wait -= dt) <= 0) {
       const gummy = c.entry.kind === 'gummy', lolly = c.entry.kind === 'lolly', cotton = c.entry.kind === 'cotton', rocket = c.entry.kind === 'rocket';
       const price = gummy ? Econ.pay(state, 'gummyBag', c.entry.colors) : lolly ? Econ.pay(state, 'lollipop', c.entry) : cotton ? Econ.pay(state, 'cottonCandy', c.entry) : rocket ? Econ.pay(state, 'marshmallow') : Econ.pay(state);
-      c.hand.visible = false; if (c.carry) { c.carry.parent?.remove(c.carry); c.carry = null; }
-      SOUNDS.sale(); floatCoins(price); clerkWave();
+      SOUNDS.sale(); // they keep what they bought in hand until they're home floatCoins(price); clerkWave();
       toast(`A customer bought ${gummy ? 'a bag of gummy bears' : lolly ? 'a lollipop' : cotton ? 'a cotton candy' : rocket ? 'a marshmallow rocket' : 'a chocolate bar'}! +$${price}`, 'good'); changed();
       c.phase = 'leaving'; c.path = route.home(c.home);
     }
@@ -1658,7 +1654,7 @@ function stepStroller(c, dt) {
     const entry = options[Math.floor(Math.random() * options.length)];
     if (entry) { // they spot some candy on display and decide to buy it
       Object.assign(c, { kind: 'buyer', entry, browse: pickBrowse(entry), phase: 'arriving' });
-      entry.customer = c; entry.home = c.home; c.path = outFront(entry) ? [{ x: 0, z: -44.3 }, c.browse] : [c.browse];
+      entry.customer = c; entry.home = c.home; c.path = [...(c.browse.via ?? []), c.browse];
       return;
     }
     c.plan.unshift(Math.random() < 0.5 ? 'SI_BARRELS' : 'SI_LOLLI');

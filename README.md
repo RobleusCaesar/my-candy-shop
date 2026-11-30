@@ -93,6 +93,8 @@ Sugarbell is hosting its **Candy Festival** this week.
 | `src/critters.js` | Dogs on leashes and garden rabbits |
 | `src/hud.js` | Bank account, inventory bar, goal checklist, messages and sounds |
 | `src/main.js` | The main buildings, the machine, the display, customers and controls |
+| `src/candyshop.js` | The candy shop makeover: smooth high-poly shapes, trim, windows, roof cupcake, wall panelling, lights and bakery fittings |
+| `docs/TEXTURES.md` | The ideal texture for every object in the candy shop and bakery, for when real texture files are added |
 | `src/decor.js` | Everything decorative: interior and exterior details, the houses, chapel, town hall and park, landscaping, the town edge and the sky |
 | `src/kit.js` | The shared building kit: materials, textures, shapes, the `Site` frame, furniture, flowers and instancing |
 

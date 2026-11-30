@@ -5,8 +5,9 @@ import {
   SCALE, SW, mat, M, boxGeo, sphereGeo, cylGeo, capsuleGeo, domeGeo, coneGeo, mesh, cube, ball, label, tileMaterial, paver, rand,
   world, colliders, raised, rooms, doors, wallMeshes, block, slab, Site, quad, gableRoof, shelfUnit, counter, table, reservedSpot,
   awning, lantern, flower, flowerBed, flowerCircle, buildFlowers, PALETTES,
-  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats, exits, EXIT_MAT, doormat,
+  fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats, exits, EXIT_MAT, doormat, brickMaterial,
 } from './kit.js';
+import { upgradeGeometry } from './candyshop.js';
 import { decorateTown, board } from './decor.js';
 import { setPart } from './shops.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
@@ -172,7 +173,7 @@ for (const sx of [-1, 1]) {
 }
 // Roof: flat deck over everything, a frosted dome over the shop floor, chimney over the bakery.
 const R = candy.roof;
-cube(R, 0, 8.2, -25, 41.2, 0.4, 51.2, mat('#e98aa3'));
+cube(R, 0, 8.2, -25, 41.2, 0.4, 51.2, tileMaterial('#ea8ca5', '#e3829c', 41.2, 51.2, 1.4, { grout: '#f3b3c4', roughness: 0.6 }));
 const dome = mesh(domeGeo, mat('#f6a9bd', 0.6), R, 0, 8.35, -14, 15, 7, 12.5);
 dome.castShadow = true;
 for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; ball(R, Math.sin(a) * 15, 8.5, -14 + Math.cos(a) * 12.5, 1.1, 0.7, 1.1, M.white); }
@@ -182,8 +183,11 @@ for (let i = 0; i < 22; i++) {
 }
 mesh(cylGeo, M.white, R, 0, 9.1, -1.6, 4.6, 0.2, 4.6).rotation.x = Math.PI / 2 - 0.25;
 mesh(cylGeo, M.glass, R, 0, 9.1, -1.5, 3.9, 0.22, 3.9).rotation.x = Math.PI / 2 - 0.25;
-cube(R, 12, 10, -42, 2.4, 4, 2.4, mat('#d9a38a'));
-cube(R, 12, 12.1, -42, 2.8, 0.4, 2.8, C.trim);
+cube(R, 12, 10.2, -42, 2.4, 4.4, 2.4, brickMaterial('#d98f7a', '#f3d9cf', 2.4, 4.4));
+cube(R, 12, 12.45, -42, 2.9, 0.3, 2.9, C.trim);
+cube(R, 12, 12.75, -42, 2.6, 0.3, 2.6, C.wall);
+for (const dx of [-0.55, 0.55]) mesh(cylGeo, mat('#c8705a'), R, 12 + dx, 13.35, -42, 0.6, 0.9, 0.6);
+for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ball(R, 12 + Math.cos(a) * 1.35, 12.62, -42 + Math.sin(a) * 1.35, 0.32, 0.26, 0.32, C.frosting); }
 
 // Shop floor interior: rose wainscot, empty wall shelves, display tables, checkout.
 for (const sx of [-1, 1]) cube(candy.g, sx * 19.72, 1.0, -14, 0.06, 1.4, 27.5, C.rose, false);
@@ -2331,6 +2335,7 @@ function animate() {
   frame(Math.min(clock.getDelta(), 0.05));
   renderer.render(scene, camera);
 }
+upgradeGeometry(candy.g); // smooth, higher-poly shapes throughout the candy shop
 locationChip.textContent = 'Sugarbell Lane';
 placeHeroAtShop();
 updateCamera(1);

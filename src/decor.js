@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mapleManor, cityHall, boardedUp, lockDoor } from './buildings.js';
 import { shopInterior } from './shops.js';
+import { dressCandyShop, HI } from './candyshop.js';
 import { doormat } from './kit.js';
 import {
   SW, mat, M, boxGeo, sphereGeo, cylGeo, coneGeo, domeGeo, lowSphere, midSphere, lowCyl, lowCone, mesh, cube, ball, label, paver, rand,
@@ -62,14 +63,15 @@ const onShelf = (sx, sz, rot, u, v = 0.1) => [sx + u * Math.cos(rot) + v * Math.
 const BOARDS = [1.5, 2.4, 3.3]; // site-local tops of the three reachable shelf boards
 
 function jar(parent, x, y, z, color, s = 1) {
-  inst(parent, cylGeo, D.glass, x, y + 0.34 * s, z, 0.58 * s, 0.68 * s, 0.58 * s);
-  inst(parent, cylGeo, D.white, x, y + 0.26 * s, z, 0.5 * s, 0.5 * s, 0.5 * s, 0, color);
-  inst(parent, cylGeo, D.gold, x, y + 0.72 * s, z, 0.5 * s, 0.09 * s, 0.5 * s);
-  inst(parent, lowSphere, D.gold, x, y + 0.79 * s, z, 0.08 * s, 0.06 * s, 0.08 * s);
+  inst(parent, HI.jarGlass, D.glass, x, y, z, s, s, s);
+  inst(parent, HI.cyl, D.white, x, y + 0.26 * s, z, 0.5 * s, 0.48 * s, 0.5 * s, 0, color);
+  inst(parent, HI.midSphere, D.white, x, y + 0.5 * s, z, 0.25 * s, 0.07 * s, 0.25 * s, 0, color);
+  inst(parent, HI.jarLid, D.gold, x, y + 0.7 * s, z, s, s, s);
 }
 function tin(parent, x, y, z, color, s = 1) {
-  inst(parent, cylGeo, D.white, x, y + 0.24 * s, z, 0.4 * s, 0.48 * s, 0.4 * s, 0, color);
-  inst(parent, cylGeo, D.steel, x, y + 0.5 * s, z, 0.42 * s, 0.05 * s, 0.42 * s);
+  inst(parent, HI.tin, D.white, x, y, z, s, s, s, 0, color);
+  inst(parent, HI.cyl, D.steel, x, y + 0.5 * s, z, 0.44 * s, 0.05 * s, 0.44 * s);
+  inst(parent, HI.midSphere, D.steel, x, y + 0.54 * s, z, 0.05 * s, 0.04 * s, 0.05 * s);
 }
 function packet(parent, x, y, z, color, ry, s = 1) {
   inst(parent, boxGeo, D.white, x, y + 0.32 * s, z, 0.42 * s, 0.64 * s, 0.26 * s, ry, color);
@@ -84,17 +86,18 @@ function fillShelf(site, sx, sz, len, rot, rows, put) {
   }
 }
 function candyBarrel(parent, x, y, z, color, s = 1) {
-  inst(parent, cylGeo, D.barrel, x, y + 0.6 * s, z, 1.1 * s, 1.2 * s, 1.1 * s, 0, null, { cast: true });
-  for (const h of [0.22, 0.98]) inst(parent, cylGeo, D.iron, x, y + h * s, z, 1.14 * s, 0.07 * s, 1.14 * s);
+  inst(parent, HI.barrel, D.barrel, x, y, z, s, s, s, 0, null, { cast: true });
+  for (const [h, r] of [[0.14, 0.53], [0.4, 0.56], [0.8, 0.56], [1.06, 0.53]]) inst(parent, HI.torus, D.iron, x, y + h * s, z, r * s, r * s, 0.4 * s, 0, null, { rx: Math.PI / 2 });
   for (let i = 0; i < 12; i++) {
     const a = i * 2.4, r = (i % 3) * 0.17 * s;
-    inst(parent, lowSphere, D.white, x + Math.cos(a) * r, y + (1.2 + 0.08 * (2 - i % 3)) * s, z + Math.sin(a) * r, 0.17 * s, 0.13 * s, 0.17 * s, 0, i % 4 ? color : '#fffaf0');
+    inst(parent, HI.midSphere, D.white, x + Math.cos(a) * r, y + (1.16 + 0.08 * (2 - i % 3)) * s, z + Math.sin(a) * r, 0.17 * s, 0.13 * s, 0.17 * s, 0, i % 4 ? color : '#fffaf0');
   }
 }
 function lollipop(parent, x, y, z, color, s = 1, ry = 0) {
   inst(parent, cylGeo, D.stick, x, y + 0.45 * s, z, 0.05 * s, 0.9 * s, 0.05 * s);
-  inst(parent, cylGeo, D.white, x, y + 1.05 * s, z, 0.62 * s, 0.1 * s, 0.62 * s, ry, color, { rx: Math.PI / 2 });
-  inst(parent, cylGeo, D.white, x, y + 1.05 * s, z, 0.3 * s, 0.11 * s, 0.3 * s, ry, '#fffaf0', { rx: Math.PI / 2 });
+  inst(parent, HI.cyl, D.white, x, y + 1.05 * s, z, 0.62 * s, 0.1 * s, 0.62 * s, ry, color, { rx: Math.PI / 2 });
+  inst(parent, HI.torus, D.white, x, y + 1.05 * s, z, 0.2 * s, 0.2 * s, 0.5 * s, ry, '#fffaf0');
+  inst(parent, HI.cyl, D.white, x, y + 1.05 * s, z, 0.14 * s, 0.11 * s, 0.14 * s, ry, '#fffaf0', { rx: Math.PI / 2 });
 }
 function sconce(parent, x, y, z, ry) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
@@ -324,6 +327,7 @@ function candyShop(candy, C) {
   cube(back, -15, 0.8, 0.9, 1.8, 1.6, 1.2, D.steel);
   mesh(cylGeo, D.iron, back, -15, 0.9, 1.52, 1.3, 0.04, 1.3).rotation.x = Math.PI / 2;
   block(15, -97.15, 1.9, 1.3);
+  dressCandyShop(candy);
 }
 
 // ---------------------------------------------------------------------------

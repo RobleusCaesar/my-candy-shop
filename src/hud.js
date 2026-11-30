@@ -7,6 +7,7 @@ export const ICONS = {
   gelatin: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="8" width="22" height="26" rx="3" fill="#fbe7c6" stroke="#d9b98a" stroke-width="1.5"/><rect x="9" y="15" width="22" height="9" fill="#f3a6bd"/><circle cx="20" cy="29" r="3" fill="#f6d04d"/></svg>`,
   gummyBag: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 12h20l2 22H8z" fill="#eaf6ff" stroke="#9fc6e6" stroke-width="1.5"/><path d="M12 9h16v4H12z" fill="#e0457d"/><circle cx="15" cy="20" r="3.2" fill="#e8455a"/><circle cx="24" cy="19" r="3.2" fill="#5cc46a"/><circle cx="19" cy="27" r="3.2" fill="#f6d04d"/><circle cx="26" cy="28" r="3.2" fill="#9b6bd1"/></svg>`,
   ...Object.fromEntries(GUMMY_COLORS.map(c => [c.id, `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="16" y="4" width="8" height="9" rx="2" fill="#fffaf0" stroke="#ccc"/><path d="M12 14h16v18a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="${c.hex}"/><rect x="14" y="20" width="12" height="7" rx="1.5" fill="#fff" opacity=".85"/></svg>`])),
+  lollipop: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="18.5" y="20" width="3" height="17" rx="1.5" fill="#fffaf0" stroke="#d9cdb7"/><circle cx="20" cy="15" r="11" fill="#f37c9c"/><circle cx="20" cy="15" r="6.5" fill="none" stroke="#fffaf0" stroke-width="2.2"/><circle cx="20" cy="15" r="2.4" fill="#fffaf0"/></svg>`,
   chocolateBar: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="13" width="32" height="14" rx="2" fill="#e0577f"/><rect x="4" y="13" width="5" height="14" fill="#e5ad55"/><rect x="31" y="13" width="5" height="14" fill="#e5ad55"/><rect x="15" y="13" width="10" height="14" fill="#fff4e6"/><rect x="17" y="17" width="6" height="6" rx="1" fill="#6b3f2a"/></svg>`,
 };
 
@@ -36,9 +37,32 @@ export function renderHud(s) {
       ${ICONS[id]}<span class="count">${s.inv[id]}</span><span class="name">${ITEMS[id].plural}</span>
     </div>`).join('') + `<div class="capacity">${carried(s)}/${RULES.inventoryCap}</div>`;
   const step = goalStep(s);
-  els.goals.innerHTML = step >= GOALS.length
-    ? `<li class="done-all">Your first sale! Buy more ingredients and keep the shop stocked.</li>`
-    : GOALS.map((g, i) => `<li class="${i < step ? 'done' : i === step ? 'now' : ''}">${g}</li>`).join('');
+  if (step !== goalState.step) {
+    // The "first sale" message shows for 20 seconds when it happens (not when loading a game that's past it).
+    if (step >= GOALS.length && goalState.step >= 0 && goalState.step < GOALS.length) goalState.doneUntil = performance.now() + NOTICE_MS;
+    goalState.step = step;
+  }
+  renderGoals();
+}
+
+// The top-left card: tutorial goals while learning, then a space for short notices that
+// go away by themselves after 20 seconds.
+const NOTICE_MS = 20000;
+const goalState = { step: -1, doneUntil: 0, notice: null, noticeUntil: 0, timer: 0 };
+function renderGoals() {
+  const now = performance.now(), g = goalState;
+  let html = '';
+  if (g.notice && now < g.noticeUntil) html = `<li class="done-all">${g.notice}</li>`;
+  else if (g.step >= 0 && g.step < GOALS.length) html = GOALS.map((t, i) => `<li class="${i < g.step ? 'done' : i === g.step ? 'now' : ''}">${t}</li>`).join('');
+  else if (now < g.doneUntil) html = '<li class="done-all">Your first sale! Buy more ingredients and keep the shop stocked.</li>';
+  if (els.goals.innerHTML !== html) els.goals.innerHTML = html;
+  els.goals.hidden = !html;
+  clearTimeout(g.timer);
+  const next = Math.min(...[g.noticeUntil, g.doneUntil].filter(t => t > now));
+  if (Number.isFinite(next)) g.timer = setTimeout(renderGoals, next - now + 30);
+}
+export function notice(text, seconds = NOTICE_MS / 1000) {
+  goalState.notice = text; goalState.noticeUntil = performance.now() + seconds * 1000; renderGoals();
 }
 
 let toastTimer = 0;

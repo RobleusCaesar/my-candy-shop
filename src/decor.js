@@ -147,7 +147,7 @@ function candyShop(candy, C) {
   board(g, [{ text: 'HANDMADE DAILY', size: 0.7 }], 12.5, 5.0, -27.72, 6.2, 0.9, '#fff8ec', '#c2456b', { frame: '#e2b65e' });
   // Chalkboard menu above the back bar behind the checkout.
   cube(g, 19.62, 5.9, -7.5, 0.12, 2.9, 5.4, D.darkWood, false);
-  board(g, [{ text: "TODAY'S SWEETS", size: 0.7, color: '#ffd1dc' }, { text: 'Chocolate Bar · $8', size: 0.55 }, { text: 'Gummy Bears · $15', size: 0.55 }, { text: 'Taffy · coming soon', size: 0.5, color: '#cfe8d8' }],
+  board(g, [{ text: "TODAY'S SWEETS", size: 0.7, color: '#ffd1dc' }, { text: 'Chocolate Bar · $8', size: 0.55 }, { text: 'Lollipops · $3', size: 0.55 }, { text: 'Gummy Bears · $15', size: 0.55 }],
     19.55, 5.9, -7.5, 5, 2.5, '#2f3b36', '#fff8ec').rotation.y = -Math.PI / 2;
 
   // Glass jars of penny candy fill the wall shelves.
@@ -178,16 +178,7 @@ function candyShop(candy, C) {
     }
     candy.solid(x, z, 0.9, 0.9);
   }
-  // Lollipop trees.
-  for (const [x, z] of [[5.4, -13.2], [-5.4, -13.8]]) {
-    mesh(coneGeo, D.cream, g, x, 0.55, z, 0.8, 0.5, 0.8);
-    mesh(cylGeo, D.cream, g, x, 1.9, z, 0.12, 2.8, 0.12);
-    for (const [y, r, n] of [[1.4, 0.75, 9], [2.3, 0.6, 7], [3.1, 0.42, 5]]) {
-      mesh(cylGeo, D.cream, g, x, y, z, r * 2, 0.08, r * 2);
-      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; lollipop(g, x + Math.cos(a) * r * 0.85, y, z + Math.sin(a) * r * 0.85, CANDY[i % 6], 0.45, -a + Math.PI / 2); }
-    }
-    candy.solid(x, z, 1.5, 1.5);
-  }
+  // The two lollipop stands in the middle of the shop are bought and stocked by the player (main.js).
   pottedPlant(g, 18.7, 0.3, -1.35); pottedPlant(g, -18.7, 0.3, -1.35);
   candy.solid(18.7, -1.35, 1, 1); candy.solid(-18.7, -1.35, 1, 1);
   // Welcome mat and the shop bell above the door.

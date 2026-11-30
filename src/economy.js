@@ -2,8 +2,9 @@
  * Game rules and state for the core loop:
  *   buy ingredients → make candy in a machine → put it on display → a customer buys it.
  *
- * Two candies so far:
+ * Three candies so far:
  *   Chocolate bar  = 1 chocolate + 1 sugar                     (Chocolate Bar Maker, owned from the start)
+ *   3 lollipops    = 1 sugar + 1 food colouring              (Lollipop Machine $10, stands $10 each)
  *   Gummy bear bag = 1 gelatin + 1 sugar + 1–5 food colourings  (Gummy Bear Machine and shelf, $20 each)
  *
  * Everything here is plain data and pure-ish functions (no Three.js, no DOM), so prices,
@@ -26,14 +27,19 @@ export const ITEMS = {
   ...Object.fromEntries(GUMMY_COLORS.map(c => [c.id, { name: `${c.name} food coloring`, plural: `${c.name} coloring`, buyPrice: 1, hex: c.hex }])),
   chocolateBar: { name: 'Chocolate bar', plural: 'Chocolate bars', sellPrice: 8 },
   gummyBag: { name: 'Bag of gummy bears', plural: 'Gummy bags', sellPrice: 15 },
+  lollipop: { name: 'Lollipop', plural: 'Lollipops', sellPrice: 3 },
 };
 
 export const RECIPES = {
   chocolateBar: { inputs: { chocolate: 1, sugar: 1 }, seconds: 8 },
   gummyBag: { inputs: { gelatin: 1, sugar: 1 }, seconds: 10 }, // plus one of each chosen colour
+  lollipop: { inputs: { sugar: 1 }, seconds: 10, makes: 3 },    // plus one food colouring
 };
 
 export const UPGRADES = {
+  lollipopMachine: { name: 'Lollipop Machine', price: 10 },
+  lollyStand0: { name: 'lollipop stand', price: 10 },
+  lollyStand1: { name: 'lollipop stand', price: 10 },
   gummyMachine: { name: 'Gummy Bear Machine', price: 20 },
   gummyShelf: { name: 'gummy bear shelf', price: 20 },
   flowerShop: { name: 'Flower Shop', price: 100 },
@@ -46,6 +52,7 @@ export const RULES = {
   restockSeconds: 30,   // each ingredient shelf refills one unit this often
   displaySlots: 4,      // chocolate bar display
   gummySlots: 4,        // gummy bear shelf
+  lollySlots: 8,        // each lollipop stand
   saleSeconds: [60, 120], // a displayed candy sells this long after it is put out
 };
 
@@ -58,17 +65,21 @@ export function newState(profile = null) {
     day: 1,               // day counter (daynight.js)
     clock: 0,             // seconds since 6 AM of the current day
     coins: RULES.startCoins,
-    inv: { chocolate: 0, sugar: 0, gelatin: 0, ...zeroes(COLOR_IDS), chocolateBar: 0, gummyBag: 0 },
+    inv: { chocolate: 0, sugar: 0, gelatin: 0, ...zeroes(COLOR_IDS), chocolateBar: 0, gummyBag: 0, lollipop: 0 },
     bags: [],             // colours of each gummy bag being carried (same order as inv.gummyBag)
+    lollies: [],          // colour of each lollipop being carried (same order as inv.lollipop)
     stock: { ...RULES.shelfMax },
     restock: zeroes(Object.keys(RULES.shelfMax)),
-    owned: { gummyMachine: false, gummyShelf: false, flowerShop: false },
+    owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false },
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
+    lolly: { state: 'idle', t: 0, color: null },
     display: [],          // [{ sellIn }] chocolate bars on display
     gummyDisplay: [],     // [{ sellIn, colors, kind: 'gummy' }] bags on the gummy shelf
+    lollyDisplay: [],     // [{ sellIn, color, stand, kind: 'lolly' }] lollipops on the two stands
     selling: 0,           // bars a customer has picked up but not paid for yet
     sellingGummy: [],     // colours of bags a customer is carrying to the checkout
+    sellingLolly: [],     // { color, stand } of lollipops on their way to the checkout
     sold: 0,
     earned: 0,
   };
@@ -144,6 +155,41 @@ export function collectGummy(s) {
   return { ok: true };
 }
 
+// Lollipops: one sugar and one food colouring make three lollipops of that colour.
+export function startLolly(s, color) {
+  const L = s.lolly;
+  if (!s.owned.lollipopMachine) return fail('Buy the Lollipop Machine first');
+  if (L.state !== 'idle') return fail('The lollipop machine is busy');
+  if (s.inv.sugar < 1) return fail('You need 1 sugar');
+  if (!COLOR_IDS.includes(color)) return fail('Pick a food coloring');
+  if (s.inv[color] < 1) return fail(`You don't have any ${ITEMS[color].plural.toLowerCase()}`);
+  s.inv.sugar -= 1; s.inv[color] -= 1;
+  Object.assign(L, { state: 'running', t: 0, color });
+  return { ok: true };
+}
+export function collectLolly(s) {
+  const L = s.lolly, n = RECIPES.lollipop.makes;
+  if (L.state !== 'ready') return fail('Nothing to collect yet');
+  if (spaceLeft(s) < n) return fail(`Make room for ${n} lollipops in your bag`);
+  s.inv.lollipop += n; for (let i = 0; i < n; i++) s.lollies.push(L.color);
+  Object.assign(L, { state: 'idle', t: 0, color: null });
+  return { ok: true, n };
+}
+export const standEntries = (s, stand) => s.lollyDisplay.filter(d => d.stand === stand);
+// Fills the stand with as many of the lollipops you're carrying as it has room for.
+export function placeLollies(s, stand, random = Math.random) {
+  if (!s.owned[`lollyStand${stand}`]) return fail('Buy this lollipop stand first');
+  if (s.inv.lollipop <= 0) return fail('You have no lollipops');
+  const free = RULES.lollySlots - standEntries(s, stand).length;
+  if (free <= 0) return fail('This lollipop stand is full');
+  const n = Math.min(free, s.inv.lollipop), [lo, hi] = RULES.saleSeconds;
+  for (let i = 0; i < n; i++) {
+    s.inv.lollipop -= 1;
+    s.lollyDisplay.push({ sellIn: lo + random() * (hi - lo), color: s.lollies.shift() ?? 'colorRed', stand, kind: 'lolly' });
+  }
+  return { ok: true, n };
+}
+
 export function placeOnDisplay(s, random = Math.random) {
   if (s.inv.chocolateBar <= 0) return fail('You have no chocolate bars to display');
   if (s.display.length >= RULES.displaySlots) return fail('The display is full');
@@ -168,11 +214,17 @@ export function takeFromDisplay(s, entry) {
   let i = s.display.indexOf(entry);
   if (i >= 0) { s.display.splice(i, 1); s.selling += 1; return; }
   i = s.gummyDisplay.indexOf(entry);
-  if (i >= 0) { s.gummyDisplay.splice(i, 1); s.sellingGummy.push(entry.colors); }
+  if (i >= 0) { s.gummyDisplay.splice(i, 1); s.sellingGummy.push(entry.colors); return; }
+  i = s.lollyDisplay.indexOf(entry);
+  if (i >= 0) { s.lollyDisplay.splice(i, 1); s.sellingLolly.push({ color: entry.color, stand: entry.stand }); }
 }
 // Undo takeFromDisplay (a customer was cleared away before paying).
+const lollyIndex = (s, e) => s.sellingLolly.findIndex(x => x.color === e.color && x.stand === e.stand);
 export function returnToDisplay(s, entry) {
-  if (entry.kind === 'gummy') {
+  if (entry.kind === 'lolly') {
+    const i = lollyIndex(s, entry); if (i >= 0) s.sellingLolly.splice(i, 1);
+    if (standEntries(s, entry.stand).length < RULES.lollySlots) s.lollyDisplay.push({ sellIn: 5, color: entry.color, stand: entry.stand, kind: 'lolly' });
+  } else if (entry.kind === 'gummy') {
     const i = s.sellingGummy.indexOf(entry.colors);
     if (i >= 0) s.sellingGummy.splice(i, 1);
     if (s.gummyDisplay.length < RULES.gummySlots) s.gummyDisplay.push({ sellIn: 5, colors: entry.colors, kind: 'gummy' });
@@ -182,15 +234,19 @@ export function returnToDisplay(s, entry) {
   }
 }
 
-export function pay(s, item = 'chocolateBar', colors = null) {
+// `extra` is the bag's colours for gummy bears, or the { color, stand } of a lollipop.
+export function pay(s, item = 'chocolateBar', extra = null) {
+  const colors = extra;
   const price = ITEMS[item].sellPrice;
   s.coins += price; s.sold += 1; s.earned += price;
   if (item === 'gummyBag') { const i = s.sellingGummy.indexOf(colors); s.sellingGummy.splice(i >= 0 ? i : 0, 1); }
+  else if (item === 'lollipop') { const i = lollyIndex(s, extra ?? {}); s.sellingLolly.splice(i >= 0 ? i : 0, 1); }
   else s.selling = Math.max(0, s.selling - 1);
   return price;
 }
 
 export const machineProgress = s => s.machine.state === 'running' ? Math.min(1, s.machine.t / RECIPES[s.machine.recipe].seconds) : s.machine.state === 'ready' ? 1 : 0;
+export const lollyProgress = s => s.lolly.state === 'running' ? Math.min(1, s.lolly.t / RECIPES.lollipop.seconds) : s.lolly.state === 'ready' ? 1 : 0;
 export const gummyProgress = s => s.gummy.state === 'running' ? Math.min(1, s.gummy.t / RECIPES.gummyBag.seconds) : s.gummy.state === 'ready' ? 1 : 0;
 
 // Advance timers. Returns a list of events for the scene to react to.
@@ -214,7 +270,12 @@ export function tick(s, dt, { open = true } = {}) {
     g.t += dt;
     if (g.t >= RECIPES.gummyBag.seconds) { g.state = 'ready'; events.push({ type: 'machineDone', item: 'gummyBag' }); }
   }
-  if (open) for (const d of [...s.display, ...s.gummyDisplay]) d.sellIn = Math.max(0, d.sellIn - dt); // sales wait while the shop is closed
+  const L = s.lolly;
+  if (L.state === 'running') {
+    L.t += dt;
+    if (L.t >= RECIPES.lollipop.seconds) { L.state = 'ready'; events.push({ type: 'machineDone', item: 'lollipop' }); }
+  }
+  if (open) for (const d of [...s.display, ...s.gummyDisplay, ...s.lollyDisplay]) d.sellIn = Math.max(0, d.sellIn - dt); // sales wait while the shop is closed
   return events;
 }
 
@@ -231,7 +292,8 @@ export function save(s) {
   // Candy in a customer's hands is saved back onto its display, due right away.
   const display = [...s.display.map(d => ({ sellIn: d.sellIn })), ...Array.from({ length: s.selling }, () => ({ sellIn: 0 }))];
   const gummyDisplay = [...s.gummyDisplay, ...s.sellingGummy.map(colors => ({ sellIn: 0, colors }))].map(d => ({ sellIn: d.sellIn, colors: d.colors, kind: 'gummy' }));
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, display, gummyDisplay, selling: 0, sellingGummy: [] })); } catch { /* storage may be unavailable */ }
+  const lollyDisplay = [...s.lollyDisplay, ...s.sellingLolly.map(e => ({ sellIn: 0, ...e }))].map(d => ({ sellIn: d.sellIn, color: d.color, stand: d.stand, kind: 'lolly' }));
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, display, gummyDisplay, lollyDisplay, selling: 0, sellingGummy: [], sellingLolly: [] })); } catch { /* storage may be unavailable */ }
 }
 
 const validColors = c => Array.isArray(c) && c.length ? c.filter(id => COLOR_IDS.includes(id)) : ['colorRed'];
@@ -244,9 +306,15 @@ export function load() {
     const bags = Array.isArray(data.bags) ? data.bags.map(validColors) : [];
     while (bags.length < inv.gummyBag) bags.push(['colorRed']);
     bags.length = inv.gummyBag;
+    const validColor = c => COLOR_IDS.includes(c) ? c : 'colorRed';
+    const lollies = Array.isArray(data.lollies) ? data.lollies.map(validColor) : [];
+    while (lollies.length < inv.lollipop) lollies.push('colorRed');
+    lollies.length = inv.lollipop;
+    const lollyDisplay = Array.isArray(data.lollyDisplay) ? data.lollyDisplay.filter(d => d && (d.stand === 0 || d.stand === 1)).map(d => ({ sellIn: Number(d.sellIn) || 0, color: validColor(d.color), stand: d.stand, kind: 'lolly' })) : [];
+    const lolly = { ...base.lolly, ...data.lolly }; lolly.color = lolly.state === 'idle' ? null : validColor(lolly.color);
     return {
       ...base, ...data,
-      inv, bags,
+      inv, bags, lollies, lolly,
       stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
       owned: { ...base.owned, ...data.owned },
       machine: { ...base.machine, ...data.machine },
@@ -256,7 +324,8 @@ export function load() {
       profile: data.profile && typeof data.profile.name === 'string' ? { name: data.profile.name.slice(0, 16), look: data.profile.look && typeof data.profile.look === 'object' ? data.profile.look : {} } : null,
       display: Array.isArray(data.display) ? data.display.slice(0, RULES.displaySlots).map(d => ({ sellIn: Number(d.sellIn) || 0 })) : [],
       gummyDisplay: Array.isArray(data.gummyDisplay) ? data.gummyDisplay.slice(0, RULES.gummySlots).map(d => ({ sellIn: Number(d.sellIn) || 0, colors: validColors(d.colors), kind: 'gummy' })) : [],
-      selling: 0, sellingGummy: [],
+      lollyDisplay: [0, 1].flatMap(st => lollyDisplay.filter(d => d.stand === st).slice(0, RULES.lollySlots)),
+      selling: 0, sellingGummy: [], sellingLolly: [],
     };
   } catch { return newState(); }
 }

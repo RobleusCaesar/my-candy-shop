@@ -256,7 +256,6 @@ for(let i=0;i<7;i++)cube(world,12.0+i*1.15,.24,24.15,.08,.025,2.6,mat('#c4b397')
 
 // Empty, walkable ingredient shop interior with broad future-stock shelving.
 const ingredientRoom=new THREE.Group();ingredientRoom.position.set(20.5,0,11);scene.add(ingredientRoom);ingredientRoom.visible=true;
-const ingredientActor=new THREE.Group();ingredientRoom.add(ingredientActor);const ingredientAvatar=avatar.clone(true);ingredientActor.add(ingredientAvatar);ingredientActor.visible=false;
 const pantryFloor=mat('#e9dfc9'), pantryWall=mat('#f3ead8'), pantryShelf=mat('#987450'), pantryTrim=mat('#4d7f72');
 cube(ingredientRoom,0,-.18,0,24,.36,24,pantryFloor,false);
 for(let ix=0;ix<8;ix++)for(let iz=0;iz<8;iz++)cube(ingredientRoom,-10.5+ix*3,.035,-10.5+iz*3,2.92,.05,2.92,(ix+iz)%2?mat('#efe6d6') : mat('#e4dfd2'),false);
@@ -304,6 +303,7 @@ ball(avatar,0,2.35,0,.62,.76,.52,skin);ball(avatar,0,2.76,-.18,.67,.5,.56,hair);
 mesh(capsuleGeo,coat,avatar,0,1.15,0,.72,.78,.62);
 cube(avatar,0,1.68,.28,.48,.22,.2,scarf);
 const limbs=[];for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.27,.68,0);avatar.add(leg);mesh(capsuleGeo,pants,leg,0,-.28,0,.28,.54,.3);cube(leg,0,-.68,.1,.43,.22,.64,shoes);limbs.push(leg);const arm=new THREE.Group();arm.position.set(side*.58,1.52,0);avatar.add(arm);mesh(capsuleGeo,coat,arm,0,-.37,0,.23,.5,.24);ball(arm,0,-.68,.02,.2,.21,.2,skin);limbs.push(arm);}
+const ingredientActor=new THREE.Group();ingredientRoom.add(ingredientActor);const ingredientAvatar=avatar.clone(true);ingredientActor.add(ingredientAvatar);ingredientActor.visible=false;
 
 // Fully built, walk-through rooms share the town scene; doors never trigger a scene load.
 const interior=new THREE.Group();interior.position.set(0,0,-45);scene.add(interior);interior.visible=true;

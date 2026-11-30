@@ -1,0 +1,74 @@
+import { ITEMS, RULES, carried, goalStep } from './economy.js';
+
+// Small inline icons so the HUD needs no image files.
+export const ICONS = {
+  chocolate: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="9" width="26" height="22" rx="3" fill="#6b3f2a"/><path d="M7 16h26M7 23h26M16 9v22M24 9v22" stroke="#4a2a1b" stroke-width="2"/><rect x="9" y="11" width="5" height="3" rx="1" fill="#8a5a40"/></svg>`,
+  sugar: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 12c0-3 18-3 18 0l3 20c0 3-24 3-24 0z" fill="#fffaf0" stroke="#d9cdb7" stroke-width="1.5"/><path d="M13 12c2-4 12-4 14 0" fill="none" stroke="#d9cdb7" stroke-width="2"/><rect x="12" y="19" width="16" height="7" rx="2" fill="#87b7cf"/></svg>`,
+  chocolateBar: `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="13" width="32" height="14" rx="2" fill="#e0577f"/><rect x="4" y="13" width="5" height="14" fill="#e5ad55"/><rect x="31" y="13" width="5" height="14" fill="#e5ad55"/><rect x="15" y="13" width="10" height="14" fill="#fff4e6"/><rect x="17" y="17" width="6" height="6" rx="1" fill="#6b3f2a"/></svg>`,
+};
+
+const $ = sel => document.querySelector(sel);
+const els = { coins: $('#coins'), sold: $('#sold'), inv: $('#inventory'), goals: $('#goals'), toast: $('#toast'), bank: $('#bank') };
+
+const GOALS = [
+  'Buy chocolate and sugar at Sugar & Spice',
+  'Make a chocolate bar with the machine in the bakery',
+  'Put the bar on the display in your shop',
+  'Wait for a customer to buy it',
+];
+
+let shownCoins = null;
+export function renderHud(s) {
+  if (shownCoins !== s.coins) {
+    els.coins.textContent = `$${s.coins}`;
+    if (shownCoins !== null) { els.bank.classList.remove('bump'); void els.bank.offsetWidth; els.bank.classList.add('bump'); }
+    shownCoins = s.coins;
+  }
+  els.sold.textContent = s.sold ? `${s.sold} sold · $${s.earned} earned` : 'No sales yet';
+  els.inv.innerHTML = Object.keys(ITEMS).map(id => `
+    <div class="slot${s.inv[id] ? '' : ' empty'}" title="${ITEMS[id].name}">
+      ${ICONS[id]}<span class="count">${s.inv[id]}</span><span class="name">${ITEMS[id].plural}</span>
+    </div>`).join('') + `<div class="capacity">${carried(s)}/${RULES.inventoryCap}</div>`;
+  const step = goalStep(s);
+  els.goals.innerHTML = step >= GOALS.length
+    ? `<li class="done-all">Your first sale! Buy more ingredients and keep the shop stocked.</li>`
+    : GOALS.map((g, i) => `<li class="${i < step ? 'done' : i === step ? 'now' : ''}">${g}</li>`).join('');
+}
+
+let toastTimer = 0;
+export function toast(message, kind = 'info') {
+  els.toast.textContent = message; els.toast.dataset.kind = kind; els.toast.hidden = false;
+  els.toast.classList.remove('show'); void els.toast.offsetWidth; els.toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { els.toast.hidden = true; }, 2600);
+}
+
+export function floatCoins(amount) {
+  const f = document.createElement('div');
+  f.className = `coin-float ${amount < 0 ? 'minus' : ''}`;
+  f.textContent = `${amount < 0 ? '−' : '+'}$${Math.abs(amount)}`;
+  els.bank.append(f); setTimeout(() => f.remove(), 1400);
+}
+
+// Tiny synthesized sounds (no audio files). Browsers allow audio after the first key press.
+let actx = null;
+export function chime(notes, dur = 0.09, type = 'triangle') {
+  try {
+    actx ||= new AudioContext();
+    let t = actx.currentTime;
+    for (const f of notes) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.6);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur * 1.7); t += dur;
+    }
+  } catch { /* audio is optional */ }
+}
+export const SOUNDS = {
+  buy: () => chime([660, 880]),
+  nope: () => chime([220, 180], 0.1, 'square'),
+  machineStart: () => chime([330, 392, 440], 0.08),
+  machineDone: () => chime([523, 659, 784, 1047], 0.09),
+  pickup: () => chime([784, 988]),
+  place: () => chime([587, 740]),
+  sale: () => chime([988, 1319, 1568], 0.08, 'sine'),
+};

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
+import * as Econ from './economy.js';
+import { renderHud, toast, floatCoins, SOUNDS } from './hud.js';
 
 /*
  * My Candy Shop — Sugarbell Lane (wireframe pass)
@@ -466,7 +468,6 @@ candy.solid(19.35, -7.5, 0.7, 8);
 table(candy, -9, -9, 4.4, 2.2, C.wood, C.top);
 table(candy, -9, -18.5, 4.4, 2.2, C.wood, C.top);
 table(candy, 9, -18.5, 4.4, 2.2, C.wood, C.top);
-reservedSpot(candy, -9, -4.4, 4.4, 2.4, 'FIRST CANDY DISPLAY', '#d0698a');
 for (const [x, z] of [[-9, -14], [9, -14]]) { const p = new THREE.PointLight('#fff0d5', 18, 26, 1.6); p.position.set(x, 7, z); candy.g.add(p); }
 
 // Bakery: turquoise tile, empty counters and shelves, three machine bays along the back.
@@ -479,9 +480,6 @@ counter(candy, 18.95, -39.5, 1.6, 15, C.blueTrim, C.steel);
 counter(candy, 0, -36.2, 9, 2.4, C.blueTrim, C.steel);
 shelfUnit(candy, -14, -49.15, 6, 0, C.blueTrim, C.steel);
 shelfUnit(candy, 14, -49.15, 6, 0, C.blueTrim, C.steel);
-reservedSpot(candy, -7.5, -46.4, 5, 4.2, 'MACHINE BAY 1', '#2f8794');
-reservedSpot(candy, 0, -46.4, 5, 4.2, 'MACHINE BAY 2', '#2f8794');
-reservedSpot(candy, 7.5, -46.4, 5, 4.2, 'MACHINE BAY 3', '#2f8794');
 for (const [x, z] of [[-9, -39], [9, -39]]) { const p = new THREE.PointLight('#f2fbff', 16, 24, 1.6); p.position.set(x, 7, z); candy.g.add(p); }
 
 // Forecourt dressing: twin round flower beds, lamps and benches facing the lane.
@@ -534,8 +532,6 @@ shelfUnit(spice, 9.15, -11, 6, -Math.PI / 2, S.wood, S.shelf, S.trim);
 const gondola = shelfUnit(spice, -1.5, -8.6, 6, Math.PI / 2, S.wood, S.shelf, S.trim);
 gondola.children.forEach(c => { if (c.scale.z === 0.1) c.visible = false; }); // open-backed island
 counter(spice, 6, -3.6, 4.6, 1.4, S.deepMint, S.top, { kick: S.mint });
-label(spice.g, 'INGREDIENT A', -5, 4.55, -14.6, 3.2, 0.6, '#31685f', '#fff1d2');
-label(spice.g, 'INGREDIENT B', 5, 4.55, -14.6, 3.2, 0.6, '#31685f', '#fff1d2');
 for (const [x, z] of [[-4, -8], [4, -8]]) { const p = new THREE.PointLight('#fff2db', 12, 20, 1.6); p.position.set(x, 6.4, z); spice.g.add(p); }
 flowerBed(23.5, -2.6, 14, 2.6, PALETTES.sunny);   // bed between the shop and Maple St
 
@@ -712,20 +708,296 @@ export const SPOTS = {
 // ---------------------------------------------------------------------------
 // Hero
 // ---------------------------------------------------------------------------
-const player = new THREE.Group(); world.add(player);
-player.position.set(SPOTS.heroStart.x, 0, SPOTS.heroStart.z);
-const avatar = new THREE.Group(); player.add(avatar); avatar.rotation.y = Math.PI;
-const skin = mat('#f2c49c'), hair = mat('#754b3a'), coat = mat('#6b94c9'), scarf = mat('#f0bd5c'), pants = mat('#4e5e76'), shoes = mat('#f5e7d0');
-ball(avatar, 0, 2.35, 0, 0.62, 0.76, 0.52, skin); ball(avatar, 0, 2.76, -0.18, 0.67, 0.5, 0.56, hair); ball(avatar, 0, 2.24, 0.47, 0.47, 0.37, 0.13, hair);
-mesh(capsuleGeo, coat, avatar, 0, 1.15, 0, 0.72, 0.78, 0.62);
-cube(avatar, 0, 1.68, 0.28, 0.48, 0.22, 0.2, scarf);
-const limbs = [];
-for (const side of [-1, 1]) {
-  const leg = new THREE.Group(); leg.position.set(side * 0.27, 0.68, 0); avatar.add(leg);
-  mesh(capsuleGeo, pants, leg, 0, -0.28, 0, 0.28, 0.54, 0.3); cube(leg, 0, -0.68, 0.1, 0.43, 0.22, 0.64, shoes); limbs.push(leg);
-  const arm = new THREE.Group(); arm.position.set(side * 0.58, 1.52, 0); avatar.add(arm);
-  mesh(capsuleGeo, coat, arm, 0, -0.37, 0, 0.23, 0.5, 0.24); ball(arm, 0, -0.68, 0.02, 0.2, 0.21, 0.2, skin); limbs.push(arm);
+// A wrapped chocolate bar, used on the machine tray, the display and in hands.
+function chocolateBar(parent, x = 0, y = 0, z = 0, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
+  cube(g, 0, 0.1, 0, 0.9, 0.2, 0.42, mat('#e0577f', 0.5));
+  for (const sx of [-1, 1]) cube(g, sx * 0.43, 0.1, 0, 0.1, 0.22, 0.44, mat('#e5ad55', 0.35, { metalness: 0.4 }));
+  cube(g, 0, 0.1, 0, 0.3, 0.215, 0.43, mat('#fff4e6', 0.6));
+  cube(g, 0, 0.21, 0, 0.16, 0.02, 0.16, mat('#6b3f2a', 0.6));
+  return g;
 }
+
+// Shared character model for the hero and customers. Front is local +z.
+function makeCharacter(colors) {
+  const c = { skin: '#f2c49c', hair: '#754b3a', coat: '#6b94c9', scarf: '#f0bd5c', pants: '#4e5e76', shoes: '#f5e7d0', ...colors };
+  const m = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, mat(v)]));
+  const root = new THREE.Group(), model = new THREE.Group(); root.add(model);
+  ball(model, 0, 2.35, 0, 0.62, 0.76, 0.52, m.skin); ball(model, 0, 2.76, -0.18, 0.67, 0.5, 0.56, m.hair); ball(model, 0, 2.24, 0.47, 0.47, 0.37, 0.13, m.hair);
+  mesh(capsuleGeo, m.coat, model, 0, 1.15, 0, 0.72, 0.78, 0.62);
+  cube(model, 0, 1.68, 0.28, 0.48, 0.22, 0.2, m.scarf);
+  const limbs = []; let hand = null;
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group(); leg.position.set(side * 0.27, 0.68, 0); model.add(leg);
+    mesh(capsuleGeo, m.pants, leg, 0, -0.28, 0, 0.28, 0.54, 0.3); cube(leg, 0, -0.68, 0.1, 0.43, 0.22, 0.64, m.shoes); limbs.push(leg);
+    const arm = new THREE.Group(); arm.position.set(side * 0.58, 1.52, 0); model.add(arm);
+    mesh(capsuleGeo, m.coat, arm, 0, -0.37, 0, 0.23, 0.5, 0.24); ball(arm, 0, -0.68, 0.02, 0.2, 0.21, 0.2, m.skin); limbs.push(arm);
+    if (side === 1) { hand = chocolateBar(arm, 0.05, -0.86, 0.22, 0.75); hand.rotation.set(0.2, Math.PI / 2, 0); hand.visible = false; }
+  }
+  return { root, model, limbs, hand, walkTime: 0 };
+}
+function animateWalk(ch, moving, dt) {
+  if (moving) {
+    ch.walkTime += dt * 11;
+    ch.limbs.forEach((l, i) => { l.rotation.x = Math.sin(ch.walkTime + (i % 2) * Math.PI) * 0.42; });
+    ch.model.position.y = Math.abs(Math.sin(ch.walkTime * 2)) * 0.06;
+  } else {
+    for (const l of ch.limbs) l.rotation.x = THREE.MathUtils.damp(l.rotation.x, 0, 8, dt);
+    ch.model.position.y = THREE.MathUtils.damp(ch.model.position.y, 0, 8, dt);
+  }
+}
+const turnToward = (model, face, dt, rate = 14) => { model.rotation.y += Math.atan2(Math.sin(face - model.rotation.y), Math.cos(face - model.rotation.y)) * Math.min(1, dt * rate); };
+
+const hero = makeCharacter();
+const player = hero.root, avatar = hero.model;
+world.add(player);
+player.position.set(SPOTS.heroStart.x, 0, SPOTS.heroStart.z);
+avatar.rotation.y = Math.PI;
+
+// ---------------------------------------------------------------------------
+// Gameplay objects: the ingredient shelves, the chocolate bar machine, the display.
+// Rules and numbers live in economy.js; this section only builds and animates them.
+// ---------------------------------------------------------------------------
+let state = Econ.load();
+let hudDirty = true;
+const interactables = []; // { x, z, r, prompt: () => ({ text, ok }), use: () => void }
+
+// Ingredient shelves in Sugar & Spice. Items sit on the two reachable shelf boards.
+const shelfVisuals = {};
+function stockShelf(item, shelfX, makeItem) {
+  const slots = [];
+  const rows = [{ y: 1.5, xs: [-2.7, -0.9, 0.9, 2.7] }, { y: 2.4, xs: [-1.8, 0, 1.8] }];
+  for (const row of rows) for (const dx of row.xs) slots.push(makeItem(spice.g, shelfX + dx, row.y, -15.1));
+  shelfVisuals[item] = slots;
+}
+const choc = { dark: mat('#5c3423', 0.55), light: mat('#7a4a32', 0.5), paper: mat('#f6e9cf', 0.8), sack: mat('#fffaf0', 0.95), tie: mat('#c9b48e'), blue: mat('#87b7cf') };
+stockShelf('chocolate', -5, (parent, x, y, z) => {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  for (const [i, h] of [[0, 0.11], [1, 0.33]]) {
+    cube(g, 0, h, 0, 1.05, 0.2, 0.62, choc.dark);
+    for (const sx of [-0.33, 0, 0.33]) for (const sz of [-0.15, 0.15]) cube(g, sx, h + 0.11, sz, 0.26, 0.04, 0.24, choc.light, false);
+    if (i === 0) cube(g, 0, h, 0, 0.5, 0.205, 0.625, choc.paper, false);
+  }
+  return g;
+});
+stockShelf('sugar', 5, (parent, x, y, z) => {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  mesh(cylGeo, choc.sack, g, 0, 0.38, 0, 0.72, 0.76, 0.56);
+  ball(g, 0, 0.8, 0, 0.3, 0.16, 0.24, choc.sack);
+  mesh(cylGeo, choc.tie, g, 0, 0.88, 0, 0.12, 0.12, 0.12);
+  cube(g, 0, 0.4, 0.27, 0.46, 0.26, 0.04, choc.blue, false);
+  return g;
+});
+label(spice.g, `CHOCOLATE · $${Econ.ITEMS.chocolate.buyPrice}`, -5, 4.55, -14.6, 3.6, 0.65, '#31685f', '#fff1d2');
+label(spice.g, `SUGAR · $${Econ.ITEMS.sugar.buyPrice}`, 5, 4.55, -14.6, 3.6, 0.65, '#31685f', '#fff1d2');
+for (const [item, shelfX] of [['chocolate', -5], ['sugar', 5]]) {
+  const p = spice.toWorld(shelfX, -13.1);
+  interactables.push({
+    ...p, r: 2.7,
+    prompt() {
+      const { name, buyPrice } = Econ.ITEMS[item], stock = state.stock[item];
+      if (stock <= 0) return { ok: false, text: `${name} sold out — restocks in ${Math.ceil(Econ.RULES.restockSeconds - state.restock[item])}s` };
+      if (Econ.spaceLeft(state) <= 0) return { ok: false, text: 'Your bag is full' };
+      if (state.coins < buyPrice) return { ok: false, text: `${name} costs $${buyPrice} — not enough money` };
+      return { ok: true, text: `Buy ${name.toLowerCase()} — $${buyPrice}  ·  ${stock} on the shelf` };
+    },
+    use() {
+      const r = Econ.buy(state, item);
+      if (!r.ok) return fail(r.reason);
+      SOUNDS.buy(); floatCoins(-Econ.ITEMS[item].buyPrice); changed();
+    },
+  });
+}
+
+// The chocolate bar machine in machine bay 1, at the back of the bakery.
+const MC = { body: mat('#ef8fa8', 0.55), cream: mat('#fff3e4', 0.6), steel: C.steel, dark: mat('#3e4547', 0.5), brown: mat('#6b3f2a', 0.5) };
+const machine = new THREE.Group(); machine.position.set(-7.5, 0.3, -46.6); candy.g.add(machine);
+cube(machine, 0, 0.15, 0, 4.2, 0.3, 3.0, MC.steel);
+cube(machine, 0, 1.55, -0.2, 3.6, 2.5, 2.4, MC.body);
+cube(machine, 0, 1.6, 1.01, 3.1, 2.1, 0.05, MC.cream);
+cube(machine, 0, 2.85, -0.2, 3.8, 0.12, 2.6, MC.steel);
+const porthole = new THREE.Group(); porthole.position.set(-0.6, 1.75, 1.04); machine.add(porthole);
+mesh(new THREE.TorusGeometry(0.62, 0.08, 10, 32), M.gold, porthole, 0, 0, 0);
+const vat = mesh(cylGeo, MC.brown, porthole, 0, -0.15, -0.1, 1.1, 0.04, 1.1, false); vat.rotation.x = Math.PI / 2;
+const mixer = new THREE.Group(); porthole.add(mixer);
+for (const a of [0, Math.PI / 2]) { const blade = cube(mixer, 0, 0, -0.02, 1.0, 0.1, 0.04, MC.steel, false); blade.rotation.z = a; }
+const glass = mesh(cylGeo, M.glass, porthole, 0, 0, 0.02, 1.2, 0.04, 1.2, false); glass.rotation.x = Math.PI / 2;
+for (const [x, fill, text] of [[-0.85, MC.brown, 'CHOC'], [0.85, choc.sack, 'SUGAR']]) {
+  const hopper = mesh(coneGeo, MC.steel, machine, x, 3.35, -0.5, 0.7, 0.9, 0.7); hopper.rotation.x = Math.PI;
+  mesh(cylGeo, fill, machine, x, 3.78, -0.5, 1.2, 0.06, 1.2, false);
+  label(machine, text, x, 3.35, 0.22, 1.05, 0.32, '#fff3e4', '#613849');
+}
+label(machine, 'CHOCOLATE BAR MAKER', 0, 2.45, 1.05, 2.9, 0.42, null, '#c2456b', 900);
+const statusLight = ball(machine, 1.4, 3.05, 0.6, 0.2, 0.2, 0.2, mat('#d7c9cc', 0.4, { emissive: '#000000' }));
+cube(machine, 0.9, 1.3, 1.06, 1.15, 0.55, 0.06, MC.dark, false);           // output chute
+cube(machine, 0.9, 0.98, 1.5, 1.4, 0.08, 0.95, MC.steel);                  // output tray
+for (const sx of [-1, 1]) cube(machine, 0.9 + sx * 0.68, 1.07, 1.5, 0.05, 0.12, 0.95, MC.steel);
+const trayBar = chocolateBar(machine, 0.9, 1.02, 1.5, 0.95); trayBar.visible = false;
+for (const [i, c] of ['#7bd389', '#ffd166', '#f37c9c'].entries()) cube(machine, 1.35, 1.0 + i * 0.28, 1.08, 0.16, 0.16, 0.08, mat(c, 0.4), false);
+mesh(cylGeo, MC.steel, machine, -2.05, 1.6, -0.6, 0.22, 2.6, 0.22);
+mesh(cylGeo, MC.steel, machine, 2.05, 1.6, -0.6, 0.22, 2.6, 0.22);
+const progress = new THREE.Group(); progress.position.set(0, 4.55, 0.4); machine.add(progress);
+const progressBg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.32), new THREE.MeshBasicMaterial({ color: '#4a3a40', transparent: true, opacity: 0.75 }));
+const progressFill = new THREE.Mesh(new THREE.PlaneGeometry(2.48, 0.2), new THREE.MeshBasicMaterial({ color: '#7bd389' }));
+progressFill.position.z = 0.01; progress.add(progressBg, progressFill);
+const steam = [0, 1, 2].map(i => { const s = ball(machine, -0.85 + i * 0.85, 3.9, -0.5, 0.25, 0.25, 0.25, new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); s.castShadow = false; return s; });
+candy.solid(-7.5, -46.7, 4.3, 3.6);
+interactables.push({
+  ...candy.toWorld(-7.5, -43.6), r: 2.9,
+  prompt() {
+    const m = state.machine;
+    if (m.state === 'running') return { ok: false, text: `Making a chocolate bar… ${Math.round(Econ.machineProgress(state) * 100)}%` };
+    if (m.state === 'ready') return Econ.spaceLeft(state) > 0 ? { ok: true, text: 'Collect your chocolate bar' } : { ok: false, text: 'Your bag is full — make room to collect' };
+    const missing = Econ.missingFor(state, m.recipe);
+    return missing.length ? { ok: false, text: `Chocolate bar maker — needs ${missing.join(' and ')}` } : { ok: true, text: 'Make a chocolate bar  ·  uses 1 chocolate + 1 sugar' };
+  },
+  use() {
+    if (state.machine.state === 'ready') {
+      const r = Econ.collect(state); if (!r.ok) return fail(r.reason);
+      SOUNDS.pickup(); toast('Got a chocolate bar! Put it on the display in your shop.', 'good');
+    } else {
+      const r = Econ.startMachine(state); if (!r.ok) return fail(r.reason);
+      SOUNDS.machineStart(); toast(`The machine is mixing… ready in ${Econ.RECIPES[state.machine.recipe].seconds} seconds`);
+    }
+    changed();
+  },
+});
+let machineClock = 0;
+function animateMachine(dt) {
+  const m = state.machine, running = m.state === 'running', ready = m.state === 'ready';
+  machineClock += dt;
+  mixer.rotation.z -= dt * (running ? 9 : 0);
+  vat.visible = running;
+  machine.children[1].scale.x = 3.6 * (running ? 1 + Math.sin(machineClock * 40) * 0.004 : 1);
+  progress.visible = running;
+  const p = Econ.machineProgress(state);
+  progressFill.scale.x = Math.max(0.001, p); progressFill.position.x = -1.24 * (1 - p);
+  trayBar.visible = ready;
+  statusLight.material.emissive.set(running ? (Math.sin(machineClock * 8) > 0 ? '#3fbf63' : '#1d5e30') : ready ? '#ffbf3a' : '#000000');
+  statusLight.material.emissiveIntensity = ready ? 1.2 + Math.sin(machineClock * 6) * 0.6 : 1;
+  steam.forEach((s, i) => {
+    const t = (machineClock * 0.6 + i / 3) % 1;
+    s.position.y = 3.9 + t * 1.6; s.scale.setScalar(0.2 + t * 0.35);
+    s.material.opacity = running ? (1 - t) * 0.55 : 0;
+  });
+}
+// Bays 2 and 3 stay marked for future machines.
+reservedSpot(candy, 0, -46.4, 5, 4.2, 'FUTURE MACHINE', '#2f8794');
+reservedSpot(candy, 7.5, -46.4, 5, 4.2, 'FUTURE MACHINE', '#2f8794');
+
+// The first candy display, just inside the shop's front door.
+const stand = new THREE.Group(); stand.position.set(-9, 0.3, -4.4); candy.g.add(stand);
+cube(stand, 0, 0.5, 0, 4.2, 1.0, 2.0, C.wood);
+for (const sz of [-1, 1]) cube(stand, 0, 0.55, sz * 1.01, 3.9, 0.7, 0.04, C.frosting, false);
+cube(stand, 0, 1.05, 0, 4.4, 0.1, 2.2, C.top);
+const doilies = Array.from({ length: Econ.RULES.displaySlots }, (_, i) => -1.5 + i);
+for (const x of doilies) mesh(cylGeo, M.white, stand, x, 1.11, 0.1, 0.85, 0.02, 0.85, false);
+const displayBars = doilies.map(x => { const b = chocolateBar(stand, x, 1.12, 0.1, 1); b.rotation.y = 0.25; b.visible = false; return b; });
+cube(stand, 0, 1.45, -0.85, 0.06, 0.7, 0.06, C.wood);
+label(stand, `CHOCOLATE BARS · $${Econ.ITEMS.chocolateBar.sellPrice}`, 0, 1.8, -0.82, 2.8, 0.5, '#fff8ec', '#c2456b');
+candy.solid(-9, -4.4, 4.4, 2.2);
+const nextSale = () => Math.min(...state.display.map(d => d.sellIn));
+interactables.push({
+  ...candy.toWorld(-9, -4.4), r: 3.5,
+  prompt() {
+    const n = state.display.length, max = Econ.RULES.displaySlots, price = Econ.ITEMS.chocolateBar.sellPrice;
+    if (state.inv.chocolateBar > 0 && n < max) return { ok: true, text: `Put a chocolate bar on display — sells for $${price}  ·  ${n}/${max}` };
+    if (state.inv.chocolateBar > 0) return { ok: false, text: 'The display is full — wait for a customer' };
+    if (n) return { ok: false, text: `${n} on display  ·  a customer comes in about ${Math.ceil(nextSale())}s` };
+    return { ok: false, text: 'Candy display — make chocolate bars in the bakery to sell here' };
+  },
+  use() {
+    const r = Econ.placeOnDisplay(state); if (!r.ok) return fail(r.reason);
+    SOUNDS.place(); toast('On display! A customer will come by in a minute or two.', 'good'); changed();
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Customers walk up the lane, take a bar from the display, pay at the checkout and leave.
+// ---------------------------------------------------------------------------
+const CUSTOMER_SPEED = 4.6;
+const route = {
+  in: [{ x: 2.6, z: 76 }, { x: 2.6, z: -30 }, { x: 0.8, z: -40 }, { x: 0, z: -44.5 }, { x: -1, z: -48.6 }],
+  checkout: [{ x: -4.5, z: -48.4 }, { x: 2, z: -50.8 }, candy.toWorld(12.5, -5.5)],
+  out: [{ x: 3, z: -49 }, { x: 0, z: -46.5 }, { x: 0, z: -43.5 }, { x: -0.8, z: -40 }, { x: -2.6, z: -30 }, { x: -2.6, z: 78 }],
+};
+// Where customers stand to look at the display (front side, then the end), so several can browse at once.
+const BROWSE_SPOTS = [
+  { ...candy.toWorld(-5.8, -4.4), face: -Math.PI / 2 },
+  { ...candy.toWorld(-7.9, -2.6), face: Math.PI },
+  { ...candy.toWorld(-10.2, -2.6), face: Math.PI },
+];
+const pathLength = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
+const TRAVEL_TIME = pathLength([...route.in, BROWSE_SPOTS[0]]) / CUSTOMER_SPEED + 1.5; // arrive right as the sale is due
+const LOOKS = [
+  { coat: '#e8a33d', hair: '#2f2a28', scarf: '#fffaf0' }, { coat: '#7cc4a4', hair: '#c96d3c', scarf: '#f37c9c' },
+  { coat: '#b18ad8', hair: '#e6c27a', scarf: '#ffd166' }, { coat: '#e46a6a', hair: '#4b3025', scarf: '#87b7cf' },
+  { coat: '#5b9bd5', hair: '#1f1b1a', skin: '#a66b47', scarf: '#ffd166' }, { coat: '#f0a3c0', hair: '#8b5a3c', skin: '#d79b72' },
+];
+const customers = [];
+let lastSpawn = -99, gameTime = 0;
+function spawnCustomer(entry) {
+  const ch = makeCharacter(LOOKS[Math.floor(Math.random() * LOOKS.length)]);
+  ch.root.position.set(route.in[0].x, 0, route.in[0].z); world.add(ch.root);
+  const taken = new Set(customers.filter(o => o.phase === 'arriving' || o.phase === 'browsing').map(o => o.browse));
+  const browse = BROWSE_SPOTS.find(b => !taken.has(b)) || BROWSE_SPOTS[0];
+  const c = { ...ch, entry, browse, path: [...route.in.slice(1), browse], phase: 'arriving', wait: 0 };
+  entry.customer = c; customers.push(c); lastSpawn = gameTime;
+}
+function stepCustomer(c, dt) {
+  const p = c.root.position;
+  if (c.path.length) {
+    const t = c.path[0], dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz), step = CUSTOMER_SPEED * dt;
+    if (d <= step) { p.x = t.x; p.z = t.z; c.path.shift(); } else { p.x += dx / d * step; p.z += dz / d * step; }
+    if (d > 0.01) turnToward(c.model, Math.atan2(dx, dz), dt, 10);
+    animateWalk(c, true, dt);
+  } else animateWalk(c, false, dt);
+  p.y = THREE.MathUtils.damp(p.y, groundAt(p.x, p.z), 20, dt);
+  if (c.path.length) return;
+  if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.6; }
+  else if (c.phase === 'browsing') {
+    turnToward(c.model, c.browse.face, dt, 8);
+    if ((c.wait -= dt) <= 0) {
+      Econ.takeFromDisplay(state, c.entry); c.hand.visible = true; changed();
+      c.phase = 'toCheckout'; c.path = route.checkout.slice();
+    }
+  } else if (c.phase === 'toCheckout') { c.phase = 'paying'; c.wait = 1.3; }
+  else if (c.phase === 'paying') {
+    turnToward(c.model, Math.PI, dt, 8);
+    if ((c.wait -= dt) <= 0) {
+      const price = Econ.pay(state); c.hand.visible = false;
+      SOUNDS.sale(); floatCoins(price); toast(`A customer bought a chocolate bar! +$${price}`, 'good'); changed();
+      c.phase = 'leaving'; c.path = route.out.slice();
+    }
+  } else if (c.phase === 'leaving') { world.remove(c.root); c.gone = true; }
+}
+function updateCustomers(dt) {
+  // Send a customer for each bar whose sale is due, a few seconds apart so they don't bunch up.
+  const due = state.display.find(d => !d.customer && d.sellIn <= TRAVEL_TIME);
+  if (due && gameTime - lastSpawn > 6) spawnCustomer(due);
+  for (const c of customers) stepCustomer(c, dt);
+  for (let i = customers.length - 1; i >= 0; i--) if (customers[i].gone) customers.splice(i, 1);
+}
+
+function syncVisuals() {
+  for (const [item, slots] of Object.entries(shelfVisuals)) slots.forEach((s, i) => { s.visible = i < state.stock[item]; });
+  displayBars.forEach((b, i) => { b.visible = i < state.display.length; });
+  hero.hand.visible = state.inv.chocolateBar > 0;
+}
+function changed() { hudDirty = true; Econ.save(state); }
+function fail(reason) { SOUNDS.nope(); toast(reason, 'bad'); }
+function resetGame() {
+  for (const c of customers) world.remove(c.root);
+  customers.length = 0;
+  Econ.clearSave(); state = Econ.newState(); changed();
+  player.position.set(SPOTS.heroStart.x, 0, SPOTS.heroStart.z); avatar.rotation.y = Math.PI; camYaw = 0; cameraSnap = true;
+  toast('New game — you have $' + state.coins + ' to start your candy empire!', 'good');
+}
+document.querySelector('#reset').addEventListener('click', e => {
+  e.currentTarget.blur();
+  if (confirm('Start a new game? Your money, items and displayed candy will be cleared.')) resetGame();
+});
+addEventListener('beforeunload', () => Econ.save(state));
 
 // ---------------------------------------------------------------------------
 // Debug overlay (G): colliders drawn as boxes at hero height.
@@ -738,7 +1010,7 @@ for (const c of colliders) { const l = new THREE.LineSegments(edgeGeo, edgeMat);
 // Movement, camera, doors and rooms
 // ---------------------------------------------------------------------------
 const keys = new Set();
-let camYaw = 0, dragging = false, lastX = 0, walkTime = 0, cameraSnap = true, currentRoom = null;
+let camYaw = 0, dragging = false, lastX = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
 const BOUNDS = { minX: -62, maxX: 62, minZ: -100, maxZ: 72 };
 
@@ -777,7 +1049,31 @@ function updateCamera(dt) {
   camera.lookAt(target.x - Math.sin(camYaw) * cam.ahead, target.y - 0.4, target.z - Math.cos(camYaw) * cam.ahead);
 }
 
-function setPrompt(show, text) { prompt.hidden = !show; if (show) prompt.innerHTML = `<span class="key">E</span><span>${text}</span>`; }
+let shownPrompt = '';
+function setPrompt(show, text = '', ok = true) {
+  const key = show ? `${ok}|${text}` : '';
+  if (key === shownPrompt) return;
+  shownPrompt = key; prompt.hidden = !show;
+  prompt.classList.toggle('disabled', !ok);
+  if (show) prompt.innerHTML = `<span class="key">E</span><span>${text}</span>`;
+}
+// The nearest interactable in reach, if any.
+let focus = null;
+function updateInteraction() {
+  const p = player.position;
+  let best = null, bestD = Infinity;
+  for (const it of interactables) { const d = Math.hypot(p.x - it.x, p.z - it.z); if (d < it.r && d < bestD) { best = it; bestD = d; } }
+  focus = best;
+  if (!best) return setPrompt(false);
+  const { text, ok } = best.prompt();
+  setPrompt(true, text, ok);
+}
+function interact() {
+  updateInteraction(); // re-check reach at the moment E is pressed
+  if (!focus) return;
+  const { ok, text } = focus.prompt();
+  if (ok) focus.use(); else fail(text);
+}
 function setRoom(room) {
   if (room === currentRoom) return;
   for (const r of [currentRoom, room]) if (r) { r.site.roof.visible = r !== room; r.site.facade.visible = r !== room; }
@@ -791,6 +1087,7 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   const k = e.key.toLowerCase(); keys.add(k);
   if (k === 'g') debug.visible = !debug.visible;
+  if (k === 'e' && !e.repeat) interact();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
@@ -813,21 +1110,15 @@ function moveHero(dt) {
     const p = player.position;
     if (p.x + dx > BOUNDS.minX && p.x + dx < BOUNDS.maxX && !hits(p.x + dx, p.z)) p.x += dx;
     if (p.z + dz > BOUNDS.minZ && p.z + dz < BOUNDS.maxZ && !hits(p.x, p.z + dz)) p.z += dz;
-    const face = Math.atan2(dx, dz);
-    avatar.rotation.y += Math.atan2(Math.sin(face - avatar.rotation.y), Math.cos(face - avatar.rotation.y)) * Math.min(1, dt * 14);
-    walkTime += dt * 11;
-    limbs.forEach((l, i) => { l.rotation.x = Math.sin(walkTime + (i % 2) * Math.PI) * 0.42; });
-    avatar.position.y = Math.abs(Math.sin(walkTime * 2)) * 0.06;
-  } else {
-    for (const l of limbs) l.rotation.x = THREE.MathUtils.damp(l.rotation.x, 0, 8, dt);
-    avatar.position.y = THREE.MathUtils.damp(avatar.position.y, 0, 8, dt);
+    turnToward(avatar, Math.atan2(dx, dz), dt);
   }
+  animateWalk(hero, !!(x || z), dt);
   player.position.y = THREE.MathUtils.damp(player.position.y, groundAt(player.position.x, player.position.z), 20, dt);
 }
 
 function updateDoors(dt) {
   for (const d of doors) {
-    const near = Math.hypot(player.position.x - d.x, player.position.z - d.z) < 4.5;
+    const near = [player, ...customers.map(c => c.root)].some(r => Math.hypot(r.position.x - d.x, r.position.z - d.z) < 4.5);
     d.t = THREE.MathUtils.damp(d.t, near ? 1 : 0, 7, dt);
     const e = d.t * d.t * (3 - 2 * d.t);
     for (const p of d.pivots) p.g.rotation.y = p.open * e;
@@ -835,16 +1126,30 @@ function updateDoors(dt) {
 }
 
 const sunOffset = new THREE.Vector3(-22, 38, 18);
+let timeScale = 1, saveClock = 0;
 const clock = new THREE.Clock();
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+function frame(dt) {
+  const gdt = dt * timeScale;
+  gameTime += gdt;
   moveHero(dt);
   setRoom(roomAt(player.position.x, player.position.z));
+  for (const ev of Econ.tick(state, gdt)) {
+    if (ev.type === 'machineDone') { SOUNDS.machineDone(); toast('Your chocolate bar is ready! Collect it from the machine.', 'good'); }
+    changed();
+  }
+  updateCustomers(gdt);
+  animateMachine(gdt);
+  syncVisuals();
   updateDoors(dt);
-  setPrompt(false); // E interactions arrive with the machines next sprint
+  updateInteraction();
+  if (hudDirty) { renderHud(state); hudDirty = false; }
+  if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }
   sun.position.copy(player.position).add(sunOffset); sun.target.position.copy(player.position);
   updateCamera(dt);
+}
+function animate() {
+  requestAnimationFrame(animate);
+  frame(Math.min(clock.getDelta(), 0.05));
   renderer.render(scene, camera);
 }
 locationChip.textContent = 'Sugarbell Lane';
@@ -857,5 +1162,8 @@ if (import.meta.env.DEV) {
     teleport(x, z, yaw = camYaw) { player.position.set(x, groundAt(x, z), z); camYaw = yaw; cameraSnap = true; },
     look(yaw) { camYaw = yaw; cameraSnap = true; },
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
+    get state() { return state; }, customers, interact, resetGame, changed,
+    speed(n) { timeScale = n; },
+    step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
   };
 }

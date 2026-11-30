@@ -9,10 +9,21 @@
   </head>
   <body>
     <main id="game" aria-label="My Candy Shop 3D game">
-      <div id="location" class="location" aria-live="polite">Sugarbell Lane</div>
-      <div class="controls" aria-hidden="true"><b>WASD</b> walk · <b>drag</b> look · <b>scroll</b> zoom · <b>G</b> collision boxes</div>
-      <div id="interaction" class="interaction" aria-live="polite" hidden></div>
-      <div id="transition" class="transition" aria-hidden="true"></div>
+      <div class="hud-left">
+        <div id="location" class="location" aria-live="polite">Sugarbell Lane</div>
+        <ol id="goals" class="goals" aria-label="Goals"></ol>
+      </div>
+      <div id="bank" class="bank" aria-live="polite">
+        <span class="bank-label">Bank account</span>
+        <span id="coins" class="coins">$0</span>
+        <span id="sold" class="sold"></span>
+      </div>
+      <div id="toast" class="toast" role="status" hidden></div>
+      <div class="hud-bottom">
+        <div id="interaction" class="interaction" aria-live="polite" hidden></div>
+        <div id="inventory" class="inventory" aria-label="Inventory"></div>
+      </div>
+      <div class="controls" aria-hidden="true"><b>WASD</b> walk · <b>E</b> use · <b>drag</b> look · <b>scroll</b> zoom · <b>G</b> collision boxes <button id="reset" type="button">New game</button></div>
       <div id="error" class="error" hidden></div>
     </main>
     <script type="module" src="/src/main.js"></script>

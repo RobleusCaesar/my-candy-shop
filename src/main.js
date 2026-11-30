@@ -1411,17 +1411,26 @@ for (const c of colliders) { const l = new THREE.LineSegments(edgeGeo, edgeMat);
 // Holding Option/Alt on a Mac (W types "∑") or some keyboard layouts change e.key between
 // press and release, so the release never matched and the hero kept walking on its own.
 // Releases can also go missing entirely (⌘ held on a Mac, a right-click menu, the window or
-// tab losing focus), so those clear every key, and a held key whose auto-repeat stops
-// arriving is treated as released.
+// tab losing focus), so those clear every key.
+//
+// A lost release is also spotted from auto-repeat. The keyboard only auto-repeats the most
+// recently pressed key, so a key going quiet is normal while another key has been pressed
+// since (holding W, then adding D silences W). Only the latest key going quiet means its
+// release went missing. (Treating any quiet key as released made the hero stop while W was
+// still held, the moment you let go of D.)
 const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
 const KEY_FALLBACK = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', g: 'KeyG', arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight' };
-const held = new Map(); // code → { last: time of the latest keydown, repeats: auto-repeat seen }
+const held = new Map(); // code → { last: time of the latest keydown, repeats: auto-repeat seen, seq: press order }
 const codeOf = e => e.code || KEY_FALLBACK[(e.key || '').toLowerCase()] || '';
 const releaseAll = () => held.clear();
-const heldDir = name => { for (const c of held.keys()) if (MOVE_KEYS[c] === name) return true; return false; };
+let pressSeq = 0, latestKey = ''; // latestKey: the last key pressed (any key), the only one the keyboard repeats
+// The press order of the newest held key for a direction (0 = not held).
+const dirSeq = name => { let n = 0; for (const [c, h] of held) if (MOVE_KEYS[c] === name && h.seq > n) n = h.seq; return n; };
+const heldDir = name => dirSeq(name) > 0;
 function pruneStaleKeys() {
-  const now = performance.now();
-  for (const [c, h] of held) if (h.repeats && now - h.last > 1000) held.delete(c);
+  const h = held.get(latestKey);
+  // A release went missing, so others may have too: let go of everything (holding a key again picks it back up).
+  if (h && h.repeats && performance.now() - h.last > 1000) releaseAll();
 }
 let camYaw = 0, camPitch = 0, dragging = false, lastX = 0, lastY = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
@@ -1513,7 +1522,11 @@ addEventListener('keydown', e => {
   if (pickerOpen) { if (e.key === 'Escape') { e.stopImmediatePropagation(); closePicker(); } return; }
   const code = codeOf(e);
   if (MOVE_KEYS[code] || code === 'Space') e.preventDefault();
-  if (MOVE_KEYS[code]) held.set(code, { last: performance.now(), repeats: e.repeat || !!held.get(code)?.repeats });
+  if (!e.repeat) latestKey = code;
+  if (MOVE_KEYS[code]) {
+    const h = held.get(code);
+    held.set(code, { last: performance.now(), repeats: e.repeat || !!h?.repeats, seq: h?.seq ?? ++pressSeq });
+  }
   if (e.repeat) return;
   if (code === 'KeyG') debug.visible = !debug.visible;
   if (watching) {
@@ -1529,12 +1542,15 @@ addEventListener('keyup', e => {
   if (['Meta', 'OS', 'Control', 'Alt'].includes(e.key)) releaseAll(); // keyups go missing while these are held
 });
 addEventListener('blur', releaseAll);
-addEventListener('contextmenu', releaseAll);
+// Right-clicking the game shouldn't open a menu (it steals the key releases); elsewhere it clears the keys.
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('contextmenu', e => { if (!e.defaultPrevented) releaseAll(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 renderer.domElement.addEventListener('pointerdown', e => { if (menus.active) return; dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
-renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) renderer.domElement.addEventListener(ev, () => { dragging = false; });
 renderer.domElement.addEventListener('pointermove', e => {
   if (!dragging) return;
+  if (!e.buttons) { dragging = false; return; } // the button came up outside the window
   camYaw -= (e.clientX - lastX) * 0.006;
   camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastY) * 0.004, -1.0, 0.75);
   lastX = e.clientX; lastY = e.clientY;
@@ -1542,7 +1558,35 @@ renderer.domElement.addEventListener('pointermove', e => {
 renderer.domElement.addEventListener('wheel', e => { if (menus.active) return; camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.018, 38, 68); camera.updateProjectionMatrix(); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+const heroVel = { x: 0, z: 0 };
+// Move the hero by (dx, dz), sliding along walls and easing round corners instead of sticking.
+function walkHero(dx, dz) {
+  const p = player.position, stuck = hits(p.x, p.z); // already overlapping something: let her walk out
+  const free = (x, z) => x > BOUNDS.minX && x < BOUNDS.maxX && z > BOUNDS.minZ && z < BOUNDS.maxZ && (stuck || !hits(x, z));
+  if (free(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; return; }
+  const len = Math.hypot(dx, dz);
+  let moved = 0;
+  if (dx && free(p.x + dx, p.z)) { p.x += dx; moved += Math.abs(dx); }   // slide along the wall
+  if (dz && free(p.x, p.z + dz)) { p.z += dz; moved += Math.abs(dz); }
+  if (moved > len * 0.3) return;
+  // Caught on a corner (a door frame, a table end): try a little to either side of where she's heading.
+  for (const a of [0.5, -0.5, 1.0, -1.0]) {
+    const c = Math.cos(a), s = Math.sin(a), rx = (dx * c - dz * s) * 0.85, rz = (dx * s + dz * c) * 0.85;
+    if (free(p.x + rx, p.z + rz)) { p.x += rx; p.z += rz; return; }
+  }
+  // Pushing into a wall just beside an opening (a doorway, a gap between tables): slide
+  // sideways toward the nearest spot with room to carry on forward.
+  const fx = dx / len, fz = dz / len;
+  for (let d = 0.25; d <= 2.5; d += 0.25) for (const side of [1, -1]) {
+    const lx = -fz * side, lz = fx * side, ox = p.x + lx * d, oz = p.z + lz * d;
+    if (free(ox, oz) && free(ox + fx * 0.7, oz + fz * 0.7)) {
+      if (free(p.x + lx * len, p.z + lz * len)) { p.x += lx * len; p.z += lz * len; }
+      return;
+    }
+  }
+}
 function moveHero(dt) {
+  if (pickerOpen || watching || resting) heroVel.x = heroVel.z = 0;
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
   if (watching) {
     if (heldDir('up') || heldDir('down')) stopWatching();
@@ -1552,22 +1596,28 @@ function moveHero(dt) {
     if (!sleeping && ['up', 'down', 'left', 'right'].some(heldDir)) standUp();
     return;
   }
-  let x = 0, z = 0;
   pruneStaleKeys();
-  if (heldDir('up')) z -= 1;
-  if (heldDir('down')) z += 1;
-  if (heldDir('left')) x -= 1;
-  if (heldDir('right')) x += 1;
+  // Each held direction counts. If opposite keys are both down, the one pressed last wins
+  // (instead of cancelling out and stopping), so mashing keys always goes somewhere.
+  const axis = (neg, pos) => { const a = dirSeq(neg), b = dirSeq(pos); return a || b ? (b > a ? 1 : -1) : 0; };
+  let x = axis('left', 'right'), z = axis('up', 'down');
   const speed = currentRoom ? 5 : 7;
+  let wx = 0, wz = 0;
   if (x || z) {
     const len = Math.hypot(x, z); x /= len; z /= len;
-    const dx = (x * Math.cos(camYaw) + z * Math.sin(camYaw)) * speed * dt, dz = (-x * Math.sin(camYaw) + z * Math.cos(camYaw)) * speed * dt;
-    const p = player.position;
-    if (p.x + dx > BOUNDS.minX && p.x + dx < BOUNDS.maxX && !hits(p.x + dx, p.z)) p.x += dx;
-    if (p.z + dz > BOUNDS.minZ && p.z + dz < BOUNDS.maxZ && !hits(p.x, p.z + dz)) p.z += dz;
-    turnToward(avatar, Math.atan2(dx, dz), dt);
+    wx = (x * Math.cos(camYaw) + z * Math.sin(camYaw)) * speed; wz = (-x * Math.sin(camYaw) + z * Math.cos(camYaw)) * speed;
   }
-  animateWalk(hero, !!(x || z), dt);
+  // Ease into and out of walking (about a tenth of a second), so switching keys blends
+  // smoothly and a split-second gap between presses doesn't jolt the hero to a stop.
+  const k = 1 - Math.exp(-(wx || wz ? 16 : 20) * dt);
+  heroVel.x += (wx - heroVel.x) * k; heroVel.z += (wz - heroVel.z) * k;
+  const v = Math.hypot(heroVel.x, heroVel.z);
+  if (v < 0.05) { heroVel.x = heroVel.z = 0; }
+  else {
+    walkHero(heroVel.x * dt, heroVel.z * dt);
+    if (v > 0.6) turnToward(avatar, Math.atan2(heroVel.x, heroVel.z), dt);
+  }
+  animateWalk(hero, v > 0.8, dt);
   player.position.y = THREE.MathUtils.damp(player.position.y, groundAt(player.position.x, player.position.z), 20, dt);
 }
 
@@ -1673,5 +1723,6 @@ if (import.meta.env.DEV) {
     speed(n) { timeScale = n; },
     setClock(c) { state.clock = c; changed(); }, clerk, rabbits, openPicker, spawnStroller, setLook, get pickerOpen() { return pickerOpen; }, get watching() { return watching; }, changeStation, get resting() { return resting; }, homes: decor.homes, town,
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
+    tick(dt) { frame(dt); }, // one frame without drawing (input simulations)
   };
 }

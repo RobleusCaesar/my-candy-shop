@@ -60,14 +60,14 @@ const caneTex = canvasTex(128, (ctx, S) => {
   for (let i = -2; i < 4; i++) { ctx.beginPath(); ctx.moveTo(i * S / 2, S); ctx.lineTo(i * S / 2 + S / 4, S); ctx.lineTo(i * S / 2 + S / 4 + S, 0); ctx.lineTo(i * S / 2 + S, 0); ctx.fill(); }
 });
 caneTex.wrapS = caneTex.wrapT = THREE.RepeatWrapping;
-const caneMat = len => { const t = caneTex.clone(); t.needsUpdate = true; t.repeat.set(1, Math.max(1, len / 0.7)); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.3 }); };
+const caneMat = len => { const t = caneTex.clone(); t.needsUpdate = true; t.repeat.set(1, Math.max(1, len / 0.7)); return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 }); };
 const swirlMat = new THREE.MeshStandardMaterial({
   roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -2,
   map: canvasTex(512, (ctx, S) => {
     const c = S / 2;
     ctx.fillStyle = '#e2b65e'; ctx.beginPath(); ctx.arc(c, c, c, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff8ee'; ctx.beginPath(); ctx.arc(c, c, c * 0.93, 0, Math.PI * 2); ctx.fill();
-    const colors = ['#f37c9c', '#ffd166', '#7bd389', '#8fb8ff', '#c98bdb', '#ff9f80'];
+    const colors = ['#ec5f86', '#ffc23d', '#4fc27a', '#5f9cf5', '#b36fd6', '#ff8559'];
     for (let i = 0; i < 12; i++) { // curved pinwheel arms
       ctx.fillStyle = colors[i % colors.length]; ctx.beginPath();
       for (let t = 0; t <= 1.001; t += 0.05) { const a = i / 12 * Math.PI * 2 + t * 1.6, r = t * c * 0.9; ctx.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); }
@@ -333,3 +333,50 @@ export function dressCandyShop(candy) {
   layerCake(g, 18.9, 0.3 + SCALE.counter, -33.1);
 }
 
+
+// ---------------------------------------------------------------------------
+// Polish: reflections, glossy candy, stucco walls and a warm glow after dark.
+// ---------------------------------------------------------------------------
+// Soft plaster noise (light greys, so it multiplies the wall colour without darkening it).
+export const stuccoMap = (() => {
+  const t = canvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#f4f4f4'; ctx.fillRect(0, 0, S, S);
+    let s = 11; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 1400; i++) {
+      const x = r() * S, y = r() * S, rad = 1 + r() * 5, v = 225 + Math.floor(r() * 30);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.55)`;
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, rad, 0, Math.PI * 2); ctx.fill(); }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 3); return t;
+})();
+
+// Give the shop's materials a studio reflection so metal, glass, glaze and candy catch light.
+// Shiny and metal surfaces reflect more; matte ones barely at all.
+export function polishMaterials(root, envMap) {
+  const seen = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || seen.has(m) || !m.isMeshStandardMaterial) continue;
+      seen.add(m);
+      m.envMap = envMap;
+      m.envMapIntensity = m.metalness > 0.25 ? 0.9 + (1 - m.roughness) * 0.6 : 0.08 + (1 - m.roughness) * 0.22;
+      m.needsUpdate = true;
+    }
+  });
+}
+
+// Hard-candy and icing finishes (clearcoat) for the pieces that should look edible.
+for (const key of ['frosting', 'cherry', 'pink', 'deep', 'shutter']) {
+  const old = K[key];
+  const glossy = new THREE.MeshPhysicalMaterial({ color: old.color, roughness: old.roughness, clearcoat: 0.8, clearcoatRoughness: 0.18 });
+  K[key] = glossy;
+}
+
+// Windows and pendant globes glow brighter as night falls (n: 0 day → 1 night).
+export function candyShopGlow(n) {
+  K.windowGlass.emissiveIntensity = 0.22 + n * 0.9;
+  K.glowGlass.emissiveIntensity = 0.55 + n * 0.8;
+  K.bulb.emissiveIntensity = 0.9 + n * 0.8;
+}

@@ -7,7 +7,8 @@ import {
   awning, lantern, flower, flowerBed, flowerCircle, buildFlowers, PALETTES,
   fence, tree, bush, bench, trashcan, lamp, planter, grassMaterial, seats, exits, EXIT_MAT, doormat, brickMaterial,
 } from './kit.js';
-import { upgradeGeometry } from './candyshop.js';
+import { upgradeGeometry, polishMaterials, stuccoMap, candyShopGlow } from './candyshop.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { decorateTown, board } from './decor.js';
 import { setPart } from './shops.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
@@ -68,7 +69,7 @@ const hemi = new THREE.HemisphereLight('#eafaff', '#7c8b5a', 2.0); scene.add(hem
 const sun = new THREE.DirectionalLight('#fff4d6', 3.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 140 });
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 140 });
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 const fill = new THREE.DirectionalLight('#c6e5ff', 0.7);
@@ -121,11 +122,11 @@ for (let i = 0; i < 18; i++) {
 // ---------------------------------------------------------------------------
 const candy = new Site(0, -46, 0);
 const C = {
-  wall: mat('#f7d9c0'), inner: mat('#fff3e4'), rose: mat('#e7a1b2'), trim: mat('#d97393'), frosting: mat('#f49ab2', 0.6),
+  wall: mat('#f7d9c0', 0.85, { map: stuccoMap, bumpMap: stuccoMap, bumpScale: 0.6 }), inner: mat('#fff3e4', 0.85, { map: stuccoMap }), rose: mat('#e7a1b2'), trim: mat('#d97393'), frosting: new THREE.MeshPhysicalMaterial({ color: '#f49ab2', roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
   wood: mat('#9a6a4c'), shelf: mat('#b3866a'), top: mat('#f5e6d3', 0.45), gold: mat('#e2b65e', 0.42, { metalness: 0.2 }),
   blueWall: mat('#6bbcc6'), blueTrim: mat('#2f8794'), steel: mat('#dfe8e6', 0.32, { metalness: 0.3 }),
 };
-candy.floor(0, -13.875, 40.5, 28.25, 0.3, tileMaterial('#f7e7d6', '#f1c9d1', 40.5, 28.25, 2, { grout: '#e5c8bd' }));
+candy.floor(0, -13.875, 40.5, 28.25, 0.3, tileMaterial('#f6e2cf', '#eeb6c5', 40.5, 28.25, 2, { grout: '#dfbcb0', roughness: 0.4 }));
 candy.floor(0, -39.125, 40.5, 22.25, 0.3, tileMaterial('#eef6f3', '#cfe9ea', 40.5, 22.25, 1.5, { grout: '#a9cdd0' }));
 candy.room('My Candy Shop', 0, -14, 39.5, 27.6);
 candy.room('Bakery', 0, -39, 39.5, 21.6);
@@ -174,7 +175,7 @@ for (const sx of [-1, 1]) {
 // Roof: flat deck over everything, a frosted dome over the shop floor, chimney over the bakery.
 const R = candy.roof;
 cube(R, 0, 8.2, -25, 41.2, 0.4, 51.2, tileMaterial('#ea8ca5', '#e3829c', 41.2, 51.2, 1.4, { grout: '#f3b3c4', roughness: 0.6 }));
-const dome = mesh(domeGeo, mat('#f6a9bd', 0.6), R, 0, 8.35, -14, 15, 7, 12.5);
+const dome = mesh(domeGeo, new THREE.MeshPhysicalMaterial({ color: '#f6a9bd', roughness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.25 }), R, 0, 8.35, -14, 15, 7, 12.5);
 dome.castShadow = true;
 for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; ball(R, Math.sin(a) * 15, 8.5, -14 + Math.cos(a) * 12.5, 1.1, 0.7, 1.1, M.white); }
 for (let i = 0; i < 22; i++) {
@@ -1101,12 +1102,38 @@ const travelTime = (home, entry) => pathLength([...routeFromHome(home), spotsFor
 // Customers get a random look from the same options the player chooses from.
 const customers = [];
 let lastSpawn = -99, gameTime = 0;
-function spawnCustomer(entry) {
+// Townsfolk take ~50 ms each to build, which shows up as a stutter when someone appears.
+// So a pool of them is built while the title or pause menu is up, and walkers who go home
+// are put back in the pool instead of being thrown away.
+const charPool = [], POOL_SIZE = 14;
+function buildPooled() {
   const ch = makeCharacter(nextLook());
+  ch.root.traverse(o => { if (o.material?.map) renderer.initTexture(o.material.map); }); // upload now, not on first sight
+  charPool.push(ch);
+}
+function takeCharacter() {
+  const ch = charPool.pop() ?? makeCharacter(nextLook());
+  ch.root.position.set(0, 0, 0); ch.root.rotation.set(0, 0, 0); ch.root.visible = true;
+  ch.model.position.set(0, 0, 0); ch.model.rotation.set(0, 0, 0); ch.model.scale.set(1, 1, 1);
+  for (const l of ch.limbs ?? []) l.rotation.x = 0;
+  if (ch.hand) ch.hand.visible = false;
+  return ch;
+}
+function recycleCharacter(c) {
+  world.remove(c.root);
+  if (c.carry) { c.carry.parent?.remove(c.carry); c.carry = null; }
+  if (c.ch && charPool.length < POOL_SIZE + 6) charPool.push(c.ch);
+}
+(function fillPool() { // keep topping the pool up whenever a menu is open (or before play starts)
+  const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 300 }) : f => setTimeout(f, 30);
+  idle(() => { if (charPool.length < POOL_SIZE && (menus.active || pickerOpen)) buildPooled(); setTimeout(fillPool, charPool.length < POOL_SIZE ? 0 : 1000); });
+})();
+function spawnCustomer(entry) {
+  const ch = takeCharacter();
   const inPath = routeFromHome(entry.home);
   ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
   const browse = pickBrowse(entry);
-  const c = { ...ch, entry, home: entry.home, browse, inPath, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
+  const c = { ...ch, ch, entry, home: entry.home, browse, inPath, path: [...inPath.slice(1), browse], phase: 'arriving', wait: 0 };
   entry.customer = c; customers.push(c); lastSpawn = gameTime;
 }
 function walk(c, dt, speed) {
@@ -1160,7 +1187,7 @@ function stepCustomer(c, dt) {
       toast(`A customer bought ${gummy ? 'a bag of gummy bears' : lolly ? 'a lollipop' : 'a chocolate bar'}! +$${price}`, 'good'); changed();
       c.phase = 'leaving'; c.path = route.home(c.home);
     }
-  } else if (c.phase === 'leaving') { world.remove(c.root); c.gone = true; }
+  } else if (c.phase === 'leaving') { recycleCharacter(c); c.gone = true; }
 }
 // ---------------------------------------------------------------------------
 // Townsfolk: in the morning people come out of their houses and stroll around downtown —
@@ -1184,10 +1211,9 @@ function nextLook() {
 }
 function spawnStroller() {
   const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
-  const look = nextLook();
-  const ch = makeCharacter(look);
+  const ch = takeCharacter(), look = ch.look;
   ch.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z); world.add(ch.root);
-  const c = { ...ch, kind: 'stroller', home, at: home.node, plan: town.planOuting(Math.random, Math.min(0.85, 0.36 * Econ.salePace(state))), path: [], phase: 'walk', wait: 0 };
+  const c = { ...ch, ch, kind: 'stroller', home, at: home.node, plan: town.planOuting(Math.random, Math.min(0.85, 0.36 * Econ.salePace(state))), path: [], phase: 'walk', wait: 0 };
   // Now and then someone is out walking their dog (dogs wait outside, so no shop visits).
   if ((!look.costume || look.costume === 'none') && Math.random() < 0.22) {
     c.plan = c.plan.filter(stop => stop !== 'SHOP' && stop !== 'SS_LOOK');
@@ -1197,7 +1223,7 @@ function spawnStroller() {
   nextLeg(c); customers.push(c);
 }
 function removeWalker(c) {
-  world.remove(c.root);
+  recycleCharacter(c);
   if (c.dog) { world.remove(c.dog.root); world.remove(c.dog.leash); }
 }
 function nextLeg(c) {
@@ -1995,6 +2021,7 @@ const held = new Map(); // code → { last: time of the latest keydown, repeats:
 const codeOf = e => e.code || KEY_FALLBACK[(e.key || '').toLowerCase()] || '';
 const releaseAll = () => { held.clear(); runKey = false; };
 // Running: hold Shift (or switch on the Run button). Jumping: Space (or the Jump button).
+const ONE = new THREE.Vector3(1, 1, 1);
 let runKey = false, runToggle = false, jumpBuffer = 0, heroVy = 0, airborne = false;
 const JUMP_SPEED = 11.5, GRAVITY = 30; // about a 2.2-unit-high hop: clears a counter
 const runBtn = document.querySelector('#btn-run'), jumpBtn = document.querySelector('#btn-jump');
@@ -2232,7 +2259,7 @@ function moveHero(dt) {
     hero.limbs[0].rotation.x = -0.9; hero.limbs[1].rotation.x = 0.35;
     hero.limbs[2].rotation.x = -2.4; hero.limbs[3].rotation.x = -2.6;
     const st = THREE.MathUtils.clamp(heroVy / JUMP_SPEED, -1, 1) * 0.08; hero.model.scale.set(1 - st * 0.5, 1 + st, 1 - st * 0.5);
-  } else hero.model.scale.lerp(new THREE.Vector3(1, 1, 1), 1 - Math.exp(-12 * dt));
+  } else hero.model.scale.lerp(ONE, 1 - Math.exp(-12 * dt));
 }
 
 // Locks that keep a building's door shut: closed for the night, for sale, or not bought yet.
@@ -2254,7 +2281,7 @@ function updateDoors(dt) {
   }
 }
 
-const sunOffset = new THREE.Vector3(-22, 38, 18);
+const sunOffset = new THREE.Vector3(-22, 38, 18), shadowAhead = new THREE.Vector3();
 // Blend sun, sky, fog, lamps and windows between day and night.
 const LIGHT = {
   sunDay: new THREE.Color('#fff4d6'), sunNight: new THREE.Color('#8fa6ff'),
@@ -2267,6 +2294,7 @@ function applyDaylight() {
   hemi.intensity = 2.0 - 1.1 * n; hemi.color.copy(LIGHT.skyDay).lerp(LIGHT.skyNight, n); hemi.groundColor.copy(LIGHT.groundDay).lerp(LIGHT.groundNight, n);
   fill.intensity = 0.7 - 0.55 * n;
   renderer.toneMappingExposure = 1.1 - 0.1 * n;
+  candyShopGlow(n);
   const horizon = decor.setNight(n, open);
   scene.fog.color.copy(horizon); scene.background.copy(horizon);
 }
@@ -2323,19 +2351,78 @@ function frame(dt) {
   syncLollyStands(gdt);
   syncVisuals();
   updateDoors(dt);
+  updateLamps();
   updateInteraction();
   if (hudDirty) { renderHud(state); hudDirty = false; }
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }
-  sun.position.copy(player.position).add(sunOffset); sun.target.position.copy(player.position);
+  // The shadow box follows the player, nudged ahead toward where the camera is looking.
+  camera.getWorldDirection(shadowAhead); shadowAhead.y = 0; shadowAhead.normalize().multiplyScalar(12).add(player.position);
+  sun.position.copy(shadowAhead).add(sunOffset); sun.target.position.copy(shadowAhead);
   updateCamera(dt);
   decor.update(dt, camera, DN.hourOf(state.clock));
 }
+const maxDpr = Math.min(devicePixelRatio, 1.8);
+let dpr = maxDpr, slowFor = 0, fastFor = 0;
+function adaptResolution(raw) {
+  if (raw > 0.25 || document.hidden) return; // tab switches and breakpoints aren't slowness
+  slowFor = raw > 1 / 42 ? slowFor + raw : Math.max(0, slowFor - raw * 0.5);
+  fastFor = raw < 1 / 57 ? fastFor + raw : 0;
+  if (slowFor > 1.5 && dpr > 0.75) { dpr = Math.max(0.75, +(dpr - 0.25).toFixed(2)); renderer.setPixelRatio(dpr); slowFor = 0; fastFor = 0; }
+  else if (fastFor > 12 && dpr < maxDpr) { dpr = Math.min(maxDpr, +(dpr + 0.25).toFixed(2)); renderer.setPixelRatio(dpr); fastFor = 0; }
+}
 function animate() {
   requestAnimationFrame(animate);
-  frame(Math.min(clock.getDelta(), 0.05));
+  const raw = clock.getDelta();
+  adaptResolution(raw);
+  frame(Math.min(raw, 0.05));
   renderer.render(scene, camera);
 }
+for (let i = 0; i < 8; i++) buildPooled(); // the first townsfolk are ready before play starts
 upgradeGeometry(candy.g); // smooth, higher-poly shapes throughout the candy shop
+{ // a soft studio reflection for the candy shop's glaze, glass and metal
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  polishMaterials(candy.g, pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
+  pmrem.dispose();
+}
+// Small things (cups, candies, knobs) don't need to cast shadows; skipping them roughly
+// halves the cost of drawing the sun's shadow map.
+world.updateMatrixWorld(true);
+{
+  const sc = new THREE.Vector3();
+  world.traverse(o => {
+    if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    o.getWorldScale(sc);
+    if (o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.6) o.castShadow = false;
+  });
+}
+// Lamps: every point light in the scene costs every pixel, lit or not, and switching one on
+// or off makes every material rebuild its shader (a freeze). So the ~18 lamps around town
+// share four real lights, handed each frame to the lit lamps nearest the player.
+const lamps = [];
+world.traverse(o => { if (o.isPointLight) lamps.push(o); });
+const lampInfo = lamps.map(l => ({ l, parent: l.parent, pos: l.getWorldPosition(new THREE.Vector3()), d: 0 }));
+for (const l of lamps) l.parent.remove(l);
+const lampSlots = Array.from({ length: 4 }, () => { const p = new THREE.PointLight('#ffffff', 0, 10, 1.6); scene.add(p); return p; });
+const shownChain = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+function updateLamps() {
+  const p = player.position;
+  for (const a of lampInfo) a.d = a.l.intensity > 0 && shownChain(a.parent) ? a.pos.distanceToSquared(p) : Infinity;
+  lampInfo.sort((a, b) => a.d - b.d);
+  lampSlots.forEach((slot, i) => {
+    const a = lampInfo[i];
+    if (!a || a.d === Infinity) { slot.intensity = 0; return; }
+    slot.position.copy(a.pos); slot.color.copy(a.l.color); slot.intensity = a.l.intensity; slot.distance = a.l.distance; slot.decay = a.l.decay;
+  });
+}
+// Compile every material's shader now, including things that start hidden (machines you
+// haven't bought, marketing, night signs), so nothing freezes the first time it appears.
+{
+  const hidden = [];
+  scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  renderer.compile(scene, camera);
+  for (const o of hidden) o.visible = false;
+}
 locationChip.textContent = 'Sugarbell Lane';
 placeHeroAtShop();
 updateCamera(1);
@@ -2348,7 +2435,7 @@ if (import.meta.env.DEV) {
     teleport(x, z, yaw = camYaw) { player.position.set(x, groundAt(x, z), z); camYaw = yaw; cameraSnap = true; },
     look(yaw) { camYaw = yaw; cameraSnap = true; },
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
-    get state() { return state; }, customers, interact, resetGame, changed, menus, music,
+    get state() { return state; }, get pool() { return charPool.length; }, takeCharacter, makeDog, customers, interact, resetGame, changed, menus, music,
     speed(n) { timeScale = n; },
     setClock(c) { state.clock = c; changed(); }, clerk, rabbits, openPicker, spawnStroller, setLook, get pickerOpen() { return pickerOpen; }, get watching() { return watching; }, changeStation, get resting() { return resting; }, homes: decor.homes, town,
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },

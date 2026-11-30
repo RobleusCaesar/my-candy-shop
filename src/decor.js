@@ -550,7 +550,7 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name 
   const tvx = -hw + 3.05;
   cube(s.g, tvx, FL + 0.4, uz, 0.6, 0.8, 1.8, HOUSE.bedFrame);
   cube(s.g, tvx, FL + 1.45, uz, 0.12, 1.0, 1.6, HOUSE.screen);
-  cube(s.g, tvx - 0.07, FL + 1.45, uz, 0.02, 0.86, 1.46, HOUSE.tvGlow, false);
+  const screen = cube(s.g, tvx - 0.07, FL + 1.45, uz, 0.02, 0.86, 1.46, HOUSE.tvGlow, false);
   s.solid(tvx, uz, 0.7, 1.9);
   cube(s.g, (ux + tvx) / 2, FL + 0.01, uz, 2.0, 0.02, 2.6, mat(pick(['#f3c9d3', '#c9e3d6', '#ffe0a3', '#c9d8f7']), 0.95), false);
   cube(s.g, -w / 2 + 0.2, FL + 3.0, uz, 0.06, 1.0, 1.4, HOUSE.bedFrame, false);
@@ -583,7 +583,14 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name 
   const door = s.toWorld(0, 0.8), gate = s.toWorld(0, fz + 0.9);
   // Where the hero lies: feet toward the foot of the bed, head on the pillow.
   const bed = { site: s, ...s.toWorld(bx, bz), feet: s.toWorld(bx, bz + 1.75), side: s.toWorld(bx + 1.9, bz + 0.6), top: FL + 1.0, yaw: rot, name };
-  return { door, gate, site: s, bed, light, name };
+  // Watching TV: sit on the couch facing the screen (local +x); camera over the shoulder.
+  const faceYaw = Math.atan2(Math.cos(rot), -Math.sin(rot));
+  const tv = {
+    screen, idleMaterial: HOUSE.tvGlow, faceYaw, seatY: FL + 0.73, name,
+    seat: s.toWorld(ux + 0.15, uz), stand: s.toWorld(ux + 1.3, uz),
+    screenPos: { ...s.toWorld(tvx - 0.1, uz), y: FL + 1.4 }, camPos: { ...s.toWorld(ux - 0.1, uz + 1.9), y: FL + 3.25 },
+  };
+  return { door, gate, site: s, bed, light, name, tv };
 }
 function bushAt(x, z, s = 1) {
   ball(world, x - 0.45 * s, 0.6 * s, z, 0.8 * s, 0.65 * s, 0.7 * s, D.hedge2);

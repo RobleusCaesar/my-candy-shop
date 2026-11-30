@@ -11,6 +11,7 @@ import { decorateTown } from './decor.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
+import { createTV, STATIONS } from './tv.js';
 import * as DN from './daynight.js';
 import { buildTown, POIS } from './townsfolk.js';
 import * as Econ from './economy.js';
@@ -719,6 +720,62 @@ for (const h of decor.homes) {
 }
 
 // ---------------------------------------------------------------------------
+// Watching TV: sit on any couch; five stations play live on that house's screen.
+// ---------------------------------------------------------------------------
+const tvSet = createTV();
+const tvOsd = document.querySelector('#tv-osd');
+let watching = null, tvStation = 0, fovBeforeTV = 50;
+const nowSec = () => performance.now() / 1000;
+function tvInfo() {
+  const shopName = state.profile?.name ? `${state.profile.name}'s Candy Shop` : 'My Candy Shop';
+  return {
+    shopName, coins: state.coins, sold: state.sold, day: state.day,
+    prices: { chocolate: Econ.ITEMS.chocolate.buyPrice, sugar: Econ.ITEMS.sugar.buyPrice, bar: Econ.ITEMS.chocolateBar.sellPrice },
+    headlines: [
+      `Candy Festival continues — Day ${state.day}`,
+      `${shopName} has sold ${state.sold} chocolate bar${state.sold === 1 ? '' : 's'}`,
+      'Concert tonight at the Sugarbell Park gazebo',
+      'Weather: sunny, with a chance of sprinkles',
+      'Lost cat "Fudge" spotted near the bakery',
+    ],
+  };
+}
+function showOsd() {
+  tvOsd.hidden = false;
+  tvOsd.innerHTML = `<b>${tvStation + 1}</b><span class="tv-name">${STATIONS[tvStation].name}</span><span class="tv-help">← → or 1–5 change station · E or W/S to get up</span>`;
+  tvOsd.classList.remove('flash'); void tvOsd.offsetWidth; tvOsd.classList.add('flash');
+}
+function sitAndWatch(tv) {
+  watching = { tv };
+  player.position.set(tv.seat.x, tv.seatY - 0.83, tv.seat.z);
+  avatar.rotation.set(0, tv.faceYaw, 0); avatar.position.y = 0;
+  hero.limbs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.45 : -0.35; }); // legs forward, hands in lap
+  tv.screen.material = tvSet.material; tvSet.switched(nowSec());
+  fovBeforeTV = camera.fov; cameraSnap = false;
+  showOsd();
+}
+function stopWatching() {
+  const { tv } = watching; watching = null;
+  tv.screen.material = tv.idleMaterial;
+  for (const l of hero.limbs) l.rotation.x = 0;
+  player.position.set(tv.stand.x, groundAt(tv.stand.x, tv.stand.z), tv.stand.z);
+  camera.fov = fovBeforeTV; camera.updateProjectionMatrix(); cameraSnap = true;
+  tvOsd.hidden = true;
+}
+function changeStation(n) {
+  tvStation = (n + STATIONS.length) % STATIONS.length;
+  tvSet.switched(nowSec()); showOsd(); SOUNDS.place();
+}
+for (const h of decor.homes) {
+  const tv = h.tv;
+  interactables.push({
+    ...tv.stand, r: 2.0,
+    prompt() { return watching?.tv === tv ? { ok: true, text: 'Get up' } : { ok: true, text: 'Sit on the couch and watch TV' }; },
+    use() { if (watching) return stopWatching(); if (!resting && !sleeping) sitAndWatch(tv); },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Title screen, character creator and pause menu (menu.js).
 // ---------------------------------------------------------------------------
 const menus = createMenus({
@@ -788,6 +845,14 @@ const target = new THREE.Vector3(), desired = new THREE.Vector3(), dir = new THR
 let fixedCamera = null; // dev-only: {pos:[x,y,z], at:[x,y,z]} for overview shots
 function updateCamera(dt) {
   if (fixedCamera) { camera.position.set(...fixedCamera.pos); camera.lookAt(...fixedCamera.at); return; }
+  if (watching) {
+    const { camPos, screenPos } = watching.tv;
+    desired.set(camPos.x, camPos.y, camPos.z);
+    camera.position.lerp(desired, 1 - Math.exp(-5 * dt));
+    camera.fov = THREE.MathUtils.damp(camera.fov, 31, 4, dt); camera.updateProjectionMatrix();
+    camera.lookAt(screenPos.x, screenPos.y, screenPos.z);
+    return;
+  }
   const inside = !!currentRoom;
   cam.dist = THREE.MathUtils.damp(cam.dist, inside ? 10 : 11, 4, dt);
   cam.height = THREE.MathUtils.damp(cam.height, inside ? 9 : 5.2, 4, dt);
@@ -851,6 +916,12 @@ addEventListener('keydown', e => {
   if (MOVE_KEYS[code]) held.set(code, { last: performance.now(), repeats: e.repeat || !!held.get(code)?.repeats });
   if (e.repeat) return;
   if (code === 'KeyG') debug.visible = !debug.visible;
+  if (watching) {
+    if (code === 'ArrowLeft' || code === 'KeyA') changeStation(tvStation - 1);
+    if (code === 'ArrowRight' || code === 'KeyD') changeStation(tvStation + 1);
+    const digit = /^(Digit|Numpad)([1-5])$/.exec(code);
+    if (digit) changeStation(+digit[2] - 1);
+  }
   if (code === 'KeyE') interact();
 });
 addEventListener('keyup', e => {
@@ -872,6 +943,10 @@ renderer.domElement.addEventListener('wheel', e => { if (menus.active) return; c
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 function moveHero(dt) {
+  if (watching) {
+    if (heldDir('up') || heldDir('down')) stopWatching();
+    return;
+  }
   if (resting) {
     if (!sleeping && ['up', 'down', 'left', 'right'].some(heldDir)) standUp();
     return;
@@ -943,6 +1018,7 @@ function frame(dt) {
   gameTime += gdt;
   moveHero(dt);
   setRoom(roomAt(player.position.x, player.position.z));
+  if (watching) tvSet.draw(tvStation, nowSec(), tvInfo());
   if (sleeping) updateSleep(dt);
   else for (const ev of DN.advance(state, gdt)) {
     if (ev === 'sunset') toast('The sun is setting — the shops close at 8 PM.');
@@ -988,7 +1064,7 @@ if (import.meta.env.DEV) {
     view(pos, at) { fixedCamera = pos ? { pos, at } : null; cameraSnap = true; },
     get state() { return state; }, customers, interact, resetGame, changed, menus, music,
     speed(n) { timeScale = n; },
-    setClock(c) { state.clock = c; changed(); }, get resting() { return resting; }, homes: decor.homes, town,
+    setClock(c) { state.clock = c; changed(); }, get watching() { return watching; }, changeStation, get resting() { return resting; }, homes: decor.homes, town,
     step(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) frame(dt); renderer.render(scene, camera); },
   };
 }

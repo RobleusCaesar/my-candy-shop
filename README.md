@@ -21,6 +21,7 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 - At **8 PM** the shops close. Sugar & Spice stops selling, your display stops drawing customers, and night falls: street lamps and windows glow and the stars come out.
 - **Go into any house** on Maple Street and press **E** at the bed. By day you can lie down and rest (walk to get up). At night you **sleep until morning**. If you stay up instead, morning arrives on its own after 4 minutes.
 - Each house has a little couch and TV, a fridge, a kitchen counter, a table with two chairs, and a bed.
+- **Watch TV:** press **E** at a couch to sit down and watch. Change stations with **← →** (or A/D) or **1–5**: 1 News, 2 Wildlife, 3 Cartoons, 4 Sports, 5 Business. News and Business report on your own shop. Press **E**, W or S to get up.
 - **In the morning** the townsfolk come out of their houses. They stroll downtown, visit the square, the park and gazebo, and window-shop. Some pop into your candy shop, and if a bar is on display, they buy it.
 
 ## Start menu and character creator
@@ -74,6 +75,7 @@ Sugarbell is hosting its **Candy Festival** this week.
 | `src/menu.js`, `src/menu.css` | Title screen, character creator and pause menu |
 | `src/daynight.js` | Day length, closing time, the clock and the light level |
 | `src/townsfolk.js` | The sidewalk walking map, places townsfolk visit, and their daily outings |
+| `src/tv.js` | The five animated TV stations, drawn live onto the screen you're watching |
 | `src/hud.js` | Bank account, inventory bar, goal checklist, messages and sounds |
 | `src/main.js` | The main buildings, the machine, the display, customers and controls |
 | `src/decor.js` | Everything decorative: interior and exterior details, the houses, chapel, town hall and park, landscaping, the town edge and the sky |

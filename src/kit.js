@@ -91,9 +91,9 @@ export const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return s
 // World registries: collisions, walkable heights, rooms, doors.
 // ---------------------------------------------------------------------------
 export const world = new THREE.Group();
-export const colliders = [];   // {x,z,w,d} world-space boxes the hero cannot enter
+export const colliders = [];   // {x,z,w,d[,y0,y1]} world-space boxes the hero cannot enter (y0/y1: only at those heights; off: disabled)
 export const raised = [];      // walkable surfaces above the grass: {x,z,w,d,y} or {x,z,r,y}
-export const rooms = [];       // interiors: when the hero is inside, that building's roof and facade hide
+export const rooms = [];       // interiors: when the hero is inside, that building's roof and facade hide ([y0,y1): one floor; hide: groups to hide)
 export const doors = [];       // automatic doors
 export const wallMeshes = [];  // used to keep the camera from clipping through walls
 
@@ -120,7 +120,55 @@ export class Site {
   }
   solid(x, z, w, d) { colliders.push(this.rect(x, z, w, d)); }
   floor(x, z, w, d, top, material) { this.box(x, top - 0.15, z, w, 0.3, d, material, { cast: false }); raised.push({ ...this.rect(x, z, w, d), y: top }); }
-  room(name, x, z, w, d) { rooms.push({ name, site: this, ...this.rect(x, z, w, d) }); }
+  room(name, x, z, w, d, extra = {}) { rooms.push({ name, site: this, ...this.rect(x, z, w, d), ...extra }); }
+
+  // ---- Buildings with more than one floor ----
+  // A collider that only applies between heights y0 and y1 (one floor's walls and furniture).
+  solidAt(x, z, w, d, y0, y1) { const c = { ...this.rect(x, z, w, d), y0, y1 }; colliders.push(c); return c; }
+  // A floor slab whose top is at `top` (walkable), drawn into `parent`.
+  floorAt(x, z, w, d, top, material, parent = this.g, thick = 0.3) {
+    cube(parent, x, top - thick / 2, z, w, thick, d, material, false);
+    raised.push({ ...this.rect(x, z, w, d), y: top });
+  }
+  // A wall standing on `base` (like wall(), but its colliders only block that floor).
+  wallAt(axis, at, from, to, base, h, t, material, openings = [], parent = this.walls) {
+    const seg = (a, b, y0, y1, solid) => {
+      if (b - a < 0.01 || y1 - y0 < 0.01) return;
+      const c = (a + b) / 2, len = b - a, cy = base + (y0 + y1) / 2, hh = y1 - y0;
+      const m = axis === 'x' ? cube(parent, c, cy, at, len, hh, t, material) : cube(parent, at, cy, c, t, hh, len, material);
+      wallMeshes.push(m);
+      if (solid) { if (axis === 'x') this.solidAt(c, at, len, t, base - 0.2, base + h); else this.solidAt(at, c, t, len, base - 0.2, base + h); }
+    };
+    let cur = from;
+    for (const o of [...openings].sort((p, q) => p.c - q.c)) {
+      const a = o.c - o.w / 2, b = o.c + o.w / 2;
+      seg(cur, a, 0, h, true);
+      if (o.y0 > 0) { seg(a, b, 0, o.y0, true); this.pane(axis, at, o.c, o.w, base + o.y0, base + o.y1, t, parent); }
+      seg(a, b, o.y1, h, false);
+      cur = b;
+    }
+    seg(cur, to, 0, h, true);
+  }
+  // A straight flight of stairs along local z, from z0 (height y0) up to z1 (height y1), with
+  // banisters on both sides. Under the top end it's solid on the lower floor.
+  stairs(x, z0, z1, width, y0, y1, material, railMat, parent = this.g) {
+    const n = Math.max(2, Math.round((y1 - y0) / 0.34)), rise = (y1 - y0) / n, run = (z1 - z0) / n;
+    for (let i = 0; i < n; i++) {
+      const top = y0 + rise * (i + 1), zc = z0 + run * (i + 0.5);
+      cube(parent, x, (y0 + top) / 2, zc, width, top - y0, Math.abs(run) + 0.02, material, false);
+      raised.push({ ...this.rect(x, zc, width, Math.abs(run)), y: top });
+    }
+    const len = Math.abs(z1 - z0), zm = (z0 + z1) / 2, slope = Math.atan2(y1 - y0, len);
+    for (const sx of [-1, 1]) {
+      const bx = x + sx * (width / 2 + 0.08);
+      this.solidAt(bx, zm, 0.2, len, y0 - 0.5, y1 + 3);
+      const rail = cube(parent, bx, (y0 + y1) / 2 + 1.1, zm, 0.12, 0.12, Math.hypot(len, y1 - y0), railMat, false);
+      rail.rotation.x = z1 < z0 ? slope : -slope;
+      for (let i = 0; i <= n; i += 2) { const t = i / n; cube(parent, bx, y0 + (y1 - y0) * t + 0.55, z0 + (z1 - z0) * t, 0.08, 1.1, 0.08, railMat, false); }
+    }
+    // Lower floor: you can't walk into the high end from beneath.
+    this.solidAt(x, z1 + Math.sign(z1 - z0) * 0.3, width, 0.6, y0 - 0.5, y1 - 1.0);
+  }
 
   // A straight wall along local x ('x') or z ('z') with door and window openings.
   // openings: [{c, w, y0, y1}] — c is the centre along the wall; y0 = 0 makes a doorway.

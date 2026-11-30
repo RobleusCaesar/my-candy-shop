@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mapleManor, cityHall, rundownCoffeeShop, lockDoor } from './buildings.js';
 import {
   SW, mat, M, boxGeo, sphereGeo, cylGeo, coneGeo, domeGeo, lowSphere, midSphere, lowCyl, lowCone, mesh, cube, ball, label, paver, rand,
   world, colliders, raised, block, slab, Site, gableRoof, awning, lantern, flower, PALETTES, tree, bush, bench, lamp,
@@ -22,7 +23,7 @@ import {
 const SIGNS = {};
 const CANDY = ['#f37c9c', '#ffd166', '#7bd389', '#8fb8ff', '#c98bdb', '#ff9f80', '#fffaf0', '#e0577f', '#7a4a32', '#5cc8c8'];
 const pick = list => list[Math.floor(rand() * list.length)];
-const D = {
+export const D = {
   white: mat('#ffffff', 0.55), glass: new THREE.MeshStandardMaterial({ color: '#e6f6fb', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
   gold: mat('#e2b65e', 0.4, { metalness: 0.35 }), brass: mat('#c9a04a', 0.35, { metalness: 0.5 }), wood: mat('#9a6a4c'), darkWood: mat('#6e4c3a'),
   barrel: mat('#a77650'), iron: mat('#4b4f52', 0.5, { metalness: 0.4 }), steel: mat('#d9e2e0', 0.3, { metalness: 0.45 }), marble: mat('#f4f1ec', 0.25),
@@ -34,7 +35,7 @@ const D = {
 };
 
 // Multi-line painted/chalk board. lines: [{ text, size (0..1 of line height), color }]
-function board(parent, lines, x, y, z, w, h, bg, fg, { font = '"DM Sans", Arial', frame = null } = {}) {
+export function board(parent, lines, x, y, z, w, h, bg, fg, { font = '"DM Sans", Arial', frame = null } = {}) {
   const W = 1024, H = Math.round(W * h / w);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
@@ -504,16 +505,17 @@ function windowBoxFlowers(s, w, palette) {
 // ---------------------------------------------------------------------------
 // Lit window panes for houses: dark glass by day, warm light at night (see setNight).
 export const WINDOW_GLOW = new THREE.MeshStandardMaterial({ color: '#3a4660', roughness: 0.2, metalness: 0.2, emissive: '#ffc76e', emissiveIntensity: 0 });
-const HOUSE = {
+export const HOUSE = {
   bedFrame: mat('#8a5a3c'), mattress: mat('#fffaf0', 0.9), sheet: mat('#f4f1ec', 0.9), fridge: mat('#f4f7f6', 0.35), handle: mat('#b9c2c0', 0.3, { metalness: 0.5 }),
   counterTop: mat('#efe7da', 0.4), cabinet: mat('#d9c3a5'), stove: mat('#2f3336', 0.4), screen: mat('#1d2230', 0.2, { metalness: 0.3 }),
   tvGlow: new THREE.MeshStandardMaterial({ color: '#1d2230', emissive: '#6fb6ff', emissiveIntensity: 0.25, roughness: 0.2 }),
 };
 // A walk-in cottage: porch, front door, living room, kitchen corner and a bed.
 // Local frame: front wall at z = 0, interior x in [-w/2, w/2], z in [-d, 0], floor 0.55 high.
-function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name }) {
+// `mirror` flips the layout left-to-right; `extra` adds one piece of furniture of its own.
+function cottage({ x, z, rot, w = 10, d = 10, h = 5.2, color, roof, accent, name, mirror = false, extra = 'books' }) {
   const s = new Site(x, z, rot);
-  const FL = 0.55, hw = w / 2 - 0.25, back = -d + 0.25;
+  const FL = 0.55, hw = w / 2 - 0.25, back = -d + 0.25, X = v => (mirror ? -v : v);
   const siding = sidingMaterial(color, w, h);
   // Walls with door and windows; the front wall and porch roof lift away when you're inside.
   s.wall('x', 0, -w / 2, w / 2, h, 0.3, siding, [{ c: 0, w: 2.8, y0: 0, y1: 4.4 }, { c: -w * 0.33, w: 1.6, y0: 2.0, y1: 3.9 }, { c: w * 0.33, w: 1.6, y0: 2.0, y1: 3.9 }], s.facade);
@@ -546,8 +548,8 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name 
   const paper = stripeMaterial('#fff8ef', pick(['#fde4ea', '#e4f1ea', '#e7ecfb', '#fff1cf']), '#f1d6c0', d, h - FL);
   for (const sx of [-1, 1]) cube(s.g, sx * (w / 2 - 0.17), FL + (h - FL) / 2, -d / 2, 0.02, h - FL, d - 0.35, paper, false);
   cube(s.g, 0, FL + (h - FL) / 2, -d + 0.17, w - 0.35, h - FL, 0.02, paper, false);
-  // Bed against the back wall, left side.
-  const bx = -hw + 1.3, bz = back + 2.05;
+  // Bed against the back wall.
+  const bx = X(-hw + 1.3), bz = back + 2.05;
   cube(s.g, bx, FL + 0.3, bz, 2.6, 0.45, 4.1, HOUSE.bedFrame);
   cube(s.g, bx, FL + 0.66, bz, 2.4, 0.3, 3.9, HOUSE.mattress);
   cube(s.g, bx, FL + 0.84, bz + 0.6, 2.48, 0.1, 2.7, accent);
@@ -556,26 +558,27 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name 
   cube(s.g, bx, FL + 0.95, back + 0.1, 2.7, 1.7, 0.18, HOUSE.bedFrame);
   s.solid(bx, bz, 2.7, 4.2);
   // Nightstand with a lamp.
-  cube(s.g, bx + 1.85, FL + 0.45, back + 0.45, 0.8, 0.9, 0.7, HOUSE.bedFrame);
-  mesh(cylGeo, M.gold, s.g, bx + 1.85, FL + 1.15, back + 0.45, 0.14, 0.5, 0.14);
-  mesh(coneGeo, mat('#fff1c9', 0.5, { emissive: '#ffd98a', emissiveIntensity: 0.3 }), s.g, bx + 1.85, FL + 1.55, back + 0.45, 0.32, 0.35, 0.32);
-  s.solid(bx + 1.85, back + 0.45, 0.9, 0.8);
+  const nx = bx + X(1.85);
+  cube(s.g, nx, FL + 0.45, back + 0.45, 0.8, 0.9, 0.7, HOUSE.bedFrame);
+  mesh(cylGeo, M.gold, s.g, nx, FL + 1.15, back + 0.45, 0.14, 0.5, 0.14);
+  mesh(coneGeo, mat('#fff1c9', 0.5, { emissive: '#ffd98a', emissiveIntensity: 0.3 }), s.g, nx, FL + 1.55, back + 0.45, 0.32, 0.35, 0.32);
+  s.solid(nx, back + 0.45, 0.9, 0.8);
   // Kitchen corner: fridge and counter with a stove top, sink and kettle.
-  const fx = hw - 0.6;
+  const fx = X(hw - 0.6);
   cube(s.g, fx, FL + 1.7, back + 0.55, 1.2, 3.4, 1.1, HOUSE.fridge);
   cube(s.g, fx, FL + 2.45, back + 1.11, 1.18, 0.03, 0.02, HOUSE.handle, false);
-  for (const y of [1.6, 2.9]) cube(s.g, fx - 0.42, FL + y, back + 1.14, 0.06, 0.6, 0.06, HOUSE.handle, false);
+  for (const y of [1.6, 2.9]) cube(s.g, fx - X(0.42), FL + y, back + 1.14, 0.06, 0.6, 0.06, HOUSE.handle, false);
   s.solid(fx, back + 0.55, 1.3, 1.2);
-  const cx = hw - 2.65;
+  const cx = X(hw - 2.65);
   cube(s.g, cx, FL + 0.6, back + 0.5, 2.8, 1.2, 1.0, HOUSE.cabinet);
   cube(s.g, cx, FL + 1.25, back + 0.5, 2.9, 0.1, 1.08, HOUSE.counterTop);
-  for (const dx of [-0.95, -0.45]) mesh(cylGeo, HOUSE.stove, s.g, cx + dx, FL + 1.31, back + 0.5, 0.36, 0.03, 0.36);
-  cube(s.g, cx + 0.75, FL + 1.29, back + 0.5, 0.9, 0.04, 0.6, HOUSE.handle, false);
-  mesh(cylGeo, mat('#e86a92', 0.4), s.g, cx - 0.7, FL + 1.48, back + 0.5, 0.28, 0.3, 0.28);
-  for (let i = 0; i < 3; i++) cube(s.g, cx - 1.0 + i * 0.95, FL + 0.6, back + 1.01, 0.85, 1.0, 0.02, mat('#e8d6bd'), false);
+  for (const dx of [-0.95, -0.45]) mesh(cylGeo, HOUSE.stove, s.g, cx + X(dx), FL + 1.31, back + 0.5, 0.36, 0.03, 0.36);
+  cube(s.g, cx + X(0.75), FL + 1.29, back + 0.5, 0.9, 0.04, 0.6, HOUSE.handle, false);
+  mesh(cylGeo, mat('#e86a92', 0.4), s.g, cx - X(0.7), FL + 1.48, back + 0.5, 0.28, 0.3, 0.28);
+  for (let i = 0; i < 3; i++) cube(s.g, cx + X(-1.0 + i * 0.95), FL + 0.6, back + 1.01, 0.85, 1.0, 0.02, mat('#e8d6bd'), false);
   s.solid(cx, back + 0.5, 3.0, 1.1);
   // Little round table with two chairs.
-  const tx = hw - 2.4, tz = back + 3.4;
+  const tx = X(hw - 2.4), tz = back + 3.6;
   mesh(cylGeo, HOUSE.cabinet, s.g, tx, FL + 1.05, tz, 1.4, 0.08, 1.4);
   mesh(cylGeo, HOUSE.bedFrame, s.g, tx, FL + 0.5, tz, 0.16, 1.0, 0.16);
   mesh(cylGeo, HOUSE.bedFrame, s.g, tx, FL + 0.03, tz, 0.7, 0.06, 0.7);
@@ -589,24 +592,43 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name 
     s.solid(chx, tz, 0.75, 0.75);
   }
   // Living room: a small couch facing a small TV, rug, picture and a plant.
-  const ux = -hw + 0.55, uz = -2.25;
+  const ux = X(-hw + 0.55), uz = -2.6;
   cube(s.g, ux, FL + 0.35, uz, 1.1, 0.5, 2.5, accent);
-  cube(s.g, ux - 0.4, FL + 0.95, uz, 0.3, 0.8, 2.5, accent);
-  for (const k of [-1, 1]) cube(s.g, ux + 0.05, FL + 0.7, uz + k * 1.15, 1.0, 0.45, 0.25, accent);
-  for (const k of [-0.55, 0.55]) cube(s.g, ux + 0.08, FL + 0.66, uz + k, 0.95, 0.14, 1.0, mat('#fff3e4', 0.9), false);
-  ball(s.g, ux - 0.1, FL + 1.05, uz + 0.75, 0.25, 0.25, 0.1, M.white);
+  cube(s.g, ux - X(0.4), FL + 0.95, uz, 0.3, 0.8, 2.5, accent);
+  for (const k of [-1, 1]) cube(s.g, ux + X(0.05), FL + 0.7, uz + k * 1.15, 1.0, 0.45, 0.25, accent);
+  for (const k of [-0.55, 0.55]) cube(s.g, ux + X(0.08), FL + 0.66, uz + k, 0.95, 0.14, 1.0, mat('#fff3e4', 0.9), false);
+  ball(s.g, ux - X(0.1), FL + 1.05, uz + 0.75, 0.25, 0.25, 0.1, M.white);
   s.solid(ux, uz, 1.2, 2.6);
-  const tvx = -hw + 3.05;
+  const tvx = X(-hw + 3.05);
   cube(s.g, tvx, FL + 0.4, uz, 0.6, 0.8, 1.8, HOUSE.bedFrame);
   cube(s.g, tvx, FL + 1.45, uz, 0.12, 1.0, 1.6, HOUSE.screen);
-  const screen = cube(s.g, tvx - 0.07, FL + 1.45, uz, 0.02, 0.86, 1.46, HOUSE.tvGlow, false);
+  const screen = cube(s.g, tvx - X(0.07), FL + 1.45, uz, 0.02, 0.86, 1.46, HOUSE.tvGlow, false);
   s.solid(tvx, uz, 0.7, 1.9);
   cube(s.g, (ux + tvx) / 2, FL + 0.01, uz, 2.0, 0.02, 2.6, mat(pick(['#f3c9d3', '#c9e3d6', '#ffe0a3', '#c9d8f7']), 0.95), false);
-  cube(s.g, -w / 2 + 0.2, FL + 3.0, uz, 0.06, 1.0, 1.4, HOUSE.bedFrame, false);
-  cube(s.g, -w / 2 + 0.24, FL + 3.0, uz, 0.02, 0.8, 1.2, mat(pick(['#9fd3e6', '#ffd166', '#c98bdb'])), false);
-  mesh(cylGeo, D.terracotta, s.g, hw - 0.5, FL + 0.35, -0.85, 0.7, 0.7, 0.7);
-  ball(s.g, hw - 0.5, FL + 1.1, -0.85, 0.5, 0.6, 0.5, D.leaf);
-  s.solid(hw - 0.5, -0.85, 0.8, 0.8);
+  cube(s.g, X(-w / 2 + 0.2), FL + 3.0, uz, 0.06, 1.0, 1.4, HOUSE.bedFrame, false);
+  cube(s.g, X(-w / 2 + 0.24), FL + 3.0, uz, 0.02, 0.8, 1.2, mat(pick(['#9fd3e6', '#ffd166', '#c98bdb'])), false);
+  mesh(cylGeo, D.terracotta, s.g, X(hw - 0.5), FL + 0.35, -0.85, 0.7, 0.7, 0.7);
+  ball(s.g, X(hw - 0.5), FL + 1.1, -0.85, 0.5, 0.6, 0.5, D.leaf);
+  s.solid(X(hw - 0.5), -0.85, 0.8, 0.8);
+  // Something of its own in each house, in the middle of the side wall.
+  const ex = X(hw - 0.45), ez = back + 6.9;
+  if (extra === 'books') {
+    cube(s.g, ex, FL + 1.6, ez, 0.6, 3.2, 2.2, HOUSE.bedFrame);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) inst(s.g, boxGeo, D.white, ex - X(0.3), FL + 0.5 + r * 0.75, ez - 0.95 + i * 0.22, 0.42, 0.5 + (i % 3) * 0.06, 0.18, 0, pick(['#c95367', '#4d8d82', '#dda951', '#6c7d9a', '#e87991']));
+    s.solid(ex, ez, 0.7, 2.3);
+  } else if (extra === 'armchair') {
+    cube(s.g, ex - X(0.2), FL + 0.35, ez, 1.2, 0.5, 1.3, mat('#e0a458', 0.85)); cube(s.g, ex + X(0.25), FL + 0.95, ez, 0.25, 1.0, 1.3, mat('#e0a458', 0.85));
+    mesh(cylGeo, M.gold, s.g, ex, FL + 1.3, ez + 1.1, 0.1, 2.6, 0.1); mesh(coneGeo, mat('#fff1c9', 0.5), s.g, ex, FL + 2.7, ez + 1.1, 0.45, 0.4, 0.45);
+    s.solid(ex - X(0.1), ez + 0.3, 1.4, 2.0);
+  } else if (extra === 'desk') {
+    cube(s.g, ex - X(0.2), FL + 1.0, ez, 1.1, 0.1, 2.2, HOUSE.cabinet); for (const k of [-1, 1]) cube(s.g, ex - X(0.2), FL + 0.5, ez + k * 0.95, 1.0, 1.0, 0.12, HOUSE.bedFrame);
+    cube(s.g, ex, FL + 1.4, ez - 0.4, 0.06, 0.6, 0.9, mat('#3a3a44', 0.4), false); mesh(cylGeo, M.gold, s.g, ex - X(0.3), FL + 1.3, ez + 0.7, 0.1, 0.5, 0.1);
+    s.solid(ex - X(0.2), ez, 1.2, 2.3);
+  } else {
+    cube(s.g, ex - X(0.2), FL + 0.5, ez, 1.0, 1.0, 1.8, mat('#7cc4a4', 0.7)); cube(s.g, ex - X(0.2), FL + 1.05, ez, 1.1, 0.1, 1.9, mat('#ffd166', 0.6));
+    ball(s.g, ex - X(0.2), FL + 1.35, ez - 0.4, 0.28, 0.28, 0.28, mat('#e0577f')); ball(s.g, ex - X(0.2), FL + 1.3, ez + 0.4, 0.22, 0.22, 0.22, mat('#5b9bd5'));
+    s.solid(ex - X(0.2), ez, 1.2, 2.0);
+  }
   const light = new THREE.PointLight('#ffd9a0', 0, 13, 1.6); light.position.set(0, h - 0.6, -d / 2); s.g.add(light);
 
   // ---- Yard ----
@@ -631,17 +653,17 @@ function cottage({ x, z, rot, w = 10, d = 8, h = 5.2, color, roof, accent, name 
   for (const o of s.g.children) if (o.isMesh && o !== s.roof && o !== s.facade && o !== s.walls) o.castShadow = false;
   const door = s.toWorld(0, 0.8), gate = s.toWorld(0, fz + 0.9);
   // Where the hero lies: feet toward the foot of the bed, head on the pillow.
-  const bed = { site: s, ...s.toWorld(bx, bz), feet: s.toWorld(bx, bz + 1.75), side: s.toWorld(bx + 1.9, bz + 0.6), top: FL + 1.0, yaw: rot, name };
-  // Watching TV: sit on the couch facing the screen (local +x); camera over the shoulder.
-  const faceYaw = Math.atan2(Math.cos(rot), -Math.sin(rot));
+  const bed = { site: s, ...s.toWorld(bx, bz), feet: s.toWorld(bx, bz + 1.75), side: s.toWorld(bx + X(1.9), bz + 0.6), top: FL + 1.0, yaw: rot, name };
+  // Watching TV: sit on the couch facing the screen (local +x, or -x when mirrored); camera over the shoulder.
+  const faceYaw = mirror ? Math.atan2(-Math.cos(rot), Math.sin(rot)) : Math.atan2(Math.cos(rot), -Math.sin(rot));
   const tv = {
     screen, idleMaterial: HOUSE.tvGlow, faceYaw, seatY: FL + 0.73, name,
-    seat: s.toWorld(ux + 0.15, uz), stand: s.toWorld(ux + 1.3, uz),
-    screenPos: { ...s.toWorld(tvx - 0.1, uz), y: FL + 1.4 }, camPos: { ...s.toWorld(ux - 0.1, uz + 1.9), y: FL + 3.25 },
+    seat: s.toWorld(ux + X(0.15), uz), stand: s.toWorld(ux + X(1.3), uz),
+    screenPos: { ...s.toWorld(tvx - X(0.1), uz), y: FL + 1.4 }, camPos: { ...s.toWorld(ux - X(0.1), uz + 1.9), y: FL + 3.25 },
   };
-  return { door, gate, site: s, bed, light, name, tv };
+  return { door, gate, site: s, bed, beds: [bed], light, lights: [light], name, tv, tvs: [tv], lock: lockDoor(s, 0) };
 }
-function bushAt(x, z, s = 1) {
+export function bushAt(x, z, s = 1) {
   ball(world, x - 0.45 * s, 0.6 * s, z, 0.8 * s, 0.65 * s, 0.7 * s, D.hedge2);
   ball(world, x + 0.4 * s, 0.58 * s, z + 0.15 * s, 0.75 * s, 0.6 * s, 0.7 * s, D.hedge);
 }
@@ -667,36 +689,6 @@ function chapel(x, z, rot) {
   for (const sz of [-4, -8, -12]) for (const sx of [-1, 1]) { cube(s.g, sx * 5.04, 3.4, sz, 0.08, 3.0, 1.2, M.glass, false); cube(s.g, sx * 5.06, 5.0, sz, 0.1, 0.25, 1.4, M.white, false); }
   board(s.g, [{ text: 'SUGARBELL CHAPEL', size: 0.6 }, { text: 'Festival choir · Sunday 4 pm', size: 0.42 }], 3.6, 1.4, 1.6, 2.2, 1.2, '#fffaf0', '#4d5a6a', { frame: '#7d8a9c' });
   return s;
-}
-function townHall(x, z, rot) {
-  const s = new Site(x, z, rot);
-  const w = 14, d = 13, h = 9;
-  s.box(0, h / 2, -d / 2, w, h, d, brickMaterial('#b5644e', '#ecdfcc', w, h)); s.solid(0, -d / 2, w + 0.2, d + 0.2);
-  cube(s.g, 0, h + 0.3, -d / 2, w + 0.6, 0.6, d + 0.6, M.white);
-  // Portico with columns and a pediment.
-  s.floor(0, 1.6, 9, 3.2, 0.5, M.stone);
-  for (let i = 0; i < 4; i++) { const cx = -3.3 + i * 2.2; mesh(cylGeo, M.white, s.g, cx, 3.9, 2.6, 0.7, 6.8, 0.7); s.solid(cx, 2.6, 0.8, 0.8); }
-  cube(s.g, 0, 7.5, 1.6, 9.6, 0.6, 3.4, M.white);
-  const ped = new THREE.Group(); ped.position.set(0, 7.8, 3.2); s.g.add(ped);
-  const shape = new THREE.Shape(); shape.moveTo(-4.8, 0); shape.lineTo(4.8, 0); shape.lineTo(0, 2.2); shape.lineTo(-4.8, 0);
-  const pg = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false }), M.white); pg.position.z = -3.4; pg.castShadow = true; ped.add(pg);
-  label(s.g, 'TOWN HALL', 0, 7.5, 3.32, 5.4, 0.55, null, '#6a463e', 900, 'Georgia, serif');
-  cube(s.g, 0, 2.3, 0.06, 2.4, 4.4, 0.12, mat('#5a3a2a'));
-  for (const sx of [-1, 1]) for (const wx of [3.6, 6.0]) for (const wy of [2.8, 6.8]) { cube(s.g, sx * wx, wy, 0.06, 1.3, 2.2, 0.1, M.white); cube(s.g, sx * wx, wy, 0.12, 1.0, 1.9, 0.03, M.glass, false); }
-  // Clock cupola.
-  cube(s.g, 0, h + 1.9, -d / 2, 3.2, 2.6, 3.2, M.white);
-  for (const [px, pz, ry] of [[0, -d / 2 + 1.62, 0], [1.62, -d / 2, Math.PI / 2], [-1.62, -d / 2, -Math.PI / 2], [0, -d / 2 - 1.62, Math.PI]]) {
-    const c = mesh(cylGeo, M.white, s.g, px, h + 2.0, pz, 2.1, 0.08, 2.1); c.rotation.set(Math.PI / 2, 0, 0); c.rotation.y = ry;
-    const f = new THREE.Group(); f.position.set(px, h + 2.0, pz); f.rotation.y = ry; s.g.add(f);
-    mesh(new THREE.TorusGeometry(1.0, 0.08, 8, 28), D.iron, f, 0, 0, 0.05);
-    cube(f, 0, 0.3, 0.08, 0.08, 0.6, 0.02, D.iron, false); const hh = cube(f, 0.2, 0.05, 0.08, 0.45, 0.07, 0.02, D.iron, false); hh.rotation.z = 0.3;
-  }
-  const dome = mesh(domeGeo, mat('#6f9a8a', 0.4, { metalness: 0.2 }), s.g, 0, h + 3.2, -d / 2, 1.9, 1.8, 1.9); dome.castShadow = true;
-  cube(s.g, 0, h + 5.3, -d / 2, 0.1, 0.9, 0.1, D.gold);
-  // Flagpole with the town's candy-pink flag.
-  mesh(cylGeo, M.white, s.g, 5.8, 5, 4.6, 0.16, 10, 0.16); s.solid(5.8, 4.6, 0.4, 0.4);
-  const flag = board(s.g, [{ text: '❀', size: 0.9, color: '#ffffff' }], 6.95, 9.1, 4.6, 2.1, 1.3, '#e87991', '#fff');
-  return { site: s, flag };
 }
 function gazebo(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); world.add(g);
@@ -753,6 +745,23 @@ function hedgeRow(x0, z0, x1, z1, h = 1.4, solid = true, parent = world) {
   if (solid) block((x0 + x1) / 2, (z0 + z1) / 2, Math.max(1.4, Math.abs(x1 - x0)), Math.max(1.4, Math.abs(z1 - z0)));
 }
 // Is (x, z) open grass? Avoids roads, paths, buildings and props.
+function pocketGarden() {
+  // A path continues the square's paving into a ring of flowers with benches and shade trees.
+  slab(29.5, -44, 7, 3.6, SW, paver(7, 3.6));
+  flowerCircleAt(36.5, -44, 3.2);
+  for (const [x, z] of [[34, -50.5], [39.5, -38], [40, -50]]) tree(x, z, 1.05, true);
+  bench(31.5, -40.6, Math.PI, SW); bench(31.5, -47.4, 0, SW);
+  lamp(28, -41.2); lamp(28, -46.8);
+  board(world, [{ text: 'MAYOR\'S GARDEN', size: 0.6 }, { text: 'City Hall has moved to the end of Maple Street', size: 0.38 }], 27.4, 1.3, -42.3, 2.4, 0.9, '#f6e9cf', '#31685f', { frame: '#6e4c3a' }).rotation.y = -Math.PI / 2;
+  mesh(cylGeo, D.darkWood, world, 27.45, 0.6, -42.3, 0.12, 1.2, 0.12);
+}
+function flowerCircleAt(x, z, r) {
+  mesh(cylGeo, M.stone, world, x, 0.15, z, r * 2 + 0.4, 0.3, r * 2 + 0.4);
+  mesh(cylGeo, D.soil, world, x, 0.31, z, r * 2, 0.04, r * 2, false);
+  for (let ring = 0; ring < 3; ring++) { const rr = r * (0.3 + ring * 0.3), n = 6 + ring * 7; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + ring; flower(x + Math.cos(a) * rr, z + Math.sin(a) * rr, PALETTES.candy[(i + ring) % 5], 1.05, 0.33); } }
+  mesh(cylGeo, M.white, world, x, 1.1, z, 0.5, 1.6, 0.5); ball(world, x, 2.1, z, 0.55, 0.55, 0.55, mat('#f37c9c', 0.4));
+  block(x, z, r * 2 + 0.4, r * 2 + 0.4);
+}
 function openGround(x, z, pad = 0.8) {
   if (Math.abs(x) < 8.5 + pad && z > -32 - pad && z < 75) return false;
   if (Math.abs(z - 12) < 7.5 + pad) return false;
@@ -807,19 +816,23 @@ function railFence(x0, z0, x1, z1) {
 function townEdge() {
   // Roads run on past the barricades and out of town.
   cube(world, 0, -0.02, 91, 17, 0.1, 40, M.road, false);
-  for (const sx of [-1, 1]) cube(world, sx * 101, -0.019, 12, 52, 0.1, 15, M.road, false);
+  cube(world, -101, -0.019, 12, 52, 0.1, 15, M.road, false);
   for (let z = 74; z < 112; z += 6) cube(world, 0, 0.035, z, 0.2, 0.012, 2.6, M.line, false);
-  for (let x = 78; x < 128; x += 6) for (const sx of [-1, 1]) cube(world, sx * x, 0.035, 12, 2.6, 0.012, 0.2, M.line, false);
+  for (let x = 78; x < 128; x += 6) cube(world, -x, 0.035, 12, 2.6, 0.012, 0.2, M.line, false);
   // Festival road closures on all three ways out.
   roadClosure(-EDGE.x + 1.5, 12, 'z', 24, 1);
-  roadClosure(EDGE.x - 1.5, 12, 'z', 24, -1);
   roadClosure(0, EDGE.south - 1.5, 'x', 26, -1);
   // Orchard split-rail fences and hedgerows close off the sides and south.
   railFence(-EDGE.x, EDGE.north, -EDGE.x, -0.5); railFence(-EDGE.x, 24.5, -EDGE.x, EDGE.south);
-  railFence(EDGE.x, EDGE.north, EDGE.x, -0.5); railFence(EDGE.x, 24.5, EDGE.x, EDGE.south);
+  railFence(EDGE.x, EDGE.north, EDGE.x, -2.5); railFence(EDGE.x, 26.5, EDGE.x, EDGE.south);
   railFence(-EDGE.x, EDGE.south, -13.5, EDGE.south); railFence(13.5, EDGE.south, EDGE.x, EDGE.south);
   hedgeRow(-EDGE.x - 1.6, EDGE.north, -EDGE.x - 1.6, -1, 2.2, false); hedgeRow(-EDGE.x - 1.6, 25, -EDGE.x - 1.6, EDGE.south + 1.6, 2.2, false);
-  hedgeRow(EDGE.x + 1.6, EDGE.north, EDGE.x + 1.6, -1, 2.2, false); hedgeRow(EDGE.x + 1.6, 25, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
+  hedgeRow(EDGE.x + 1.6, EDGE.north, EDGE.x + 1.6, -3, 2.2, false); hedgeRow(EDGE.x + 1.6, 27, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
+  // City Hall's plaza: paving on the end of Maple Street, hedges along its sides.
+  slab(56, 12, 6, 28, SW, paver(6, 28));
+  for (const z of [-2.6, 26.6]) { hedgeRow(EDGE.x, z, 64, z, 1.6, false); block(60.75, z, 7.3, 0.8); }
+  for (const z of [3.5, 20.5]) { lamp(54.5, z); }
+  for (const [z, ry] of [[7.2, 0], [16.8, Math.PI]]) bench(54.2, z, ry);
   hedgeRow(-EDGE.x - 1.6, EDGE.south + 1.6, -14, EDGE.south + 1.6, 2.2, false); hedgeRow(14, EDGE.south + 1.6, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
   for (const [x, z, ry] of [[-EDGE.x + 0.3, -50, Math.PI / 2], [EDGE.x - 0.3, -50, -Math.PI / 2], [-EDGE.x + 0.3, 46, Math.PI / 2], [EDGE.x - 0.3, 46, -Math.PI / 2], [-30, EDGE.south - 0.3, Math.PI], [30, EDGE.south - 0.3, Math.PI]]) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; world.add(g);
@@ -834,16 +847,16 @@ function townEdge() {
   board(world, [{ text: 'SUGARBELL CREEK', size: 0.6 }, { text: 'No swimming · banks are slippery', size: 0.42 }], 4, 1.9, EDGE.north + 0.35, 2.6, 1.0, '#f6e9cf', '#31685f', { frame: '#6e4c3a' });
   mesh(cylGeo, D.darkWood, world, 4, 1.0, EDGE.north + 0.2, 0.14, 2.0, 0.14);
   // Colliders: the edges are solid even where a sign or gap suggests otherwise.
-  block(-EDGE.x, -17.5, 0.8, 176); block(EDGE.x, -17.5, 0.8, 176);
+  block(-EDGE.x, -17.5, 0.8, 176); block(EDGE.x, -54, 0.8, 103); block(EDGE.x, 48.5, 0.8, 44);
   block(0, EDGE.south, 116, 0.8); block(0, EDGE.north, 116, 0.8);
-  block(-EDGE.x + 1.5, 12, 1.2, 24); block(EDGE.x - 1.5, 12, 1.2, 24); block(0, EDGE.south - 1.5, 26, 1.2);
+  block(-EDGE.x + 1.5, 12, 1.2, 24); block(0, EDGE.south - 1.5, 26, 1.2);
 
   // Beyond the edge: wooded hill over the creek, orchards and fields, a farm, the water tower.
   for (let i = 0; i < 70; i++) { const x = -125 + rand() * 250, z = -118 - rand() * 35; pine(x, z, 1.1 + rand() * 0.8, false); }
   for (const sx of [-1, 1]) {
     for (let row = 0; row < 7; row++) for (let i = 0; i < 16; i++) {
       const x = sx * (66 + row * 6), z = -95 + i * 6.5;
-      if (z > -2 && z < 26) continue;
+      if (z > -4 && z < 28 && !(sx > 0 && x > 93)) continue; // the road west; City Hall east (orchard behind it)
       inst(world, cylGeo, D.bark, x, 0.8, z, 0.3, 1.6, 0.3);
       inst(world, midSphere, (i + row) % 3 ? D.leaf : D.leaf2, x, 2.4, z, 1.6, 1.4, 1.6, 0, null, { cast: true });
       if ((i * 7 + row) % 4 === 0) for (let k = 0; k < 4; k++) inst(world, lowSphere, D.red, x + Math.cos(k * 1.7) * 1.2, 2.3 + (k % 2) * 0.6, z + Math.sin(k * 1.7) * 1.2, 0.16, 0.16, 0.16);
@@ -941,7 +954,7 @@ function landscaping() {
   // Around the houses and chapel.
   for (const [x, z, s] of [[-42, -22, 1.2], [-54, -26, 1.05], [-30, -18, 0.95], [48, -22, 1.15], [36, -26, 1.0], [54, -36, 1.1]]) tree(x, z, s);
   for (const [x, z] of [[-30, 46], [-42, 50], [-52, 46], [-36, 60], [-50, 62], [-22, 66]]) (rand() < 0.5 ? pine : (a, b) => tree(a, b, 1.1))(x, z, 1.1);
-  for (const [x, z] of [[-54, 8], [54, 8], [-46, 44], [52, 40]]) blossom(x, z, 1.0);
+  for (const [x, z] of [[-54, 8], [-46, 44], [52, 40]]) blossom(x, z, 1.0);
   // Park: blossom trees, the gazebo, picnic tables and path lights.
   for (const [x, z, s] of [[18.5, 29.5, 1.05], [46.5, 29.5, 1.15], [46.5, 61, 1.2], [19, 61, 1.1], [32, 61.5, 0.95]]) tree(x, z, s);
   for (const [x, z] of [[26.5, 40], [37.5, 50.5], [53.5, 30], [53.5, 52], [53.5, 64]]) blossom(x, z, 0.95);
@@ -1018,18 +1031,9 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
       flowers.solid(cx, 0.9, 3.1, 1.4);
     }
   }
-  const post = storefront({ x: -16, z: 34, rot: Math.PI / 2, w: 16, d: 12, h: 9.6, wall: '#c9b08a', brick: true, accent: mat('#3f5f7a'), roof: mat('#5a5f6a'), sign: 'Post Office', awningColor: mat('#3f5f7a') });
-  windowBoxFlowers(post, 16, PALETTES.sunny);
-  {
-    // Mail drop box and a town notice board.
-    const mb = new THREE.Group(); mb.position.set(5.6, SW, 1.8); post.g.add(mb);
-    cube(mb, 0, 0.9, 0, 1.0, 1.2, 0.9, mat('#3f5f7a')); mesh(cylGeo, mat('#3f5f7a'), mb, 0, 1.5, 0, 1.0, 0.9, 0.9).rotation.z = Math.PI / 2;
-    for (const sx of [-0.4, 0.4]) cube(mb, sx, 0.15, 0, 0.12, 0.3, 0.8, D.iron);
-    cube(mb, 0, 1.35, 0.46, 0.6, 0.08, 0.04, D.iron); post.solid(5.6, 1.8, 1.1, 1.0);
-    for (const sx of [-6.0, -4.4]) { mesh(cylGeo, M.darkWood, post.g, sx, SW + 1.3, 1.8, 0.14, 2.6, 0.14); }
-    post.solid(-5.2, 1.8, 2.0, 0.4);
-    board(post.g, [{ text: 'TOWN NOTICES', size: 0.5 }, { text: 'Candy Festival all week!', size: 0.42 }, { text: 'Bake-off Saturday · Park', size: 0.42 }, { text: 'Lost cat: answers to "Fudge"', size: 0.4 }], -5.2, 2.0, 1.88, 1.9, 1.7, '#f6e9cf', '#4a3a40', { frame: '#6e4c3a' });
-  }
+  // The old coffee shop (it used to be the post office): boarded up and for sale.
+  const coffee = storefront({ x: -16, z: 34, rot: Math.PI / 2, w: 16, d: 12, h: 9.6, wall: '#a8957e', brick: true, accent: mat('#6b5e52', 0.95), roof: mat('#55504a'), sign: 'Coffee Shop', awningColor: mat('#9a8a78', 0.95) });
+  rundownCoffeeShop(coffee, 16);
   const books = storefront({ x: -16, z: 54, rot: Math.PI / 2, w: 14, d: 11, h: 10, wall: '#cfe3c6', accent: mat('#4d8d82'), roof: mat('#6c7d9a'), sign: 'Chapter & Verse Books', awningColor: M.blue });
   windowBoxFlowers(books, 14, PALETTES.cool);
   {
@@ -1045,13 +1049,13 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   // Houses along Maple Street, front porches facing the street. Their doors are where
   // customers come from and go home to.
   const homes = [];
+  const manor = mapleManor({ x: -43, z: -7.5, name: 'Maple Manor' });
+  homes.push({ ...manor, side: -1, south: false, big: true });
   for (const h of [
-    { x: -36, z: -7.5, rot: 0, w: 11, color: '#f6e3b4', roof: mat('#b5654f'), accent: mat('#4d8d82'), name: '3 Maple Street' },
-    { x: -50, z: -7.5, rot: 0, w: 10, color: '#cfe3ef', roof: mat('#6f7f99'), accent: mat('#c95367'), name: '1 Maple Street' },
-    { x: 40, z: -7.5, rot: 0, w: 11, color: '#f3c9d3', roof: mat('#8a5d6b'), accent: mat('#3f5f7a'), name: '6 Maple Street' },
-    { x: 52, z: -7.5, rot: 0, w: 10, color: '#d8ecd0', roof: mat('#6c7d6a'), accent: mat('#c9773a'), name: '8 Maple Street' },
-    { x: -36, z: 31.5, rot: Math.PI, w: 11, color: '#e8d7f1', roof: mat('#6f6a8f'), accent: mat('#e87991'), name: '4 Maple Street' },
-    { x: -50, z: 31.5, rot: Math.PI, w: 10, color: '#fde8c8', roof: mat('#a96d59'), accent: mat('#4d8d82'), name: '2 Maple Street' },
+    { x: 40, z: -7.5, rot: 0, w: 11, color: '#f3c9d3', roof: mat('#8a5d6b'), accent: mat('#3f5f7a'), name: '6 Maple Street', extra: 'books' },
+    { x: 52, z: -7.5, rot: 0, w: 10.5, color: '#d8ecd0', roof: mat('#6c7d6a'), accent: mat('#c9773a'), name: '8 Maple Street', mirror: true, extra: 'armchair' },
+    { x: -36, z: 31.5, rot: Math.PI, w: 11.5, color: '#e8d7f1', roof: mat('#6f6a8f'), accent: mat('#e87991'), name: '4 Maple Street', extra: 'toys' },
+    { x: -50, z: 31.5, rot: Math.PI, w: 11, color: '#fde8c8', roof: mat('#a96d59'), accent: mat('#4d8d82'), name: '2 Maple Street', mirror: true, extra: 'desk' },
   ]) {
     const house = cottage(h);
     homes.push({ ...house, side: Math.sign(h.x), south: h.rot !== 0 });
@@ -1059,8 +1063,8 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   // Chapel and town hall frame the candy shop square.
   chapel(-32, -42, Math.PI / 2);
   slab(-29, -42, 6, 3, SW, paver(6, 3));
-  const hall = townHall(32, -44, -Math.PI / 2);
-  slab(28.5, -44, 5, 4, SW, paver(5, 4));
+  const hall = cityHall({ x: 64, z: 12 });
+  pocketGarden();
 
   landscaping();
   townEdge();
@@ -1070,21 +1074,24 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
 
   let t = 0;
   return {
-    homes,
+    homes, cityHall: hall,
     flowerShopDoor: flowers.toWorld(0, 2.4),
+    coffeeShopDoor: coffee.toWorld(0, 2.4),
     // n: 0 = day, 1 = night. Returns the horizon colour (for fog).
     setNight(n, shopOpen) {
       LAMP_GLOW.emissiveIntensity = 0.45 + n * 2.2;
       for (const h of lampHalos) h.material.opacity = n * 0.85;
       WINDOW_GLOW.emissiveIntensity = n * 1.4;
       HOUSE.tvGlow.emissiveIntensity = 0.25 + n * 0.9;
-      for (const h of homes) h.light.intensity = n * 9;
+      for (const h of homes) for (const l of h.lights) l.intensity = n * 9;
+      for (const l of hall.lights) l.intensity = 4 + n * 10;
       SIGNS.open.visible = shopOpen; SIGNS.openGlow.visible = shopOpen; SIGNS.closed.visible = !shopOpen; // neon switched off at night
       return sky.setNight(n);
     },
-    update(dt, camera) {
+    update(dt, camera, hours = 9) {
       t += dt; sky.update(dt, camera);
-      hall.flag.rotation.y = Math.sin(t * 1.3) * 0.12;
+      hall.flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 1.3 + i) * 0.12; });
+      hall.setTime(hours);
     },
   };
 }

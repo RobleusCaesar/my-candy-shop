@@ -43,6 +43,7 @@ export const UPGRADES = {
   gummyMachine: { name: 'Gummy Bear Machine', price: 20 },
   gummyShelf: { name: 'gummy bear shelf', price: 20 },
   flowerShop: { name: 'Flower Shop', price: 100 },
+  coffeeShop: { name: 'Coffee Shop', price: 250 },
 };
 
 export const RULES = {
@@ -70,7 +71,8 @@ export function newState(profile = null) {
     lollies: [],          // colour of each lollipop being carried (same order as inv.lollipop)
     stock: { ...RULES.shelfMax },
     restock: zeroes(Object.keys(RULES.shelfMax)),
-    owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false },
+    owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false, coffeeShop: false },
+    homes: { [STARTING_HOME]: true }, // houses you own (by name)
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
     lolly: { state: 'idle', t: 0, color: null },
@@ -96,6 +98,16 @@ export function buy(s, item) {
   if (spaceLeft(s) <= 0) return fail('Your bag is full');
   s.coins -= buyPrice; s.stock[item] -= 1; s.inv[item] += 1;
   if (s.stock[item] === RULES.shelfMax[item] - 1) s.restock[item] = 0; // restock clock starts on the first sale
+  return { ok: true };
+}
+
+// Houses: you start with one; the others are $50 each.
+export const STARTING_HOME = '6 Maple Street';
+export const HOME_PRICE = 50;
+export function buyHome(s, name) {
+  if (s.homes[name]) return fail(`You already own ${name}`);
+  if (s.coins < HOME_PRICE) return fail(`${name} costs $${HOME_PRICE} — keep selling to save up`);
+  s.coins -= HOME_PRICE; s.homes[name] = true;
   return { ok: true };
 }
 
@@ -317,6 +329,7 @@ export function load() {
       inv, bags, lollies, lolly,
       stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
       owned: { ...base.owned, ...data.owned },
+      homes: { ...base.homes, ...(data.homes && typeof data.homes === 'object' ? data.homes : {}) },
       machine: { ...base.machine, ...data.machine },
       gummy: { ...base.gummy, ...data.gummy, colors: data.gummy ? validColors(data.gummy.colors) : [] },
       day: Number.isFinite(data.day) && data.day > 0 ? Math.floor(data.day) : 1,

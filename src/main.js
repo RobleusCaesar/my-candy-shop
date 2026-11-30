@@ -90,8 +90,9 @@ for (const x of [-10.75, 10.75]) for (let z = 5.6; z <= 18.5; z += 1.6) cube(wor
 for (const sx of [-1, 1]) {
   slab(sx * 10.75, -13.75, 4.5, 36.5, SW, paver(4.5, 36.5));   // z ∈ [-32, 4.5]
   slab(sx * 10.75, 45.75, 4.5, 52.5, SW, paver(4.5, 52.5));    // z ∈ [19.5, 72]
-  slab(sx * 44, 2.25, 62, 4.5, SW, paver(62, 4.5));             // Maple St north side
-  slab(sx * 44, 21.75, 62, 4.5, SW, paver(62, 4.5));            // Maple St south side
+  const len = sx < 0 ? 62 : 44.5, cx = sx < 0 ? -44 : 35.25; // east side ends at City Hall's plaza
+  slab(cx, 2.25, len, 4.5, SW, paver(len, 4.5));             // Maple St north side
+  slab(cx, 21.75, len, 4.5, SW, paver(len, 4.5));            // Maple St south side
 }
 // Curb edges where sidewalks meet the road.
 for (const sx of [-1, 1]) {
@@ -602,10 +603,46 @@ interactables.push({
     changed();
   },
 });
+// The old coffee shop is for sale too ($250).
+interactables.push({
+  ...decor.coffeeShopDoor, r: 2.6,
+  prompt() {
+    const price = Econ.UPGRADES.coffeeShop.price;
+    if (state.owned.coffeeShop) return { ok: true, text: 'Go inside your Coffee Shop' };
+    return state.coins >= price ? { ok: true, text: `Buy the Coffee Shop for $${price}` } : { ok: false, text: `Buy the Coffee Shop for $${price} (you have $${state.coins})` };
+  },
+  use() {
+    if (state.owned.coffeeShop) return toast('Getting the Coffee Shop ready for you… check back soon!');
+    const r = Econ.buyUpgrade(state, 'coffeeShop'); if (!r.ok) return fail(r.reason);
+    SOUNDS.machineDone(); floatCoins(-Econ.UPGRADES.coffeeShop.price);
+    celebrate('Congratulations!', 'You own the Coffee Shop!', '☕✨🍩');
+    changed();
+  },
+});
+// Houses: your first home is open; the others are $50 each, locked until you buy them.
+const ownsHome = h => !!state.homes?.[h.name];
+function syncHomeLocks() { for (const h of decor.homes) h.lock.off = ownsHome(h); }
+for (const h of decor.homes) {
+  interactables.push({
+    ...h.site.toWorld(0, 2.2), r: 2.4,
+    when: () => !ownsHome(h),
+    prompt() {
+      const price = Econ.HOME_PRICE;
+      return state.coins >= price ? { ok: true, text: `Buy ${h.name} for $${price}` } : { ok: false, text: `${h.name} is for sale — $${price} (you have $${state.coins})` };
+    },
+    use() {
+      const r = Econ.buyHome(state, h.name); if (!r.ok) return fail(r.reason);
+      SOUNDS.machineDone(); floatCoins(-Econ.HOME_PRICE); syncHomeLocks();
+      celebrate('Congratulations!', `${h.name} is yours! Come on in.`, '🏡💖🔑');
+      changed();
+    },
+  });
+}
+syncHomeLocks();
 const celebrateEl = document.getElementById('celebrate');
 let celebrateTimer = 0;
-function celebrate(big, small) {
-  celebrateEl.innerHTML = `<span class="burst">🌷🌸🌼</span><span class="big">${big}</span><span class="small">${small}</span>`;
+function celebrate(big, small, burst = '🌷🌸🌼') {
+  celebrateEl.innerHTML = `<span class="burst">${burst}</span><span class="big">${big}</span><span class="small">${small}</span>`;
   celebrateEl.hidden = false; celebrateEl.classList.remove('show'); void celebrateEl.offsetWidth; celebrateEl.classList.add('show');
   clearTimeout(celebrateTimer); celebrateTimer = setTimeout(() => { celebrateEl.hidden = true; }, 4200);
 }
@@ -1058,7 +1095,7 @@ function walk(c, dt, speed) {
     if (d > 0.01) turnToward(c.model, Math.atan2(dx, dz), dt, 10);
     animateWalk(c, true, dt);
   } else animateWalk(c, false, dt);
-  p.y = THREE.MathUtils.damp(p.y, groundAt(p.x, p.z), 20, dt);
+  p.y = THREE.MathUtils.damp(p.y, groundAt(p.x, p.z, p.y), 20, dt);
   return c.path.length === 0;
 }
 function stepCustomer(c, dt) {
@@ -1287,7 +1324,7 @@ function standUp() {
   const b = resting; if (!b) return;
   resting = null; player.rotation.y = 0;
   avatar.rotation.set(0, Math.atan2(Math.cos(b.yaw), -Math.sin(b.yaw)), 0);
-  player.position.set(b.side.x, groundAt(b.side.x, b.side.z), b.side.z);
+  player.position.set(b.side.x, groundAt(b.side.x, b.side.z, b.top), b.side.z);
 }
 function startSleep() { sleeping = { t: 0, done: false }; fadeEl.textContent = 'Zzz…'; fadeEl.classList.add('show'); }
 function updateSleep(dt) {
@@ -1301,10 +1338,9 @@ function updateSleep(dt) {
     toast(`Good morning${state.profile ? `, ${state.profile.name}` : ''}! Day ${state.day} — the town is waking up.`, 'good');
   }
 }
-for (const h of decor.homes) {
-  const b = h.bed;
+for (const h of decor.homes) for (const b of h.beds) {
   interactables.push({
-    ...b.side, r: 2.8,
+    ...b.side, r: 2.8, y: b.level,
     prompt() {
       if (resting === b) return { ok: true, text: DN.isNight(state.clock) ? 'Sleep until morning' : 'Get up' };
       return { ok: true, text: DN.isNight(state.clock) ? 'Sleep until morning' : 'Lie down and rest' };
@@ -1357,7 +1393,7 @@ function stopWatching() {
   const { tv } = watching; watching = null;
   tv.screen.material = tv.idleMaterial;
   for (const l of hero.limbs) l.rotation.x = 0;
-  player.position.set(tv.stand.x, groundAt(tv.stand.x, tv.stand.z), tv.stand.z);
+  player.position.set(tv.stand.x, groundAt(tv.stand.x, tv.stand.z, tv.seatY), tv.stand.z);
   camera.fov = fovBeforeTV; camera.updateProjectionMatrix(); cameraSnap = true;
   tvOsd.hidden = true;
 }
@@ -1365,13 +1401,57 @@ function changeStation(n) {
   tvStation = (n + STATIONS.length) % STATIONS.length;
   tvSet.switched(nowSec()); showOsd(); SOUNDS.place();
 }
-for (const h of decor.homes) {
-  const tv = h.tv;
+for (const h of decor.homes) for (const tv of h.tvs) {
   interactables.push({
-    ...tv.stand, r: 2.0,
-    prompt() { return watching?.tv === tv ? { ok: true, text: 'Get up' } : { ok: true, text: 'Sit on the couch and watch TV' }; },
+    ...tv.stand, r: 2.0, y: tv.level,
+    prompt() { return watching?.tv === tv ? { ok: true, text: 'Get up' } : { ok: true, text: tv.label ?? 'Sit on the couch and watch TV' }; },
     use() { if (watching) return stopWatching(); if (!resting && !sleeping) sitAndWatch(tv); },
   });
+}
+
+// ---------------------------------------------------------------------------
+// The telescope in Maple Manor's front bedroom: zoom in on the town and the hills.
+// ---------------------------------------------------------------------------
+let peering = null, fovBeforeScope = 50;
+function lookThrough(scope) {
+  peering = { scope, yaw0: camYaw, pitch0: camPitch };
+  player.position.set(scope.stand.x, groundAt(scope.stand.x, scope.stand.z, scope.level), scope.stand.z);
+  avatar.rotation.set(0, scope.faceYaw, 0);
+  fovBeforeScope = camera.fov; cameraSnap = false;
+  toast('Wow, you can see all of Sugarbell! Drag to look around · E or WASD to step back.', 'good');
+}
+function stopPeering() {
+  peering = null; camera.fov = fovBeforeScope; camera.updateProjectionMatrix(); cameraSnap = true;
+}
+for (const h of decor.homes) if (h.telescope) {
+  const scope = h.telescope;
+  interactables.push({
+    ...scope.stand, r: 1.8, y: scope.level,
+    prompt() { return peering ? { ok: true, text: 'Step back from the telescope' } : { ok: true, text: 'Look through the telescope' }; },
+    use() { if (peering) stopPeering(); else if (!watching && !resting) lookThrough(scope); },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// City Hall staff: townsfolk at their desks by day.
+// ---------------------------------------------------------------------------
+const hallWorkers = decor.cityHall.workers.map(spot => {
+  const c = makeCharacter(randomLook());
+  c.root.position.set(spot.x, spot.y, spot.z); c.model.rotation.y = spot.yaw; c.root.visible = false; world.add(c.root);
+  return { ...c, spot, t: Math.random() * 10 };
+});
+const HALL = { x: 77, z: 12 };
+function updateHallWorkers(dt) {
+  const open = DN.isOpen(state.clock), near = Math.hypot(player.position.x - HALL.x, player.position.z - HALL.z) < 75;
+  const downstairsInside = currentRoom?.name === 'City Hall';
+  for (const w of hallWorkers) {
+    w.root.visible = open && near && !(downstairsInside && w.spot.y > 3);
+    if (!w.root.visible) continue;
+    w.t += dt;
+    w.model.rotation.y = w.spot.yaw + Math.sin(w.t * 0.45) * 0.4;   // looking about, chatting
+    w.model.position.y = Math.abs(Math.sin(w.t * 1.7)) * 0.02;
+    animateWalk(w, false, dt);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1434,24 +1514,36 @@ function pruneStaleKeys() {
 }
 let camYaw = 0, camPitch = 0, dragging = false, lastX = 0, lastY = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
-const BOUNDS = { minX: -57, maxX: 57, minZ: -104, maxZ: 69 }; // festival barricades, creek and orchard fences mark these
+const BOUNDS = { minX: -57, maxX: 90, minZ: -104, maxZ: 69 }; // festival barricades, creek and orchard fences mark these (City Hall sits past the east end)
 
-function groundAt(x, z) {
+// The walkable height at (x, z) for someone currently at height `fromY`: the highest surface
+// they can step up onto (so a floor upstairs doesn't lift you while you walk beneath it).
+function groundAt(x, z, fromY = Infinity) {
   let y = 0;
   for (const r of raised) {
     const inside = r.r ? (x - r.x) ** 2 + (z - r.z) ** 2 < r.r * r.r : Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
-    if (inside && r.y > y) y = r.y;
+    if (inside && r.y > y && r.y <= fromY + 0.8) y = r.y;
   }
   return y;
 }
-const hits = (x, z) => { const r = SCALE.heroRadius; return colliders.some(o => x + r > o.x - o.w / 2 && x - r < o.x + o.w / 2 && z + r > o.z - o.d / 2 && z - r < o.z + o.d / 2); };
-const roomAt = (x, z) => rooms.find(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2) || null;
+// Colliders with y0/y1 only block someone standing between those heights (one floor of a building).
+const hits = (x, z, y = 0) => { const r = SCALE.heroRadius; return colliders.some(o => !o.off && (o.y0 === undefined || (y < o.y1 && y + 2.6 > o.y0)) && x + r > o.x - o.w / 2 && x - r < o.x + o.w / 2 && z + r > o.z - o.d / 2 && z - r < o.z + o.d / 2); };
+const roomAt = (x, z, y = 0) => rooms.find(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2 && (r.y0 === undefined || (y >= r.y0 && y < r.y1))) || null;
 
 const raycaster = new THREE.Raycaster();
 const isShown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const target = new THREE.Vector3(), desired = new THREE.Vector3(), dir = new THREE.Vector3();
 let fixedCamera = null; // dev-only: {pos:[x,y,z], at:[x,y,z]} for overview shots
 function updateCamera(dt) {
+  if (peering) { // looking through the telescope: zoomed in, drag to look around
+    const { eye, look } = peering.scope, dyaw = camYaw - peering.yaw0, dp = camPitch - peering.pitch0;
+    const dx = look.x - eye.x, dz = look.z - eye.z, c = Math.cos(dyaw), s = Math.sin(dyaw);
+    desired.set(eye.x, eye.y, eye.z);
+    camera.position.lerp(desired, 1 - Math.exp(-6 * dt));
+    camera.fov = THREE.MathUtils.damp(camera.fov, 16, 3, dt); camera.updateProjectionMatrix();
+    camera.lookAt(eye.x + dx * c + dz * s, look.y - dp * 40, eye.z - dx * s + dz * c);
+    return;
+  }
   if (fixedCamera) { camera.position.set(...fixedCamera.pos); camera.lookAt(...fixedCamera.at); return; }
   if (watching) {
     const { camPos, screenPos } = watching.tv;
@@ -1496,7 +1588,11 @@ let focus = null;
 function updateInteraction() {
   const p = player.position;
   let best = null, bestD = Infinity;
-  for (const it of interactables) { const d = Math.hypot(p.x - it.x, p.z - it.z); if (d < it.r && d < bestD) { best = it; bestD = d; } }
+  for (const it of interactables) {
+    if (it.y !== undefined && Math.abs(p.y - it.y) > 2.2) continue; // things on another floor
+    if (it.when && !it.when()) continue;
+    const d = Math.hypot(p.x - it.x, p.z - it.z); if (d < it.r && d < bestD) { best = it; bestD = d; }
+  }
   focus = best;
   if (!best) return setPrompt(false);
   const { text, ok } = best.prompt();
@@ -1508,11 +1604,13 @@ function interact() {
   const { ok, text } = focus.prompt();
   if (ok) focus.use(); else fail(text);
 }
+// Inside, a building's roof and front come away (and, downstairs, the floor above).
+const hiddenBy = r => r ? (r.hide ?? [r.site.roof, r.site.facade]) : [];
 function setRoom(room) {
   if (room === currentRoom) return;
-  for (const r of [currentRoom, room]) if (r) { r.site.roof.visible = r !== room; r.site.facade.visible = r !== room; }
-  // Moving between two rooms of the same building keeps it opened up.
-  if (room) { room.site.roof.visible = false; room.site.facade.visible = false; }
+  const next = new Set(hiddenBy(room));
+  for (const g of hiddenBy(currentRoom)) if (!next.has(g)) g.visible = true;
+  for (const g of next) g.visible = false;
   currentRoom = room;
   locationChip.textContent = room ? room.name : 'Sugarbell Lane';
 }
@@ -1561,8 +1659,8 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const heroVel = { x: 0, z: 0 };
 // Move the hero by (dx, dz), sliding along walls and easing round corners instead of sticking.
 function walkHero(dx, dz) {
-  const p = player.position, stuck = hits(p.x, p.z); // already overlapping something: let her walk out
-  const free = (x, z) => x > BOUNDS.minX && x < BOUNDS.maxX && z > BOUNDS.minZ && z < BOUNDS.maxZ && (stuck || !hits(x, z));
+  const p = player.position, stuck = hits(p.x, p.z, p.y); // already overlapping something: let her walk out
+  const free = (x, z) => x > BOUNDS.minX && x < BOUNDS.maxX && z > BOUNDS.minZ && z < BOUNDS.maxZ && (stuck || !hits(x, z, p.y));
   if (free(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; return; }
   const len = Math.hypot(dx, dz);
   let moved = 0;
@@ -1586,7 +1684,8 @@ function walkHero(dx, dz) {
   }
 }
 function moveHero(dt) {
-  if (pickerOpen || watching || resting) heroVel.x = heroVel.z = 0;
+  if (pickerOpen || watching || resting || peering) heroVel.x = heroVel.z = 0;
+  if (peering) { animateWalk(hero, false, dt); if (['up', 'down', 'left', 'right'].some(heldDir)) stopPeering(); return; }
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
   if (watching) {
     if (heldDir('up') || heldDir('down')) stopWatching();
@@ -1618,7 +1717,7 @@ function moveHero(dt) {
     if (v > 0.6) turnToward(avatar, Math.atan2(heroVel.x, heroVel.z), dt);
   }
   animateWalk(hero, v > 0.8, dt);
-  player.position.y = THREE.MathUtils.damp(player.position.y, groundAt(player.position.x, player.position.z), 20, dt);
+  player.position.y = THREE.MathUtils.damp(player.position.y, groundAt(player.position.x, player.position.z, player.position.y), 20, dt);
 }
 
 function updateDoors(dt) {
@@ -1668,13 +1767,13 @@ function frame(dt) {
   const gdt = dt * timeScale;
   gameTime += gdt;
   moveHero(dt);
-  setRoom(roomAt(player.position.x, player.position.z));
+  setRoom(roomAt(player.position.x, player.position.z, player.position.y));
   if (watching) tvSet.draw(tvStation, nowSec(), tvInfo());
   if (sleeping) updateSleep(dt);
   else for (const ev of DN.advance(state, gdt)) {
     if (ev === 'sunset') toast('The sun is setting — the shops close at 8 PM.');
     if (ev === 'closing') {
-      toast('Closing time! The shop is closed for the night. Go into any house and sleep in a bed until morning.', 'good');
+      toast('Closing time! The shop is closed for the night. Head home and sleep in your bed until morning.', 'good');
       for (const c of customers) if (c.kind === 'stroller') { c.plan = []; if (c.phase === 'idle') c.wait = 0; }
     }
     if (ev === 'morning') { onMorning(false); toast(`Good morning! Day ${state.day} — the shops are open.`, 'good'); }
@@ -1689,6 +1788,7 @@ function frame(dt) {
     changed();
   }
   updateCustomers(gdt);
+  updateHallWorkers(gdt);
   animateMachine(gdt);
   animateGummy(gdt);
   animateLolly(gdt);
@@ -1700,7 +1800,7 @@ function frame(dt) {
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }
   sun.position.copy(player.position).add(sunOffset); sun.target.position.copy(player.position);
   updateCamera(dt);
-  decor.update(dt, camera);
+  decor.update(dt, camera, DN.hourOf(state.clock));
 }
 function animate() {
   requestAnimationFrame(animate);

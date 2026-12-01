@@ -166,3 +166,8 @@ body.menu-open .action-buttons { display: none; }
 .ride-choice .ride-price { font-size: 20px; font-weight: 800; color: #fff; background: #e0457d; border-radius: 999px; padding: 2px 14px; }
 .ride-choice .ride-pay { font-size: 13px; font-weight: 700; color: #2f8f6a; }
 .ride-bank { text-align: center; font-weight: 700; margin: 6px 0 0; }
+
+/* Conversations (the councillor, the mayor's papers) */
+.talk-card { width: min(520px, 92vw); }
+.talk-who { font-size: 15px; font-weight: 800; color: #c2456b; letter-spacing: .3px; margin-bottom: 6px; }
+.talk-text { font-size: 19px; line-height: 1.45; color: #3a2a30; margin: 0 0 14px; }

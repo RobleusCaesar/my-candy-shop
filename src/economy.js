@@ -51,7 +51,8 @@ export const MARKETING = [
   { id: 'mk_dancer', name: 'Candy mascot', price: 100, boost: 0.3, blurb: 'A dancing wrapped candy waving a sign at the park', icon: '🍬' },
   { id: 'mk_balloon', name: 'Hot-air balloon', price: 250, boost: 0.45, blurb: "Your shop's name floating high over Sugarbell", icon: '🎈' },
 ];
-export const salePace = s => 1 + MARKETING.reduce((a, m) => a + (s.owned[m.id] ? m.boost : 0), 0);
+export const MAYOR_SALARY = 25;   // paid each morning while you're mayor
+export const salePace = s => 1 + MARKETING.reduce((a, m) => a + (s.owned[m.id] ? m.boost : 0), 0) + (s.mayor ? 0.25 : 0); // the mayor's shops are popular
 // Gumball machines by the door: $1 a gumball, 10 to a machine, refilled with a bag from Sugar & Spice.
 export const GUMBALL = { cap: 10, price: 1 };
 // The kiddie ride outside the shop: pick one animal. Fancier animals cost more and earn more a ride.
@@ -185,6 +186,7 @@ export function newState(profile = null) {
     rides: 0,             // paid rides so far
     robots: [],           // colours of the robots you built at Bolt & Gear (the last 8 stand on the shelf)
     robotsBuilt: 0, booksRead: 0, birdies: 0,
+    mayor: false, mayorSince: 0, mayorAskedDay: 0, helped: 0, bizHelped: 0, // being mayor (see main.js)
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
     lolly: { state: 'idle', t: 0, color: null },
@@ -691,6 +693,8 @@ export function load(i = slot) {
       day: Number.isFinite(data.day) && data.day > 0 ? Math.floor(data.day) : 1,
       robots: Array.isArray(data.robots) ? data.robots.filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(-8) : [],
       robotsBuilt: Math.max(0, Math.floor(Number(data.robotsBuilt) || 0)), booksRead: Math.max(0, Math.floor(Number(data.booksRead) || 0)), birdies: Math.max(0, Math.floor(Number(data.birdies) || 0)),
+      mayor: data.mayor === true, mayorSince: Math.max(0, Math.floor(Number(data.mayorSince) || 0)), mayorAskedDay: Math.max(0, Math.floor(Number(data.mayorAskedDay) || 0)),
+      helped: Math.max(0, Math.floor(Number(data.helped) || 0)), bizHelped: Math.max(0, Math.floor(Number(data.bizHelped) || 0)),
       ride: RIDES[data.ride] ? data.ride : null, rides: Math.max(0, Math.floor(Number(data.rides) || 0)),
       clock: Number.isFinite(data.clock) && data.clock >= 0 ? data.clock : 0,
       profile: data.profile && typeof data.profile.name === 'string' ? { name: data.profile.name.slice(0, 16), look: data.profile.look && typeof data.profile.look === 'object' ? data.profile.look : {} } : null,

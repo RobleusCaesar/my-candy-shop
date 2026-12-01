@@ -471,6 +471,11 @@ export function cityHall({ x, z }) {
   cube(up, 0, FL2 + 0.6, -22.4, 5.0, 1.2, 1.8, W.darkWood, false); cube(up, 0, FL2 + 1.25, -22.4, 5.2, 0.12, 2.0, mat('#4a2e22', 0.4), false);
   s.solidAt(0, -22.4, 5.2, 2.0, FL2 - 0.3, FL2 + 1.6);
   board(up, [{ text: 'MAYOR', size: 0.7 }], 0, FL2 + 1.45, -21.35, 1.4, 0.3, '#e8c25a', '#4a2e22');
+  // Papers on the desk (shown while you're mayor): "Do you want to stop being mayor?"
+  const papers = new THREE.Group(); papers.position.set(-1.2, FL2 + 1.31, -22.1); papers.visible = false; up.add(papers);
+  for (let k = 0; k < 4; k++) cube(papers, Math.sin(k) * 0.05, 0.012 + k * 0.012, Math.cos(k * 2) * 0.04, 0.85, 0.01, 1.1, mat(k === 3 ? '#fffaf0' : '#f3ead8', 0.9), false).rotation.y = k * 0.12 - 0.15;
+  ball(papers, 0.18, 0.06, 0.3, 0.09, 0.02, 0.09, mat('#c95367', 0.4));                   // a wax seal
+  const quill = mesh(cylGeo, mat('#fffaf0', 0.8), papers, 0.45, 0.12, -0.2, 0.05, 0.7, 0.05); quill.rotation.set(0.2, 0, 1.2);
   const throne = new THREE.Group(); throne.position.set(0, FL2, -24.2); up.add(throne);
   cube(throne, 0, 0.75, 0, 1.4, 0.2, 1.3, W.leather, false); cube(throne, 0, 1.9, -0.55, 1.4, 2.4, 0.25, W.leather, false);
   for (const sx of [-1, 1]) cube(throne, sx * 0.65, 1.1, 0, 0.2, 0.7, 1.3, W.leather, false);
@@ -521,6 +526,7 @@ export function cityHall({ x, z }) {
     site: s, lights, workers, flags,
     door: s.toWorld(0, 1.5),
     mayorNote: { ...s.toWorld(3.6, -19.4), y: FL2 },
+    mayor: { papers, desk: { ...s.toWorld(-1.2, -20.6), y: FL2 }, stand: s.toWorld(0.6, -20.4), aide: s.toWorld(2.6, -18.6), yaw: s.rot, FL2 },
     setTime(hours) { // the town clock shows the game's time
       minuteHand.rotation.z = -((hours % 1) * Math.PI * 2);
       hourHand.rotation.z = -((hours % 12) / 12 * Math.PI * 2);

@@ -739,7 +739,7 @@ function openPicker(mode = 'gummy') {
   picked = new Set(mode === 'lolly' || mode === 'cotton' ? Econ.colorsCarried(state).slice(0, 1) : Econ.colorsCarried(state));
   pickerOpen = true; picker.hidden = false; renderPicker(); releaseAll();
 }
-function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; pantryPanel.hidden = true; ridePanel.hidden = true; }
+function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; pantryPanel.hidden = true; ridePanel.hidden = true; talkPanel.hidden = true; }
 picker.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.color && (pickerMode === 'lolly' || pickerMode === 'cotton')) { picked = new Set([b.dataset.color]); return renderPicker(); }
@@ -1571,6 +1571,7 @@ function stepCustomer(c, dt) {
   turnAwayAtClosing(c);
   if (c.kind === 'flowerBuyer') return stepFlowerBuyer(c, dt);
   if (c.kind === 'rider') return stepRider(c, dt);
+  if (c.hurt) return hurtPose(c, dt); // waiting for the mayor's help
   if (c.kind === 'stroller') return stepStroller(c, dt);
   if (!walk(c, dt, CUSTOMER_SPEED)) return;
   if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.6; }
@@ -1774,6 +1775,10 @@ function clearCustomers() {
 function onMorning(fromSleep) {
   morningCrowd = 3 + Math.round(2 * Econ.salePace(state)); crowdTimer = fromSleep ? 2.5 : 1; ambientTimer = 35;
   clerkCommute();
+  if (state.mayor) { // the mayor's salary
+    state.coins += Econ.MAYOR_SALARY; state.earned += Econ.MAYOR_SALARY;
+    setTimeout(() => { floatCoins(Econ.MAYOR_SALARY); notice(`🏛️ Good morning, ${mayorTitle()}! Your $${Econ.MAYOR_SALARY} mayor's salary is in the bank.`); }, 1500);
+  }
   changed();
 }
 // Put the hero in front of their shop, camera behind them looking at it.
@@ -2178,6 +2183,8 @@ interactables.push({
   prompt() { return { ok: true, text: 'Read the notice: Running for Mayor' }; },
   use() {
     const owned = 1 + Object.keys(Econ.BUSINESSES).filter(id => state.owned[id]).length;
+    if (state.mayor) return notice(`📜 You're the mayor of Sugarbell! To step down, read the papers on your desk.`);
+    if (owned >= 4) return askToBeMayor('📜 The notice');
     notice(owned >= 4
       ? `📜 Running for Mayor: only those who own 4 businesses in Sugarbell may run. You own ${owned}! The election isn't open yet — check back soon.`
       : `📜 Running for Mayor: only those who own 4 businesses in Sugarbell may run. You own ${owned} (your candy shop${owned > 1 ? ' and more' : ''}). Keep growing!`);
@@ -2993,10 +3000,12 @@ interactables.push({
 });
 const shop = (at, price, label, make, msg) => interactables.push({
   ...at, r: 2.4,
-  prompt: () => state.coins >= price ? { ok: true, text: `${label} — $${price}` } : { ok: false, text: `${label} — $${price} (you have $${state.coins})` },
+  prompt: () => state.mayor ? { ok: true, text: `${label} — free for the mayor!` } : state.coins >= price ? { ok: true, text: `${label} — $${price}` } : { ok: false, text: `${label} — $${price} (you have $${state.coins})` },
   use() {
-    if (state.coins < price) return fail(`You need $${price}`);
-    state.coins -= price; changed(); floatCoins(-price); SOUNDS.pickup(); carry(make()); toast(msg, 'good');
+    const cost = state.mayor ? 0 : price;
+    if (state.coins < cost) return fail(`You need $${price}`);
+    if (cost) { state.coins -= cost; floatCoins(-cost); }
+    changed(); SOUNDS.pickup(); carry(make()); toast(state.mayor ? `${msg} (On the house for the mayor!)` : msg, 'good');
   },
 });
 shop(SS.birdie.barAt, 2, 'Order a frosty mug', frostyMug, 'Cheers! A frosty mug, fresh from the tap. 🍺');
@@ -3025,6 +3034,225 @@ function updateSouthside(dt) {
     if (k >= 1) { heroSwing = null; heroClub?.parent?.remove(heroClub); for (const l of hero.limbs) l.rotation.x = 0; }
   }
   if (heroCarry && (heroCarry.left -= dt) <= 0) { heroCarry.obj.parent?.remove(heroCarry.obj); heroCarry = null; }
+}
+
+// ---------------------------------------------------------------------------
+// Becoming mayor. Once you own 4 businesses (your candy shop and the three on the west side),
+// a councillor comes to ask you. As mayor you wear a sash, get a salary each morning, the town
+// visits your shops more often, and the Birdie Bar treats you. In return you help townsfolk who
+// get hurt and businesses having a slow week. Step down any time with the papers on your desk.
+// ---------------------------------------------------------------------------
+const MAYOR = decor.cityHall.mayor;
+const businessesOwned = () => 1 + Object.keys(Econ.BUSINESSES).filter(id => state.owned[id]).length;
+const canBeMayor = () => businessesOwned() >= 4;
+const mayorTitle = () => (state.profile?.look?.body === 'boy' ? 'Mr. Mayor' : 'Madam Mayor');
+// A little conversation box: who's talking, what they say, and buttons to answer.
+const talkPanel = document.createElement('div'); talkPanel.className = 'picker'; talkPanel.hidden = true; document.querySelector('#game').append(talkPanel);
+function talk(who, text, buttons) {
+  talkPanel.innerHTML = `<div class="picker-card talk-card" role="dialog" aria-label="${who}"><div class="talk-who">${who}</div><p class="talk-text">${text}</p>
+    <div class="picker-actions">${buttons.map((b, i) => `<button data-i="${i}" class="${b.primary ? 'primary' : ''}">${b.label}</button>`).join('')}</div></div>`;
+  talkPanel.hidden = false; pickerOpen = true; releaseAll();
+  talkPanel.onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; const btn = buttons[+b.dataset.i]; closePicker(); btn.act?.(); };
+}
+// The councillor who comes to ask you (and welcomes you to the office).
+const COUNCILLOR_NAME = 'Councillor Rosemary';
+let councillor = null, askCheck = 4;
+function makeCouncillor() {
+  const ch = makeCharacter({ ...randomLook(), costume: 'none', body: 'girl', hair: 'bob', hairColor: '#d8d2cc', topStyle: 'sweater', top: '#24325f', apron: 'none', accessory: 'glasses', accessoryColor: '#3a2a2a', bottoms: 'skirt', bottomsColor: '#4a4a52', shoeStyle: 'maryjanes', shoes: '#4a4a52' });
+  world.add(ch.root);
+  return { ...ch, path: [], phase: 'coming', t: 0 };
+}
+function spawnCouncillor() {
+  const p = player.position;
+  let best = null, bd = Infinity;
+  for (const [id, q] of Object.entries(town.pos)) {
+    if (id.endsWith('_IN') || id.startsWith('SI_') || /^H\d/.test(id)) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 8 && d < 30 && d < bd) { best = q; bd = d; }
+  }
+  if (!best) return;
+  councillor = makeCouncillor();
+  councillor.root.position.set(best.x, groundAt(best.x, best.z), best.z);
+  toast('Someone is hurrying over to talk to you…');
+}
+function councillorLeave() {
+  const c = councillor; if (!c) return;
+  const away = { x: c.root.position.x + (c.root.position.x - player.position.x) * 4, z: c.root.position.z + (c.root.position.z - player.position.z) * 4 };
+  c.phase = 'leaving'; c.path = [away]; c.t = 0;
+}
+function askToBeMayor(who = COUNCILLOR_NAME) {
+  talk(`🏛️ ${who}`, `Hey, you are awesome at this! You own ${businessesOwned()} businesses in Sugarbell. You should really become mayor!`, [
+    { label: 'No thank you', act: () => { toast('No problem — maybe another day!'); councillorLeave(); } },
+    { label: 'Yes!', primary: true, act: becomeMayor },
+  ]);
+}
+function becomeMayor() {
+  if (seated) standFromBench();
+  fadeEl.textContent = '🏛️'; fadeEl.classList.add('show');
+  setTimeout(() => {
+    state.mayor = true; state.mayorSince = state.day; changed();
+    const st = MAYOR.stand, aide = MAYOR.aide;
+    player.position.set(st.x, groundAt(st.x, st.z), st.z); heroVel.x = heroVel.z = 0; cameraSnap = true;
+    avatar.rotation.y = Math.atan2(aide.x - st.x, aide.z - st.z);
+    councillor ??= makeCouncillor();
+    councillor.root.position.set(aide.x, groundAt(aide.x, aide.z), aide.z); councillor.path = [];
+    councillor.model.rotation.y = Math.atan2(st.x - aide.x, st.z - aide.z); councillor.phase = 'office'; councillor.t = 14;
+    setTimeout(() => {
+      fadeEl.classList.remove('show'); SOUNDS.machineDone();
+      talk(`🏛️ ${COUNCILLOR_NAME}`, `Hello there, ${mayorTitle()}! 🎉 Welcome to your office.<br><br>As mayor you get a <b>$${Econ.MAYOR_SALARY} salary</b> every morning, more customers in your shops, and free pizza and drinks at the Birdie Bar. Keep an eye out for townsfolk who get hurt and businesses that need a hand — they'll need you!<br><br>You can be mayor for as long as you like. If you ever want to stop, read the papers on your desk.`,
+        [{ label: 'Thank you!', primary: true }]);
+    }, 700);
+  }, 900);
+}
+function stepDown() {
+  state.mayor = false; state.mayorAskedDay = state.day; changed();
+  clearHurt(); clearStruggle();
+  toast('You stepped down as mayor. Sugarbell thanks you for everything!', 'good');
+}
+function stepCouncillor(dt) {
+  const c = councillor;
+  if (c.phase === 'coming') {
+    const p = player.position; c.path = [{ x: p.x, z: p.z }];
+    walk(c, dt, CUSTOMER_SPEED * 1.15);
+    const d = Math.hypot(c.root.position.x - p.x, c.root.position.z - p.z);
+    if (d < 2.4 && !pickerOpen && !seated) {
+      c.path = []; c.phase = 'asking';
+      c.model.rotation.y = Math.atan2(p.x - c.root.position.x, p.z - c.root.position.z); avatar.rotation.y = c.model.rotation.y + Math.PI;
+      state.mayorAskedDay = state.day; changed();
+      askToBeMayor();
+    }
+    if ((c.t += dt) > 45 || currentRoom) councillorLeave();
+  } else if (c.phase === 'asking') { animateWalk(c, false, dt); if (!pickerOpen) councillorLeave(); }
+  else if (c.phase === 'leaving') { if (walk(c, dt, CUSTOMER_SPEED) || (c.t += dt) > 12) { world.remove(c.root); councillor = null; } }
+  else if (c.phase === 'office') {
+    animateWalk(c, false, dt);
+    c.limbs[3].rotation.x = Math.sin(c.t * 3) * 0.2 - (c.t > 11 ? 2.4 : 0);   // a wave hello
+    if ((c.t -= dt) <= 0) { world.remove(c.root); councillor = null; }
+  }
+}
+// Running for mayor from City Hall's notice works too, once you qualify.
+interactables.push({ ...MAYOR.desk, r: 2.0, when: () => !!state.mayor,
+  prompt: () => ({ ok: true, text: 'Read the papers on your desk 📜' }),
+  use() {
+    talk('📜 Papers on the Mayor’s desk', `<b>Official business of the Town of Sugarbell</b><br><br>Do you want to stop being mayor?`, [
+      { label: 'No, keep going!', primary: true, act: () => toast(`Back to work, ${mayorTitle()}!`, 'good') },
+      { label: 'Yes, step down', act: stepDown },
+    ]);
+  },
+});
+
+// The mayor's sash and medal, and a banner on City Hall with your name.
+const sash = new THREE.Group(); sash.position.y = 1.4; sash.rotation.z = 0.75;
+{
+  const band = mesh(new THREE.TorusGeometry(1, 0.12, 8, 40).rotateX(Math.PI / 2), mat('#c8102e', 0.5), sash, 0, 0, 0, 0.37, 0.37, 0.3, false);
+  band.castShadow = false;
+}
+const medal = new THREE.Group(); medal.position.set(0.1, 1.2, 0.29);
+mesh(cylGeo, mat('#f2c14e', 0.25, { metalness: 0.7 }), medal, 0, 0, 0, 0.17, 0.03, 0.17, false).rotation.x = Math.PI / 2;
+mesh(new THREE.OctahedronGeometry(0.05), mat('#fff3c4', 0.3), medal, 0, 0, 0.025, 1, 1, 0.3, false);
+let bannerName = null, banner = null;
+function syncMayorLook() {
+  const on = !!state.mayor;
+  for (const part of [sash, medal]) { if (on && part.parent !== hero.model) hero.model.add(part); if (!on && part.parent) part.parent.remove(part); }
+  MAYOR.papers.visible = on;
+  const name = on ? (state.profile?.name ?? 'Mayor') : null;
+  if (name !== bannerName) {
+    bannerName = name; if (banner) world.remove(banner); banner = null;
+    if (name) {
+      const s = decor.cityHall.site, at = s.toWorld(0, 0.45);
+      banner = new THREE.Group(); banner.position.set(at.x, 6.9, at.z); banner.rotation.y = s.rot; world.add(banner);
+      label(banner, `MAYOR ${name.toUpperCase()}`, 0, 0, 0, 6.2, 0.9, '#c8102e', '#fff3c4', 900);
+    }
+  }
+}
+
+// Helping people: now and then someone trips and needs the mayor.
+const hurtMark = new THREE.Group();
+cube(hurtMark, 0, 0.32, 0, 0.14, 0.42, 0.06, new THREE.MeshBasicMaterial({ color: '#ff3b3b' }), false);
+ball(hurtMark, 0, 0, 0, 0.08, 0.08, 0.04, new THREE.MeshBasicMaterial({ color: '#ff3b3b' }));
+let hurt = null, hurtTimer = 45;
+function clearHurt() { if (hurt) { hurt.c.hurt = false; hurtMark.parent?.remove(hurtMark); } hurt = null; }
+function hurtPose(c, dt) {
+  const p = c.root.position; p.y = THREE.MathUtils.damp(p.y, groundAt(p.x, p.z) - 0.55, 10, dt);
+  c.limbs[0].rotation.x = -1.45; c.limbs[1].rotation.x = -1.1;
+  c.limbs[2].rotation.x = c.limbs[3].rotation.x = -0.9 + Math.sin(performance.now() / 180) * 0.15;   // rubbing a sore knee
+}
+function updateHurt(dt) {
+  if (hurt && (hurt.c.gone || !customers.includes(hurt.c))) { hurt = null; hurtMark.parent?.remove(hurtMark); }
+  if (!hurt && DN.isOpen(state.clock) && (hurtTimer -= dt) <= 0) {
+    hurtTimer = 100 + Math.random() * 100;
+    const pool = customers.filter(c => c.kind === 'stroller' && c.phase === 'walk' && c.root.visible && !insideCandy(c.root) && Math.hypot(c.root.position.x - player.position.x, c.root.position.z - player.position.z) < 60);
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    if (!c) { hurtTimer = 15; return; }
+    c.hurt = true; hurt = { c, t: 0 }; hurtMark.position.set(0, 3.4, 0); c.root.add(hurtMark);
+    SOUNDS.nope(); toast(`🚑 Oh no! Someone tripped and hurt their knee. Go help them, ${mayorTitle()}! (Look for the red !)`);
+  }
+  if (hurt) {
+    hurt.t += dt; hurtMark.position.y = 3.4 + Math.sin(hurt.t * 4) * 0.12; hurtMark.rotation.y += dt * 2;
+    if (hurt.t > 180) clearHurt(); // someone else helped them up
+  }
+}
+interactables.push({
+  get x() { return hurt ? hurt.c.root.position.x : 1e9; }, get z() { return hurt ? hurt.c.root.position.z : 1e9; }, r: 2.6,
+  when: () => !!hurt, prompt: () => ({ ok: true, text: 'Help them up 🩹' }),
+  use() {
+    const c = hurt.c;
+    const bandage = cube(c.limbs[0], 0, -0.45, 0.1, 0.3, 0.12, 0.08, mat('#fff3e4', 0.8), false);
+    setTimeout(() => bandage.parent?.remove(bandage), 30000);
+    clearHurt();
+    state.coins += 5; state.helped = (state.helped || 0) + 1; changed(); floatCoins(5); SOUNDS.sale();
+    toast(`“Thank you, ${mayorTitle()}!” You patched them up with a bandage. 🩹 (+$5 from the town)`, 'good');
+  },
+});
+
+// Helping businesses: now and then one has a slow week and could use the mayor's help.
+const BIZ = () => [
+  { name: 'Sugar & Spice', door: SPOTS.spiceDoor },
+  { name: 'Bolt & Gear Robotics', door: SS.robots.door },
+  { name: 'the library', door: SS.lib.door },
+  { name: 'the Birdie Bar', door: SS.birdie.door },
+  state.owned.flowerShop && { name: 'Bloom & Petal Flowers', door: decor.flowerShopDoor },
+  state.owned.coffeeShop && { name: 'The Daily Grind', door: decor.coffeeShopDoor },
+  state.owned.bookShop && { name: 'Chapter & Verse Books', door: decor.bookShopDoor },
+].filter(Boolean);
+const cloud = new THREE.Group();
+for (const [x, y, r] of [[-0.6, 0, 0.6], [0.1, 0.25, 0.75], [0.75, 0, 0.55]]) ball(cloud, x, y, 0, r, r * 0.8, r * 0.8, mat('#9aa3ad', 0.9));
+const drops = Array.from({ length: 6 }, (_, i) => mesh(cylGeo, new THREE.MeshBasicMaterial({ color: '#7fb8ff' }), cloud, -0.8 + i * 0.32, -0.6, 0, 0.05, 0.3, 0.05, false));
+const sunny = new THREE.Group();
+ball(sunny, 0, 0, 0, 0.55, 0.55, 0.55, new THREE.MeshBasicMaterial({ color: '#ffd166' }));
+for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; cube(sunny, Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0, 0.3, 0.08, 0.08, new THREE.MeshBasicMaterial({ color: '#ffb347' }), false).rotation.z = a; }
+let struggle = null, struggleTimer = 120;
+function clearStruggle() { if (struggle) { world.remove(struggle.mark); } struggle = null; }
+function updateStruggle(dt) {
+  if (!struggle && DN.isOpen(state.clock) && (struggleTimer -= dt) <= 0) {
+    struggleTimer = 180 + Math.random() * 120;
+    const list = BIZ(), b = list[Math.floor(Math.random() * list.length)];
+    const mark = new THREE.Group(); mark.position.set(b.door.x, 8.5, b.door.z); mark.add(cloud); world.add(mark);
+    struggle = { ...b, mark, t: 0, fixed: 0 };
+    toast(`🌧️ ${b.name[0].toUpperCase() + b.name.slice(1)} is having a slow week. Visit and help them out, ${mayorTitle()}!`);
+  }
+  if (!struggle) return;
+  struggle.t += dt;
+  if (struggle.fixed > 0) { sunny.rotation.z += dt; if ((struggle.fixed -= dt) <= 0) clearStruggle(); return; }
+  cloud.position.y = Math.sin(struggle.t * 1.5) * 0.15;
+  drops.forEach((d, i) => { d.position.y = -0.6 - ((struggle.t * 2 + i * 0.37) % 1) * 1.4; });
+  if (struggle.t > 300) clearStruggle();
+}
+interactables.push({
+  get x() { return struggle ? struggle.door.x : 1e9; }, get z() { return struggle ? struggle.door.z : 1e9; }, r: 3.2,
+  when: () => !!struggle && !(struggle.fixed > 0), prompt: () => ({ ok: true, text: `Help ${struggle.name} 💪` }),
+  use() {
+    struggle.mark.remove(cloud); struggle.mark.add(sunny); struggle.fixed = 4;
+    state.coins += 10; state.bizHelped = (state.bizHelped || 0) + 1; changed(); floatCoins(10); SOUNDS.machineDone();
+    toast(`You cheered everyone up and put posters all over town. Business at ${struggle.name} is booming again! ☀️ (+$10 from the town)`, 'good');
+  },
+});
+
+function updateMayor(dt) {
+  syncMayorLook();
+  if (!state.mayor && canBeMayor() && !councillor && DN.isOpen(state.clock) && state.mayorAskedDay !== state.day
+    && !menus.active && !pickerOpen && !seated && !currentRoom && !sleeping && !resting && (askCheck -= dt) <= 0) { askCheck = 6; spawnCouncillor(); }
+  if (councillor) stepCouncillor(dt);
+  if (state.mayor) { updateHurt(dt); updateStruggle(dt); }
 }
 
 function updateHallWorkers(dt) {
@@ -3438,6 +3666,7 @@ function frame(dt) {
   updateFlowers(dt);
   updateRide(dt);
   updateSouthside(gdt);
+  updateMayor(gdt);
   updateInteraction();
   if (hudDirty) { renderHud(state); hudDirty = false; }
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }

@@ -78,6 +78,18 @@ To the right of the candy shop door is a spot for a coin-op kiddie ride, like th
 
 Every minute or so a townsperson walks over, climbs on, rocks back and forth for a few seconds, pays and heads home. You can ride for free: press **E** to climb on and **E** or any walking key to hop off.
 
+## Becoming mayor
+
+Own 4 businesses (your candy shop plus the flower shop, coffee shop and bookstore) and, one day while you're out and about, **Councillor Rosemary** hurries over: *"Hey, you are awesome at this! You should really become mayor!"* Say **Yes!** or **No thank you** (she'll ask again another day, and you can also accept at the notice in the mayor's office).
+
+Say yes and you're whisked to the mayor's office in City Hall, where she greets you: *"Hello there, Madam Mayor!"* (or *Mr. Mayor*). You're mayor for as long as you like; to stop, read the **papers on your desk** ("Do you want to stop being mayor?").
+
+While you're mayor:
+- You wear a red **mayor's sash** with a gold medal, and a **"MAYOR [your name]"** banner hangs over City Hall's doors.
+- You get a **$25 salary** every morning, customers come to your shops **25% more often**, and pizza and drinks at the Birdie Bar are **free**.
+- **Help people who get hurt**: now and then a townsperson trips and sits on the sidewalk holding their knee, with a red **!** over them. Go to them and press E to patch them up with a bandage (+$5 from the town).
+- **Help businesses having a slow week**: a grey rain cloud appears over a shop's door. Go there and press E to cheer everyone up and put up posters; the sun comes out (+$10 from the town).
+
 ## The south end of Sugarbell Lane
 
 The lane carries on south past where the festival barricade used to be, to a new block with a plaza at the end. Everything here is open from 6 AM to 8 PM.
@@ -101,7 +113,7 @@ The lane carries on south past where the festival barricade used to be, to a new
 | Bakery | The Chocolate Bar Maker, Lollipop Maker and Gummy Bear Machine along the back, the Cotton Candy and Marshmallow Rocket machines by the doorway, steel counters with canister shelves, an oven, a sink, utensil pegboards and a wall clock |
 | Sugar & Spice | A brick shop with a painted "ghost sign" and a hanging blade sign. Inside are the chocolate and sugar shelves plus stocked spice shelves, bulk bins and a price chalkboard |
 | Around the square | Sugarbell Chapel and the Town Hall flank the candy shop forecourt. Festival bunting, a sandwich board, a bike rack and topiaries complete it |
-| City Hall | Upstairs in the mayor's office, a notice beside the desk explains that only someone who owns 4 businesses in town may run for mayor (press E to read it). Running for mayor is coming later |
+| City Hall | The mayor's office is upstairs. A notice beside the desk explains that only someone who owns 4 businesses in town may run for mayor (see **Becoming mayor**) |
 | Maple Street | Six cottages with porches and picket fences. Customers walk out of these front doors and come home to them |
 | Flowers | Pick flowers from pots, beds and fields around town (a sparkle marks the ones in bloom; picked ones grow back in 90 seconds). Put them out on your flower shop's bucket stands, where they sell as $6 bouquets: townsfolk come in, choose one and pay the florist. The stands come with 4 bouquets |
 | Your bag | Holds 10 things at first, 5 more for each candy machine you buy, up to 30 |

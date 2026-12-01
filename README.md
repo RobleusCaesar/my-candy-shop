@@ -29,12 +29,12 @@ Open the [published game](https://robleuscaesar.github.io/my-candy-shop/) in a d
 The game opens on a title screen while the camera circles Sugarbell. **New Game** opens the character creator, styled after the concept art.
 
 The creator has four steps:
-1. **Appearance**: hairstyle (7 styles), hair colour, eye colour and style, skin tone, smile, rosy cheeks and freckles
-2. **Style & Outfit**: top colour, apron, jeans / skirt / shorts and their colour, shoes
-3. **Accessories**: bow, chef hat, headband, glasses or flower clip, in six colours
+1. **Appearance**: hairstyle (16 styles, including an afro puff, mohawk, side pony, ballerina bun, twin tails and locs), hair colour, eye colour and style, skin tone, smile, rosy cheeks and freckles
+2. **Style & Outfit**: 13 tops (including a hoodie whose hood rests behind the head, a cable-knit sweater, a shiny raincoat, a chef coat, a sailor top, a varsity jacket and a superhero top with a cape), an apron, 8 bottoms (including a tutu, a plaid skirt and joggers) and 9 kinds of shoes (including rain boots, Mary Janes, sandals, roller skates, cowboy boots and bunny slippers)
+3. **Accessories**: 15 to choose from, including a crown, headphones, cat ears, heart sunglasses, a wizard hat, a propeller cap (it spins when you walk) and a flower crown
 4. **Choose a Name**: type a name or roll the dice for one
 
-Your character stands on a glowing pedestal in front of the candy shop. Drag it, or use the curved arrows, to turn it. Hairstyle and accessory thumbnails are rendered from the real 3D model. Customers are built from the same options, with random looks.
+Your character stands on a frosted, tiered pedestal with chasing lights in front of the candy shop, lit by its own studio lights so you can see them at any time of day. Drag it, or use the curved arrows, to turn it. Hairstyle and accessory thumbnails are rendered from the real 3D model. Customers are built from the same options, with random looks.
 
 ## The core loop
 
@@ -55,7 +55,7 @@ The checklist in the top left walks new players through this the first time.
 
 ## Cotton candy and marshmallow rockets
 
-Two more machines stand either side of the way into the bakery. Their candy sells from displays on the two tables on the left of the shop, and customers pay at the checkout.
+Two more machines stand either side of the way into the bakery. They go on sale once you own the lollipop and gummy bear machines. Their candy sells from displays on the two tables on the left of the shop, and customers pay at the checkout.
 
 | Candy | Recipe | Machine | Display (on a shop table) | Sells for |
 | --- | --- | --- | --- | --- |

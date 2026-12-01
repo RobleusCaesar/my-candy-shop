@@ -206,6 +206,80 @@ const STYLES = {
     }
     return parts;
   },
+  // A big round cloud of soft curls.
+  afro() {
+    const parts = [{ geo: scalp({ front: 0.58, side: 1.55, back: 2.0, thick: 1.1 }), tone: 'c' }];
+    let k = 0;
+    for (const [theta, n] of [[0.0, 1], [0.32, 7], [0.64, 12], [0.96, 15], [1.28, 15], [1.6, 13], [1.9, 9]]) for (let i = 0; i < n; i++) {
+      const phi = i / n * Math.PI * 2 + theta * 1.3;
+      if (Math.cos(phi) > 0.3 && theta > 0.8) continue; // keep the face clear
+      const c = sp(theta, phi, 1.3), r = 0.25 + ((i * 7 + k) % 5) * 0.012;
+      parts.push({ geo: cached(`afro|${theta}|${i}`, () => midSphere.clone().scale(r, r * 0.92, r).translate(c.x, c.y, c.z)), tone: ['a', 'b', 'a', 'c'][k++ % 4], top: theta < 0.9 });
+    }
+    return parts;
+  },
+  // Short sides and a tall crest of spikes from the forehead to the back.
+  mohawk() {
+    const parts = [{ geo: scalp({ front: 0.75, side: 1.4, back: 1.9, thick: 1.02 }), tone: 'c' }];
+    for (let k = 0; k < 11; k++) {
+      const u = -0.6 + k * 0.22, theta = Math.abs(u), phi = u < 0 ? 0 : Math.PI;
+      const r = sp(theta, phi, 1.0), out = r.clone().normalize(), back = V(0, 0, -1);
+      const h = 0.5 + 0.32 * Math.sin((k / 10) * Math.PI);
+      const dir = out.clone().multiplyScalar(0.85).add(back.multiplyScalar(0.3)).normalize();
+      parts.push({ geo: L([r, add(r, dir.clone().multiplyScalar(h * 0.45)), add(r, dir.clone().multiplyScalar(h))], { r0: 0.19, r1: 0.01, flat: 0.4, ease: 0.9, segs: 8, hint: V(1, 0, 0) }), tone: ['a', 'b', 'a', 'c'][k % 4], top: true });
+    }
+    return parts;
+  },
+  // One ponytail swung over to the side.
+  sideTail() {
+    const tie = sp(1.25, 1.7, 1.05);
+    return [
+      { geo: scalp({ front: 0.5, side: 1.6, back: 2.0 }), tone: 'a' },
+      ...sweptBangs(7),
+      ...faceFrame(0.4).filter((_, i) => i === 0),
+      ...tail(tie, { n: 9, drop: 1.55, spread: 0.22, out: V(0.85, -0.05, -0.45).normalize(), lift: 0.3 }),
+      { geo: cached('tie|side', () => { const g = new THREE.TorusGeometry(0.1, 0.045, 10, 24); g.rotateY(1.1); g.translate(tie.x + 0.03, tie.y, tie.z - 0.02); return g; }), tone: 'tie' },
+    ];
+  },
+  // Sleek hair swept up into a big round bun on top of the head.
+  ballerina() {
+    const c = sp(0.12, Math.PI, 1.1), n = V(0, 1, -0.2).normalize();
+    const parts = [{ geo: scalp({ front: 0.42, side: 1.75, back: 2.1, thick: 1.07 }), tone: 'a' }];
+    for (let k = 0; k < 14; k++) {
+      const phi = 0.8 + k * ((2 * Math.PI - 1.6) / 13);
+      parts.push({ geo: L([sp(1.8, phi, 0.99), sp(1.2, phi, 1.07), sp(0.6, phi + (Math.PI - phi) * 0.35, 1.09), sp(0.25, Math.PI, 1.08)], { r0: 0.13, r1: 0.05, flat: 0.4, swell: 0.1 }), tone: k % 3 === 1 ? 'b' : 'a' });
+    }
+    parts.push({ geo: cached('topBunBall', () => smoothSphere.clone().scale(0.33, 0.27, 0.33).translate(c.x + n.x * 0.2, c.y + n.y * 0.2, c.z + n.z * 0.2)), tone: 'c', top: true });
+    parts.push({ geo: cached('topBunCoil', () => coil(c, n, { turns: 2.6, rad: 0.26, rise: 0.32, r0: 0.11, shrink: 0.72, segs: 40 })), tone: 'a', top: true });
+    parts.push({ geo: cached('topBunTie', () => { const g = new THREE.TorusGeometry(0.27, 0.04, 10, 28); g.rotateX(Math.PI / 2 - 0.2); g.translate(c.x + n.x * 0.04, c.y + n.y * 0.04, c.z + n.z * 0.04); return g; }), tone: 'tie', top: true });
+    return parts;
+  },
+  // High twin tails that fall past the shoulders.
+  twintails() {
+    const parts = [{ geo: scalp({ front: 0.5, side: 1.7, back: 2.0 }), tone: 'a' }, ...bluntBangs()];
+    for (const sx of [-1, 1]) {
+      const tie = sp(0.62, sx * 1.45, 1.07);
+      parts.push(...tail(tie, { n: 8, drop: 2.2, spread: 0.2, out: V(sx * 0.9, 0.3, -0.3).normalize(), lift: 0.5, r0: 0.12, wave: 0.12 }));
+      parts.push({ geo: cached(`tie|twin${sx}`, () => { const g = new THREE.TorusGeometry(0.1, 0.05, 10, 22); g.rotateY(sx * 1.0); g.rotateX(0.4); g.translate(tie.x + sx * 0.03, tie.y, tie.z); return g; }), tone: 'tie' });
+      for (const dz of [-1, 1]) parts.push({ geo: cached(`twinBow${sx}${dz}`, () => smoothSphere.clone().scale(0.05, 0.09, 0.13).translate(tie.x + sx * 0.05, tie.y + 0.03, tie.z + dz * 0.13)), tone: 'tie' });
+    }
+    return parts;
+  },
+  // Rope-like locs falling to the shoulders, a few wrapped in gold cuffs.
+  locs() {
+    const parts = [{ geo: scalp({ front: 0.55, side: 1.7, back: 2.05, thick: 1.08 }), tone: 'a' }];
+    for (let k = 0; k < 22; k++) {
+      const phi = 0.78 + k * ((2 * Math.PI - 1.56) / 21), base = sp(2.0, phi, 1.12), o = base.clone().setY(0).normalize();
+      const drop = 0.45 + ((k * 5) % 7) * 0.05;
+      parts.push({ geo: L([sp(0.25, phi, 1.0), sp(1.1, phi, 1.13), sp(1.75, phi, 1.14), base, add(base, V(o.x * 0.04, -drop, o.z * 0.04))], { r0: 0.075, r1: 0.06, flat: 1, swell: 0.05, segs: 18, radial: 7 }), tone: ['a', 'b', 'c'][k % 3] });
+      if (k % 4 === 1) parts.push({ geo: cached(`locCuff${k}`, () => { const g = new THREE.CylinderGeometry(0.075, 0.075, 0.08, 12); g.translate(base.x + o.x * 0.02, base.y - drop * 0.45, base.z + o.z * 0.02); return g; }), tone: 'tie' });
+    }
+    for (let k = 0; k < 5; k++) { // a few swept back over the top
+      const phi = -0.5 + k * 0.25;
+      parts.push({ geo: L([sp(0.55, phi, 1.0), sp(0.3, phi * 0.6, 1.12), sp(0.4, Math.PI - phi * 0.6, 1.13), sp(0.9, Math.PI - phi, 1.12)], { r0: 0.075, r1: 0.065, flat: 1, segs: 14 }), tone: 'b', top: true });
+    }
+    return parts;
+  },
 };
 
 function mergeAll(geos) {

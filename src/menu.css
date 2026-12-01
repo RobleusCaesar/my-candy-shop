@@ -68,7 +68,7 @@ body.menu-open .hud-left, body.menu-open .bank, body.menu-open .hud-bottom, body
 /* Character creator layout */
 .creator { background: linear-gradient(180deg, rgba(255, 214, 230, .16), rgba(255, 190, 215, .1) 60%, rgba(255, 170, 205, .26)); }
 .creator-head { position: absolute; left: 1.2vw; top: 8px; width: min(34vw, 520px); display: grid; justify-items: center; pointer-events: none; }
-.creator-head .ribbon { width: 100%; margin-top: -14px; filter: drop-shadow(0 6px 10px rgba(120, 30, 70, .25)); }
+.creator-head .ribbon { width: 108%; margin-top: -16px; filter: drop-shadow(0 6px 10px rgba(120, 30, 70, .25)); }
 .creator-head .ribbon text { font-family: 'Fredoka', 'Arial Rounded MT Bold', sans-serif; }
 
 /* Wooden step board on an easel */
@@ -91,8 +91,14 @@ body.menu-open .hud-left, body.menu-open .bank, body.menu-open .hud-bottom, body
 /* Stage (drag to rotate) with the curved arrows */
 .stage { position: absolute; left: 26vw; right: 40vw; top: 24vh; bottom: 10vh; pointer-events: auto; cursor: grab; }
 .stage:active { cursor: grabbing; }
-.stage .rotate { position: absolute; bottom: 16%; width: 64px; height: 64px; border: 0; background: none; color: #e86a92; filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 6px 8px rgba(120, 30, 70, .35)); transition: transform .15s; }
-.stage .rotate:hover { transform: scale(1.12); }
+.stage .rotate { position: absolute; bottom: 14%; width: 74px; height: 74px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 4px solid #fff0f5; color: #fff; cursor: pointer;
+  background: radial-gradient(circle at 34% 28%, #ffc6da 0 14%, #ff86b2 38%, #e94a84 70%, #c93a6e 100%);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, .35), inset 0 -6px 0 rgba(120, 20, 60, .28), 0 8px 18px rgba(120, 30, 70, .35); transition: transform .15s; }
+.stage .rotate svg { width: 44px; height: 44px; filter: drop-shadow(0 2px 0 rgba(120, 20, 60, .45)); }
+.stage .rotate.right svg { transform: scaleX(-1); }
+.stage .rotate:hover { transform: scale(1.1) rotate(-6deg); }
+.stage .rotate.right:hover { transform: scale(1.1) rotate(6deg); }
+.stage .rotate:active { transform: scale(.95); }
 .stage .rotate.left { left: 4%; }
 .stage .rotate.right { right: 4%; }
 

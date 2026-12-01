@@ -1121,10 +1121,13 @@ const ccLight = ball(cottonMachine, 1.55, 4.45, 1.25, 0.16, 0.16, 0.16, mat('#d7
 mesh(cylGeo, CM.steel, cottonMachine, 1.25, 2.05, 1.0, 0.36, 0.2, 0.36);
 const ccTray = new THREE.Group(); ccTray.position.set(1.25, 2.0, 1.0); cottonMachine.add(ccTray);
 const ccBar = progressBar(cottonMachine, 3.95, 1.3, '#ff9fc2');
+// The cotton candy and marshmallow machines go on sale once you have the lollipop and gummy bear machines.
+const newMachinesOpen = () => !!(state.owned.lollipopMachine && state.owned.gummyMachine);
 const cottonForSale = machineForSale(-9.6, 'COTTON CANDY MACHINE', Econ.UPGRADES.cottonMachine.price, '#e0457d', -31.6, Math.PI);
 candy.solid(-9.6, -31.6, 4.2, 3.0);
 interactables.push({
   ...candy.toWorld(-9.6, -34.6), r: 2.9,
+  when: () => !!state.owned.cottonMachine || newMachinesOpen(),
   prompt() {
     const price = Econ.UPGRADES.cottonMachine.price;
     if (!state.owned.cottonMachine) return state.coins >= price ? { ok: true, text: `Buy the Cotton Candy Machine — $${price}` } : { ok: false, text: `Cotton Candy Machine — $${price} (you have $${state.coins})` };
@@ -1155,7 +1158,7 @@ interactables.push({
 let cottonClock = 0, ccTrayColor = null;
 function animateCotton(dt) {
   const owned = state.owned.cottonMachine, c = state.cotton, running = c.state === 'running', ready = c.state === 'ready';
-  cottonMachine.visible = owned; cottonForSale.visible = !owned;
+  cottonMachine.visible = owned; cottonForSale.visible = !owned && newMachinesOpen();
   if (!owned) return;
   cottonClock += dt;
   const p = Econ.cottonProgress(state), hex = flossHex(c.color ?? 'colorRed');
@@ -1234,6 +1237,7 @@ const rocketForSale = machineForSale(9.6, 'MARSHMALLOW ROCKET MACHINE', Econ.UPG
 candy.solid(9.6, -31.6, 4.4, 3.4);
 interactables.push({
   ...candy.toWorld(9.6, -34.6), r: 2.9,
+  when: () => !!state.owned.rocketMachine || newMachinesOpen(),
   prompt() {
     const price = Econ.UPGRADES.rocketMachine.price;
     if (!state.owned.rocketMachine) return state.coins >= price ? { ok: true, text: `Buy the Marshmallow Rocket Machine — $${price}` } : { ok: false, text: `Marshmallow Rocket Machine — $${price} (you have $${state.coins})` };
@@ -1265,7 +1269,7 @@ interactables.push({
 let rocketClock = 0, liftT = 0;
 function animateRocket(dt) {
   const owned = state.owned.rocketMachine, r = state.rocket, running = r.state === 'running', ready = r.state === 'ready';
-  rocketMachine.visible = owned; rocketForSale.visible = !owned;
+  rocketMachine.visible = owned; rocketForSale.visible = !owned && newMachinesOpen();
   if (!owned) return;
   rocketClock += dt;
   const p = Econ.rocketProgress(state);
@@ -2742,7 +2746,8 @@ function pantryTiles(counts, act) {
   return `<div class="pantry-tiles">${ids.map(id => `<button class="pantry-tile" data-${act}="${id}" title="${Econ.ITEMS[id].name}">${ICONS[id]}<span class="count">${counts[id]}</span><span class="name">${Econ.ITEMS[id].plural}</span></button>`).join('')}</div>`;
 }
 function renderPantry() {
-  const kits = Econ.KITS.map(k => {
+  const MAKER = { lollipop: 'lollipopMachine', gummyBag: 'gummyMachine', cottonCandy: 'cottonMachine', marshmallow: 'rocketMachine' };
+  const kits = Econ.KITS.filter(k => !MAKER[k.id] || state.owned[MAKER[k.id]]).map(k => { // only candies you have a machine for
     const plan = Econ.kitPlan(state, k);
     const note = plan.ready ? 'In your bag ✓' : plan.short.length ? `Needs ${plan.short.join(' + ')}` : `Takes ${plan.count}`;
     return `<button class="pantry-kit" data-kit="${k.id}" ${plan.ready || plan.short.length || plan.count > Econ.spaceLeft(state) ? 'disabled' : ''}>${ICONS[k.icon]}<b>${k.name}</b><small>${note}</small></button>`;

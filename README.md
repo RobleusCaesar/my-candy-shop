@@ -55,7 +55,7 @@ The checklist in the top left walks new players through this the first time.
 
 ## Cotton candy and marshmallow rockets
 
-Two more machines stand either side of the way into the bakery. They go on sale once you own the lollipop and gummy bear machines. Their candy sells from displays on the two tables on the left of the shop, and customers pay at the checkout.
+Two more machines stand either side of the way into the bakery. Their candy sells from displays on the two tables on the left of the shop, and customers pay at the checkout.
 
 | Candy | Recipe | Machine | Display (on a shop table) | Sells for |
 | --- | --- | --- | --- | --- |

@@ -178,7 +178,7 @@ export function newState(profile = null) {
     pantryCottons: [],    // colours of cotton candy on the bakery shelves
     stock: { ...RULES.shelfMax },
     restock: zeroes(Object.keys(RULES.shelfMax)),
-    owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false, coffeeShop: false },
+    owned: Object.fromEntries(Object.keys(UPGRADES).map(id => [id, false])), // every upgrade, so nothing new shows up as if bought
     homes: { [STARTING_HOME]: true }, // houses you own (by name)
     gumball: [0, 0],      // gumballs left in each machine by the door
     ride: null,           // the kiddie ride out front: null until you pick 'duck', 'horse' or 'lion'
@@ -681,7 +681,7 @@ export function load(i = slot) {
       cottonDisplay: Array.isArray(data.cottonDisplay) ? data.cottonDisplay.slice(0, RULES.cottonSlots).map(d => ({ sellIn: Number(d?.sellIn) || 0, color: validColor(d?.color), kind: 'cotton' })) : [],
       rocketDisplay: Array.isArray(data.rocketDisplay) ? data.rocketDisplay.slice(0, RULES.rocketSlots).map(d => ({ sellIn: Number(d?.sellIn) || 0, kind: 'rocket' })) : [],
       stock: { ...base.stock, ...data.stock }, restock: { ...base.restock, ...data.restock },
-      owned: { ...base.owned, ...data.owned },
+      owned: { ...base.owned, ...Object.fromEntries(Object.entries(data.owned && typeof data.owned === 'object' ? data.owned : {}).map(([k, v]) => [k, !!v])) },
       gumball: Array.isArray(data.gumball) ? [0, 1].map(k => Math.max(0, Math.min(GUMBALL.cap, Math.floor(Number(data.gumball[k]) || 0)))) : [0, 0],
       homes: { ...base.homes, ...(data.homes && typeof data.homes === 'object' ? data.homes : {}) },
       machine: { ...base.machine, ...data.machine },

@@ -1571,6 +1571,7 @@ function stepCustomer(c, dt) {
   turnAwayAtClosing(c);
   if (c.kind === 'flowerBuyer') return stepFlowerBuyer(c, dt);
   if (c.kind === 'rider') return stepRider(c, dt);
+  if (c.kind === 'churchgoer') return stepChurchgoer(c, dt);
   if (c.hurt) return hurtPose(c, dt); // waiting for the mayor's help
   if (c.kind === 'stroller') return stepStroller(c, dt);
   if (!walk(c, dt, CUSTOMER_SPEED)) return;
@@ -3255,6 +3256,73 @@ function updateMayor(dt) {
   if (state.mayor) { updateHurt(dt); updateStruggle(dt); }
 }
 
+// ---------------------------------------------------------------------------
+// Sugarbell Chapel (decor.js): the priest at his lectern, and the 7 o'clock service. Townsfolk
+// walk over from their houses each morning, file into the pews by 7:00, sit through the
+// service (about a minute of real time, since a game hour flies by in ~43 s), then go home.
+// ---------------------------------------------------------------------------
+const CHAPEL = decor.chapel;
+const clockAtHour = h => (h - 6) / 14 * DN.DAY.daySeconds;
+const SERVICE = { gather: clockAtHour(6.3), start: clockAtHour(7), end: clockAtHour(7) + 60 };
+const nearChapel = () => Math.hypot(player.position.x - CHAPEL.door.x, player.position.z - CHAPEL.door.z) < 70;
+const priest = makeCharacter({ ...randomLook(), costume: 'none', body: 'boy', hair: 'short', hairColor: '#cfc8c0', eyes: '#5a9a3a', skin: '#f3cfae', smile: 'smile',
+  topStyle: 'tee', top: '#1d1d22', apron: 'none', bottoms: 'jeans', bottomsColor: '#1d1d22', shoeStyle: 'boots', shoes: '#2a2326', accessory: 'none' });
+cube(priest.model, 0, 1.83, 0.15, 0.16, 0.09, 0.05, mat('#ffffff', 0.5), false);     // the white collar
+priest.root.position.set(CHAPEL.priest.x, CHAPEL.priest.y, CHAPEL.priest.z); priest.model.rotation.y = CHAPEL.priest.yaw; priest.root.visible = false; world.add(priest.root);
+let chapelDay = -1, bellDay = -1, chapelT = 0;
+function spawnChurchgoers() {
+  const free = CHAPEL.seats.map((seat, i) => ({ seat, row: Math.floor(i / 4) })).sort(() => Math.random() - 0.5).slice(0, 7);
+  free.forEach(({ seat, row }, k) => setTimeout(() => {
+    if (!DN.isOpen(state.clock) || state.clock > SERVICE.end) return;
+    const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
+    const ch = takeCharacter();
+    ch.root.position.set(home.door.x, groundAt(home.door.x, home.door.z), home.door.z); world.add(ch.root);
+    const inPath = [...town.route(home.node, 'CH'), CHAPEL.door, CHAPEL.inside, CHAPEL.aisle[row], seat];
+    customers.push({ ...ch, ch, kind: 'churchgoer', home, seat, row, phase: 'toChapel', path: inPath });
+  }, k * 1400));
+}
+function stepChurchgoer(c, dt) {
+  if (c.phase === 'toChapel') {
+    if (walk(c, dt, CUSTOMER_SPEED)) c.phase = 'seated';
+    if (state.clock > SERVICE.end) c.phase = 'seated'; // too late: the service is over, they'll head home
+    return;
+  }
+  if (c.phase === 'seated') {
+    if (state.clock > SERVICE.end || !DN.isOpen(state.clock)) {
+      c.phase = 'leaving'; c.path = [CHAPEL.aisle[c.row], CHAPEL.inside, CHAPEL.door, ...town.route('CH', c.home.node)];
+      return;
+    }
+    const L = c.limbs; L[0].rotation.x = L[1].rotation.x = -1.45; L[2].rotation.x = L[3].rotation.x = -0.65;   // sitting, hands folded
+    c.model.rotation.y = c.seat.yaw; c.model.position.y = 0;
+    return;
+  }
+  if (c.phase === 'leaving' && walk(c, dt, CUSTOMER_SPEED)) { recycleCharacter(c); c.gone = true; }
+}
+// You can sit in the aisle seats of the pews too.
+for (const b of [0, 1, 4, 5].map(i => CHAPEL.seats[i * 2]).map(seat => ({ ...seat, rot: seat.yaw, y: 0.3 }))) interactables.push({
+  x: b.x, z: b.z, r: 1.3,
+  prompt() { return seated === b ? { ok: true, text: 'Stand up' } : { ok: true, text: 'Sit in a pew' }; },
+  use() { if (seated === b) standFromBench(); else if (!seated && !watching && !resting && !peering) sitOnBench(b); },
+});
+function updateChapel(dt) {
+  chapelT += dt;
+  const open = DN.isOpen(state.clock), near = nearChapel();
+  if (open && state.clock >= SERVICE.gather && state.clock < SERVICE.start && chapelDay !== state.day) { chapelDay = state.day; spawnChurchgoers(); }
+  if (open && state.clock >= SERVICE.start && state.clock < SERVICE.end && bellDay !== state.day) {
+    bellDay = state.day; if (near) toast('🔔 The chapel bell rings: the 7 o\'clock service is starting!', 'good');
+  }
+  priest.root.visible = open && near;
+  if (!priest.root.visible) return;
+  CHAPEL.update(chapelT);
+  // The priest gestures as he speaks: bigger and livelier during the service.
+  const service = state.clock >= SERVICE.start && state.clock < SERVICE.end, t = chapelT, L = priest.limbs;
+  const big = service ? 1 : 0.45;
+  L[2].rotation.x = -0.4 - big * (0.6 + Math.sin(t * 1.7) * 0.5); L[2].rotation.z = -0.2 - big * Math.max(0, Math.sin(t * 0.9)) * 0.6;
+  L[3].rotation.x = -0.4 - big * (0.6 + Math.sin(t * 1.7 + 1.4) * 0.5); L[3].rotation.z = 0.2 + big * Math.max(0, Math.sin(t * 0.9 + 1.2)) * 0.6;
+  priest.model.rotation.y = CHAPEL.priest.yaw + Math.sin(t * 0.5) * 0.25;
+  priest.head && (priest.head.rotation.x = Math.sin(t * 1.1) * 0.06);
+}
+
 function updateHallWorkers(dt) {
   const open = DN.isOpen(state.clock), near = Math.hypot(player.position.x - HALL.x, player.position.z - HALL.z) < 75;
   const downstairsInside = currentRoom?.name === 'City Hall';
@@ -3667,6 +3735,7 @@ function frame(dt) {
   updateRide(dt);
   updateSouthside(gdt);
   updateMayor(gdt);
+  updateChapel(gdt);
   updateInteraction();
   if (hudDirty) { renderHud(state); hudDirty = false; }
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }

@@ -689,28 +689,147 @@ export function bushAt(x, z, s = 1) {
   ball(world, x - 0.45 * s, 0.6 * s, z, 0.8 * s, 0.65 * s, 0.7 * s, D.hedge2);
   ball(world, x + 0.4 * s, 0.58 * s, z + 0.15 * s, 0.75 * s, 0.6 * s, 0.7 * s, D.hedge);
 }
+// ---------------------------------------------------------------------------
+// Sugarbell Chapel: walk in through the doors under the steeple. Pews either side of a red
+// aisle, an altar with candles, a lectern with an open Bible where the priest stands, and a
+// tall stained-glass window of Jesus behind the altar. A service starts at 7 every morning
+// (main.js brings the townsfolk in).
+// ---------------------------------------------------------------------------
+// The big window: Jesus in a cream robe and red mantle with a golden halo, arms open, in
+// leaded glass. Arched at the top; drawn once onto a canvas.
+function stainedGlassJesus() {
+  const W_ = 512, H = 832, c = document.createElement('canvas'); c.width = W_; c.height = H;
+  const x = c.getContext('2d'), r = W_ / 2;
+  const arch = () => { x.beginPath(); x.moveTo(0, H); x.lineTo(0, r); x.arc(r, r, r, Math.PI, 0); x.lineTo(W_, H); x.closePath(); };
+  x.save(); arch(); x.clip();
+  // Background: shards of blue, teal and gold radiating from the halo.
+  const cols = ['#2f5fb3', '#3b7fd1', '#1f8f9a', '#4aa3c7', '#e8b84a', '#2a4c9a', '#5cb3a5', '#7b5bd1'];
+  for (let i = 0; i < 36; i++) {
+    const a0 = i / 36 * Math.PI * 2, a1 = (i + 1) / 36 * Math.PI * 2;
+    x.fillStyle = cols[(i * 5) % cols.length];
+    x.beginPath(); x.moveTo(r, 250); x.lineTo(r + Math.cos(a0) * 900, 250 + Math.sin(a0) * 900); x.lineTo(r + Math.cos(a1) * 900, 250 + Math.sin(a1) * 900); x.closePath(); x.fill();
+  }
+  for (let ring = 1; ring < 6; ring++) { x.strokeStyle = '#1a1a22'; x.lineWidth = 5; x.beginPath(); x.arc(r, 250, ring * 130, 0, Math.PI * 2); x.stroke(); }
+  for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; x.beginPath(); x.moveTo(r, 250); x.lineTo(r + Math.cos(a) * 900, 250 + Math.sin(a) * 900); x.stroke(); }
+  // Green hill at the feet, with little flowers.
+  x.fillStyle = '#3f9a52'; x.beginPath(); x.ellipse(r, H + 40, 330, 150, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+  for (let i = 0; i < 9; i++) { x.fillStyle = ['#ff6f9a', '#ffd166', '#ffffff'][i % 3]; x.beginPath(); x.arc(40 + i * 55, H - 60 + (i % 2) * 22, 11, 0, Math.PI * 2); x.fill(); x.stroke(); }
+  const shape = (fill, pts) => { x.fillStyle = fill; x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill(); x.lineWidth = 7; x.stroke(); };
+  // Halo.
+  x.fillStyle = '#ffd94a'; x.beginPath(); x.arc(r, 250, 104, 0, Math.PI * 2); x.fill(); x.lineWidth = 7; x.stroke();
+  x.fillStyle = '#ffeaa0'; x.beginPath(); x.arc(r, 250, 80, 0, Math.PI * 2); x.fill(); x.stroke();
+  // Open arms in wide sleeves, with hands.
+  shape('#f3ead6', [[r - 70, 360], [r - 205, 470], [r - 220, 520], [r - 160, 515], [r - 60, 430]]);
+  shape('#f3ead6', [[r + 70, 360], [r + 205, 470], [r + 220, 520], [r + 160, 515], [r + 60, 430]]);
+  for (const sx of [-1, 1]) { x.fillStyle = '#e9c19a'; x.beginPath(); x.ellipse(r + sx * 212, 532, 22, 18, sx * 0.4, 0, Math.PI * 2); x.fill(); x.lineWidth = 6; x.stroke(); }
+  // Long robe, and a red mantle draped over one shoulder.
+  shape('#f3ead6', [[r - 72, 340], [r + 72, 340], [r + 118, 760], [r - 118, 760]]);
+  shape('#c0392b', [[r + 72, 340], [r + 20, 360], [r - 95, 600], [r - 110, 740], [r - 40, 760], [r + 30, 560], [r + 112, 420]]);
+  x.strokeStyle = '#1a1a22'; x.lineWidth = 4; x.beginPath(); x.moveTo(r, 420); x.lineTo(r - 10, 740); x.stroke();
+  // Head: hair, face and beard.
+  x.strokeStyle = '#1a1a22';
+  shape('#6b4228', [[r - 60, 230], [r - 64, 330], [r - 30, 300], [r + 30, 300], [r + 64, 330], [r + 60, 230], [r + 40, 190], [r, 180], [r - 40, 190]]);
+  x.fillStyle = '#e9c19a'; x.beginPath(); x.ellipse(r, 255, 40, 52, 0, 0, Math.PI * 2); x.fill(); x.lineWidth = 6; x.stroke();
+  shape('#6b4228', [[r - 38, 268], [r - 30, 312], [r, 330], [r + 30, 312], [r + 38, 268], [r + 20, 290], [r - 20, 290]]);
+  x.fillStyle = '#3a2a22'; for (const sx of [-1, 1]) { x.beginPath(); x.arc(r + sx * 15, 250, 4.5, 0, Math.PI * 2); x.fill(); }
+  x.restore();
+  // Stone frame around the arch.
+  x.strokeStyle = '#d9d2c4'; x.lineWidth = 22; arch(); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5, toneMapped: false });
+}
+// Small side windows: a diamond lattice of coloured glass.
+function stainedDiamonds() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const x = c.getContext('2d'), cols = ['#e8455a', '#ffd166', '#5b9bd5', '#7cc4a4', '#9b6bd1'];
+  let k = 0;
+  for (let gy = -32; gy < 288; gy += 32) for (let gx = -32; gx < 160; gx += 32) {
+    const cx = gx + ((gy / 32) % 2 ? 16 : 0);
+    x.fillStyle = cols[k++ % cols.length]; x.beginPath(); x.moveTo(cx, gy - 16); x.lineTo(cx + 16, gy); x.lineTo(cx, gy + 16); x.lineTo(cx - 16, gy); x.closePath(); x.fill();
+    x.strokeStyle = '#1a1a22'; x.lineWidth = 3; x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+}
 function chapel(x, z, rot) {
   const s = new Site(x, z, rot);
-  const w = 10, d = 16, h = 7;
-  s.box(0, h / 2, -d / 2, w, h, d, sidingMaterial('#fbf8f2', w, h)); s.solid(0, -d / 2, w + 0.2, d + 0.2);
-  // Gable faces the front here: ridge runs front-to-back.
-  const g2 = new THREE.Group(); g2.rotation.y = Math.PI / 2; g2.position.z = -d / 2; s.g.add(g2);
-  gableRoof(g2, 0, d, w, h, 4.2, mat('#7d8a9c'), sidingMaterial('#fbf8f2', w, 4));
-  // Steeple tower over the entrance.
-  cube(s.g, 0, 5.5, -0.8, 3.4, 11, 3.4, sidingMaterial('#fbf8f2', 3.4, 11));
-  cube(s.g, 0, 11.3, -0.8, 3.8, 0.4, 3.8, M.white);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cube(s.g, sx * 1.4, 12.6, -0.8 + sz * 1.4, 0.3, 2.2, 0.3, M.white);
-  mesh(cylGeo, mat('#c9a04a', 0.4, { metalness: 0.4 }), s.g, 0, 12.5, -0.8, 1.0, 1.1, 1.0);
-  cube(s.g, 0, 13.85, -0.8, 3.8, 0.4, 3.8, M.white);
-  const spire = mesh(coneGeo, mat('#7d8a9c'), s.g, 0, 17.4, -0.8, 2.3, 6.8, 2.3); spire.rotation.y = Math.PI / 4;
-  cube(s.g, 0, 21.3, -0.8, 0.1, 1.2, 0.1, D.gold); cube(s.g, 0, 21.5, -0.8, 0.6, 0.1, 0.1, D.gold);
-  mesh(cylGeo, M.white, s.g, 0, 9.0, 0.92, 1.6, 0.1, 1.6).rotation.x = Math.PI / 2;
-  mesh(cylGeo, M.glass, s.g, 0, 9.0, 0.97, 1.3, 0.05, 1.3).rotation.x = Math.PI / 2;
-  cube(s.g, 0, 1.9, 0.92, 2.2, 3.8, 0.1, mat('#7a3e3a'));
-  s.floor(0, 1.6, 4, 2.4, 0.4, M.stone);
-  for (const sz of [-4, -8, -12]) for (const sx of [-1, 1]) { cube(s.g, sx * 5.04, 3.4, sz, 0.08, 3.0, 1.2, M.glass, false); cube(s.g, sx * 5.06, 5.0, sz, 0.1, 0.25, 1.4, M.white, false); }
-  board(s.g, [{ text: 'SUGARBELL CHAPEL', size: 0.6 }, { text: 'Festival choir · Sunday 4 pm', size: 0.42 }], 3.6, 1.4, 1.6, 2.2, 1.2, '#fffaf0', '#4d5a6a', { frame: '#7d8a9c' });
-  return s;
+  const w = 12, d = 18, h = 7, hw = w / 2, g = s.g, FL = 0.3;
+  const siding = sidingMaterial('#fbf8f2', w, h), wood = mat('#7a4e34', 0.55), red = mat('#a8323a', 0.85), white = mat('#fffaf0', 0.6), gold = mat('#e2b65e', 0.3, { metalness: 0.6 });
+  s.floor(0, -d / 2, w, d, FL, plankMaterial('#b98a5e', w, d));
+  s.room('Sugarbell Chapel', 0, -d / 2, w - 0.5, d - 0.5);
+  s.wall('x', 0, -hw, hw, h, 0.4, siding, [{ c: 0, w: 2.9, y0: 0, y1: 4.3 }], s.facade);
+  s.door(0, 0.05, 2.7, 4.1, white, mat('#7a3e3a'));
+  const glassS = stainedDiamonds(), glassJ = stainedGlassJesus();
+  for (const sx of [-1, 1]) {
+    s.wall('z', sx * hw, -d, 0, h, 0.4, siding, [{ c: -4, w: 1.4, y0: 2.2, y1: 5.6 }, { c: -9, w: 1.4, y0: 2.2, y1: 5.6 }, { c: -14, w: 1.4, y0: 2.2, y1: 5.6 }]);
+    for (const c of [-4, -9, -14]) for (const off of [-0.24, 0.24]) {
+      const p = mesh(new THREE.PlaneGeometry(1.3, 3.3), glassS, g, sx * (hw + off), 3.9, c, 1, 1, 1, false); p.rotation.y = (off > 0 ? sx : -sx) * Math.PI / 2; // outside panes face out, inside panes face in
+    }
+  }
+  s.wall('x', -d, -hw, hw, h, 0.4, siding);
+  for (const [zz, ry] of [[-d + 0.23, 0], [-d - 0.23, Math.PI]]) { const p = mesh(new THREE.PlaneGeometry(3.6, 5.85), glassJ, g, 0, 3.95, zz, 1, 1, 1, false); p.rotation.y = ry; }
+  // Inside walls: soft cream, with a wooden wainscot.
+  const cream = mat('#f6efe0', 0.85);
+  for (const sx of [-1, 1]) { cube(g, sx * (hw - 0.22), FL + 3.3, -d / 2, 0.03, 6.6, d - 0.5, cream, false); cube(g, sx * (hw - 0.24), FL + 0.6, -d / 2, 0.04, 1.2, d - 0.5, wood, false); }
+  // Roof (ridge front-to-back), steeple and a round window on the front gable.
+  const g2 = new THREE.Group(); g2.rotation.y = Math.PI / 2; g2.position.z = -d / 2; s.roof.add(g2);
+  gableRoof(g2, 0, d, w, h, 4.6, mat('#7d8a9c'), sidingMaterial('#fbf8f2', w, 4));
+  const tw = new THREE.Group(); tw.position.set(0, h, -1.8); s.roof.add(tw);
+  cube(tw, 0, 3.2, 0, 3.0, 6.4, 3.0, sidingMaterial('#fbf8f2', 3, 6.4));
+  cube(tw, 0, 6.5, 0, 3.4, 0.3, 3.4, M.white);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cube(tw, sx * 1.25, 7.6, sz * 1.25, 0.28, 2.0, 0.28, M.white);
+  mesh(cylGeo, mat('#c9a04a', 0.4, { metalness: 0.4 }), tw, 0, 7.5, 0, 0.9, 1.0, 0.9);
+  cube(tw, 0, 8.75, 0, 3.4, 0.3, 3.4, M.white);
+  mesh(coneGeo, mat('#7d8a9c'), tw, 0, 12.0, 0, 2.1, 6.2, 2.1).rotation.y = Math.PI / 4;
+  cube(tw, 0, 15.6, 0, 0.12, 1.3, 0.12, D.gold); cube(tw, 0, 15.8, 0, 0.7, 0.12, 0.12, D.gold);
+  mesh(cylGeo, M.white, s.roof, 0, h + 1.8, 0.24, 1.9, 0.1, 1.9).rotation.x = Math.PI / 2;
+  mesh(cylGeo, glassS, s.roof, 0, h + 1.8, 0.3, 1.6, 0.04, 1.6, false).rotation.x = Math.PI / 2;
+  s.floor(0, 1.6, 4.4, 2.4, 0.38, M.stone);
+  board(g, [{ text: 'SUGARBELL CHAPEL', size: 0.6 }, { text: 'Morning service · 7 AM', size: 0.42 }, { text: 'All are welcome', size: 0.38 }], 3.9, 1.5, 1.6, 2.4, 1.5, '#fffaf0', '#4d5a6a', { frame: '#7d8a9c' });
+
+  // ---- Inside: aisle, pews, the altar and lectern ----
+  cube(g, 0, FL + 0.012, -8, 1.8, 0.02, 15, red, false);
+  const seats = [], pewZ = [-4.6, -6.6, -8.6, -10.6, -12.6];
+  for (const pz of pewZ) for (const sx of [-1, 1]) {
+    const px = sx * 3.05;
+    s.box(px, FL + 0.82, pz, 3.6, 0.12, 0.8, wood, { solid: true });
+    cube(g, px, FL + 1.38, pz - 0.42, 3.6, 1.0, 0.1, wood);
+    for (const ex of [-1.8, 1.8]) { cube(g, px + ex, FL + 0.6, pz - 0.1, 0.12, 1.2, 1.0, wood); ball(g, px + ex, FL + 1.95, pz - 0.42, 0.1, 0.1, 0.1, wood); }
+    for (const sxx of [1.05, -0.45]) seats.push({ ...s.toWorld(px - sx * sxx, pz + 0.05), yaw: s.rot + Math.PI });
+  }
+  // A raised altar platform with a white-clothed altar, candles, flowers and a hymn board.
+  s.floor(0, -16.3, w - 0.6, 3.2, FL + 0.32, mat('#a8323a', 0.9));
+  cube(g, 0, FL + 0.16, -14.62, w - 0.6, 0.32, 0.06, wood, false);
+  s.box(0, FL + 0.32 + 0.6, -16.8, 3.2, 1.2, 1.2, wood, { solid: true });
+  cube(g, 0, FL + 0.32 + 1.22, -16.8, 3.4, 0.05, 1.4, white);
+  cube(g, 0, FL + 0.32 + 0.9, -16.18, 1.2, 0.8, 0.02, mat('#e2b65e', 0.4), false);
+  const flames = [];
+  for (const cx of [-1.2, 1.2]) {
+    mesh(cylGeo, gold, g, cx, FL + 1.62, -16.8, 0.22, 0.12, 0.22);
+    mesh(cylGeo, white, g, cx, FL + 2.0, -16.8, 0.14, 0.65, 0.14);
+    flames.push(ball(g, cx, FL + 2.42, -16.8, 0.06, 0.12, 0.06, new THREE.MeshBasicMaterial({ color: '#ffcf5a' })));
+  }
+  for (const fx of [-4.6, 4.6]) {
+    mesh(cylGeo, white, g, fx, FL + 0.9, -16.6, 0.5, 1.2, 0.5);
+    for (let k = 0; k < 6; k++) ball(g, fx + Math.cos(k) * 0.22, FL + 1.65 + (k % 2) * 0.15, -16.6 + Math.sin(k) * 0.22, 0.16, 0.16, 0.16, mat(['#ffffff', '#f6a9bd', '#ffd166'][k % 3], 0.6));
+    s.solid(fx, -16.6, 0.6, 0.6);
+  }
+  const hymn = new THREE.Group(); hymn.position.set(-4.9, FL + 3.0, -14.9); hymn.rotation.y = Math.PI / 2; g.add(hymn);
+  board(hymn, [{ text: 'HYMNS', size: 0.5 }, { text: '7', size: 0.7 }, { text: '12', size: 0.7 }, { text: '3', size: 0.7 }], 0, 0, 0, 1.0, 2.0, '#4a3022', '#fff3c4');
+  // The lectern with an open Bible, where the priest stands.
+  const lec = new THREE.Group(); lec.position.set(2.7, FL + 0.32, -15.3); g.add(lec);
+  cube(lec, 0, 0.6, 0, 0.6, 1.2, 0.5, wood);
+  const top = cube(lec, 0, 1.3, 0.05, 1.1, 0.08, 0.8, wood); top.rotation.x = 0.35;
+  const bible = new THREE.Group(); bible.position.set(0, 1.4, 0.06); bible.rotation.x = 0.35; lec.add(bible);
+  cube(bible, 0, 0, 0, 0.84, 0.04, 0.58, mat('#5a1f1f', 0.6));
+  for (const sx of [-1, 1]) { const page = cube(bible, sx * 0.2, 0.04, 0, 0.38, 0.03, 0.52, mat('#fbf4e2', 0.9), false); page.rotation.z = -sx * 0.08; }
+  cube(bible, 0, 0.06, 0.1, 0.02, 0.01, 0.2, mat('#c0392b', 0.6), false);   // ribbon bookmark
+  s.solid(2.7, -15.3, 0.9, 0.8);
+  return {
+    site: s, seats, door: s.toWorld(0, 1.8), inside: s.toWorld(0, -2.2), aisle: pewZ.map(pz => s.toWorld(0, pz + 0.9)),
+    priest: { ...s.toWorld(2.7, -16.2), y: FL + 0.32, yaw: s.rot },
+    update(t) { flames.forEach((f, i) => f.scale.set(0.06, 0.12 + Math.sin(t * 9 + i) * 0.02, 0.06)); },
+  };
 }
 function gazebo(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); world.add(g);
@@ -1066,7 +1185,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
     homes.push({ ...house, side: Math.sign(h.x), south: h.rot !== 0 });
   }
   // Chapel and town hall frame the candy shop square.
-  chapel(-32, -42, Math.PI / 2);
+  const church = chapel(-32, -42, Math.PI / 2);
   slab(-29, -42, 6, 3, SW, paver(6, 3));
   const hall = cityHall({ x: 64, z: 12 });
   pocketGarden();
@@ -1080,7 +1199,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
 
   let t = 0;
   return {
-    homes, cityHall: hall, southside,
+    homes, cityHall: hall, southside, chapel: church,
     flowerShopDoor: flowers.toWorld(0, 2.4),
     coffeeShopDoor: coffee.toWorld(0, 2.4),
     bookShopDoor: books.toWorld(0, 2.4),

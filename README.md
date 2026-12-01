@@ -78,6 +78,12 @@ To the right of the candy shop door is a spot for a coin-op kiddie ride, like th
 
 Every minute or so a townsperson walks over, climbs on, rocks back and forth for a few seconds, pays and heads home. You can ride for free: press **E** to climb on and **E** or any walking key to hop off.
 
+## Sugarbell Chapel
+
+Walk into the chapel on the candy shop square: wooden pews either side of a red aisle, an altar with candles and flowers, a hymn board, little diamond stained-glass windows, and a tall stained-glass window of Jesus (cream robe, red mantle, golden halo, arms open) behind the altar. The priest stands at his lectern with an open Bible, gesturing as he speaks. You can sit in a pew too.
+
+Every morning townsfolk walk over from their houses for the **7 o'clock service**. They file into the pews by 7:00, the bell rings, and the priest preaches. When the service ends they all get up and walk home. A game hour passes in about 43 seconds, so the service runs from 7:00 to about 8:25 on the game clock (about a minute of real time).
+
 ## Becoming mayor
 
 Own 4 businesses (your candy shop plus the flower shop, coffee shop and bookstore) and, one day while you're out and about, **Councillor Rosemary** hurries over: *"Hey, you are awesome at this! You should really become mayor!"* Say **Yes!** or **No thank you** (she'll ask again another day, and you can also accept at the notice in the mayor's office).
@@ -112,7 +118,7 @@ The lane carries on south past where the festival barricade used to be, to a new
 | My Candy Shop | A classic small-town candy shop. Wall shelves of glass candy jars, penny-candy barrels, gumball machines, lollipop trees and the candy display. A marble-topped checkout has an old brass register and a chalkboard menu, and the window displays face the street. An archway leads to the bakery |
 | Bakery | The Chocolate Bar Maker, Lollipop Maker and Gummy Bear Machine along the back, the Cotton Candy and Marshmallow Rocket machines by the doorway, steel counters with canister shelves, an oven, a sink, utensil pegboards and a wall clock |
 | Sugar & Spice | A brick shop with a painted "ghost sign" and a hanging blade sign. Inside are the chocolate and sugar shelves plus stocked spice shelves, bulk bins and a price chalkboard |
-| Around the square | Sugarbell Chapel and the Town Hall flank the candy shop forecourt. Festival bunting, a sandwich board, a bike rack and topiaries complete it |
+| Around the square | Sugarbell Chapel (walk-in; see below) and the Town Hall flank the candy shop forecourt. Festival bunting, a sandwich board, a bike rack and topiaries complete it |
 | City Hall | The mayor's office is upstairs. A notice beside the desk explains that only someone who owns 4 businesses in town may run for mayor (see **Becoming mayor**) |
 | Maple Street | Six cottages with porches and picket fences. Customers walk out of these front doors and come home to them |
 | Flowers | Pick flowers from pots, beds and fields around town (a sparkle marks the ones in bloom; picked ones grow back in 90 seconds). Put them out on your flower shop's bucket stands, where they sell as $6 bouquets: townsfolk come in, choose one and pay the florist. The stands come with 4 bouquets |

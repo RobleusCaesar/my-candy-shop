@@ -171,11 +171,11 @@ function street() {
   }
   bench(-12.2, 86, Math.PI / 2); bench(12.2, 86, -Math.PI / 2);
   // A big plaza where the lane ends, with a crosswalk-striped edge and a fountain of golf balls.
-  slab(0, 123, 54, 14, SW, tileMaterial('#e9efe4', '#dbe7d4', 54, 14, 2, { grout: '#c6d4bf' }));
+  slab(0, 123, 40, 14, SW, tileMaterial('#e9efe4', '#dbe7d4', 40, 14, 2, { grout: '#c6d4bf' }));
+  slab(-16.75, 114.5, 7.5, 3, SW, paver(7.5, 3));                               // path to Coal Creek Elementary
   cube(world, 0, 0.11, 116.07, 17, 0.22, 0.14, M.curb, false);
   for (let x = -7.2; x <= 7.3; x += 1.6) cube(world, x, SW + 0.012, 117.4, 0.75, 0.012, 2.2, M.line, false);
-  for (const x of [-24, 24]) lamp(x, 120);
-  for (const x of [-26, 26]) flowerBed(x, 127, 5, 3, PALETTES.candy);
+  for (const x of [-18.6, 18.6]) lamp(x, 118.6);
 }
 
 // ---------------------------------------------------------------------------
@@ -514,14 +514,140 @@ function birdieBar() {
 }
 
 // ---------------------------------------------------------------------------
+// Coal Creek Elementary (west of the Birdie Bar, facing the plaza). A front office by the door,
+// a long hallway with lockers, and five classrooms, 1st to 5th grade, each with its teacher.
+// Local frame: front wall at z = 0 (world x = -20.5), the hallway runs along x.
+// ---------------------------------------------------------------------------
+export const CLASSES = [
+  { grade: '1st Grade', teacher: 'Mrs. Bach', body: 'girl', color: '#ff9ec0', lesson: ['A B C D E F G', 'cat · hat · bat'], hi: ["Good morning! Let's practice our ABCs together!", 'Remember: every word starts with a letter sound!'] },
+  { grade: '2nd Grade', teacher: 'Miss Lapine', body: 'girl', color: '#ffd166', lesson: ['2 + 3 = 5', '10 − 4 = 6'], hi: ['Hello! We are adding and taking away today!', 'Can you count to one hundred? We can!'] },
+  { grade: '3rd Grade', teacher: 'Mr. O', body: 'boy', color: '#7cc4a4', lesson: ['3 × 4 = 12', 'Spelling: rainbow'], hi: ["Hey there! Today we're learning our times tables!", 'Spelling test on Friday: rainbow, sunshine, cupcake!'] },
+  { grade: '4th Grade', teacher: 'Mrs. Gurney', body: 'girl', color: '#8fb8ff', lesson: ['½ + ¼ = ¾', 'The water cycle'], hi: ['Welcome! Did you know rain comes from clouds made of tiny water drops?', "We're cutting pizzas into fractions today. Yum!"] },
+  { grade: '5th Grade', teacher: 'Mr. Witten', body: 'boy', color: '#c98bdb', lesson: ['Our Solar System', 'Read chapter 7'], hi: ['Hi there! There are eight planets in our solar system!', 'Science fair projects are due next week. Volcanoes welcome!'] },
+];
+function school() {
+  const s = new Site(-20.5, 135, Math.PI / 2);
+  const w = 46, d = 18.5, H = 6.2, hw = w / 2, g = s.g, FL = 0.3, HALL = -4, RW = 8.2, DOOR = 20.5;
+  const brick = brickMaterial('#b5523b', '#e8d8c8', w, H), trim = mat('#fffaf0', 0.55), inner = mat('#f3efe4', 0.85), wood = mat('#b07a4e', 0.6);
+  const rooms = CLASSES.map((c, i) => ({ ...c, cx: 18 - RW * (i + 0.5) }));
+  s.floor(0, -d / 2, w, d, FL, tileMaterial('#ece7da', '#d6e3ee', w, d, 1.5, { grout: '#c9c6bc' }));
+  // Outside walls: the front (hidden while you're inside) has the doors and hallway windows.
+  s.wall('x', 0, -hw, hw, H, 0.5, brick, [{ c: DOOR, w: SCALE.doorWidth + 0.4, y0: 0, y1: SCALE.doorHeight + 0.1 }, ...rooms.map(r => ({ c: r.cx, w: 3.2, y0: 1.6, y1: 4.4 }))], s.facade);
+  s.door(DOOR, 0.05, SCALE.doorWidth + 0.3, SCALE.doorHeight, trim, mat('#2f5fb3'));
+  doormat(s, DOOR, -1.4, FL, 3.2, 1.2, 'coir');
+  for (const sx of [-1, 1]) s.wall('z', sx * hw, -d, 0, H, 0.5, brick);
+  s.wall('x', -d, -hw, hw, H, 0.5, brick, rooms.map(r => ({ c: r.cx, w: 3.4, y0: 1.8, y1: 4.6 })));
+  cube(s.roof, 0, H + 0.15, -d / 2, w + 0.8, 0.3, d + 0.8, trim);
+  cube(s.roof, 0, H + 0.35, -d / 2, w - 1, 0.15, d - 1, mat('#6c5a52'));
+  // Sign with a big red apple, and a bell cupola on the roof.
+  cube(s.facade, 2, H + 0.75, 0.3, 26, 1.3, 0.3, trim);
+  label(s.facade, 'COAL CREEK ELEMENTARY', 0.5, H + 0.75, 0.47, 22, 1.0, null, '#2f5fb3', 900);
+  ball(s.facade, 14.2, H + 0.8, 0.55, 0.6, 0.55, 0.3, mat('#d8343a', 0.35));
+  mesh(cylGeo, mat('#6b4228'), s.facade, 14.2, H + 1.45, 0.55, 0.08, 0.3, 0.08); ball(s.facade, 14.45, H + 1.5, 0.55, 0.2, 0.08, 0.12, mat('#5cb35a', 0.5));
+  const cup = new THREE.Group(); cup.position.set(0, H + 0.4, -d / 2); s.roof.add(cup);
+  cube(cup, 0, 1.0, 0, 2.4, 2.0, 2.4, trim);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cube(cup, sx * 1.0, 2.6, sz * 1.0, 0.2, 1.4, 0.2, trim);
+  mesh(cylGeo, mat('#c9a04a', 0.35, { metalness: 0.5 }), cup, 0, 2.6, 0, 0.8, 0.8, 0.8);
+  mesh(coneGeo, mat('#b5523b'), cup, 0, 4.0, 0, 1.9, 1.4, 1.9).rotation.y = Math.PI / 4;
+  // A flagpole by the door.
+  const fp = s.toWorld(DOOR - 3.6, 2.4);
+  mesh(cylGeo, mat('#d7dee5', 0.3, { metalness: 0.6 }), world, fp.x, 4.5, fp.z, 0.16, 9, 0.16); block(fp.x, fp.z, 0.4, 0.4);
+  const flag = new THREE.Group(); flag.position.set(fp.x, 8.2, fp.z); flag.rotation.y = s.rot; world.add(flag);
+  board(flag, [{ text: 'CC', size: 0.8, color: '#ffd166' }], 1.05, 0, 0, 2.0, 1.2, '#2f5fb3', '#fff');
+  // ---- Inside: the office, the hallway and five classrooms ----
+  s.room('Coal Creek Elementary', 0, HALL / 2, w - 0.6, -HALL - 0.2);
+  s.room('Coal Creek Elementary · Office', 20.5, -11.25, 4.4, 14);
+  lining(s, w, d, H - 0.3, inner, FL);
+  s.wall('x', HALL, -hw, 18, H - 0.8, 0.3, inner, rooms.map(r => ({ c: r.cx + 2.3, w: 2.4, y0: 0, y1: 4.0 })));
+  for (const at of [18, ...rooms.slice(0, 4).map(r => r.cx - RW / 2)]) s.wall('z', at, -d, HALL, H - 0.8, 0.3, inner);
+  // The office: a counter, a trophy shelf, a bench and a welcome sign.
+  cube(g, 20.5, FL + 0.6, -6.6, 3.6, 1.2, 1.0, wood); cube(g, 20.5, FL + 1.25, -6.6, 3.8, 0.1, 1.2, trim); s.solidAt(20.5, -6.6, 3.8, 1.2, FL - 0.3, FL + 1.4);
+  for (let k = 0; k < 4; k++) { mesh(cylGeo, mat('#e2b65e', 0.3, { metalness: 0.6 }), g, 19.1 + k * 0.9, FL + 2.6, -18.1, 0.3, 0.6, 0.3); ball(g, 19.1 + k * 0.9, FL + 3.05, -18.1, 0.18, 0.12, 0.18, mat('#e2b65e', 0.3, { metalness: 0.6 })); }
+  cube(g, 20.5, FL + 2.25, -18.1, 4.2, 0.1, 0.8, wood);
+  board(g, [{ text: 'WELCOME TO', size: 0.4 }, { text: 'COAL CREEK ELEMENTARY', size: 0.55, color: '#2f5fb3' }, { text: 'Home of the Cubs!', size: 0.4 }], 20.5, FL + 3.6, -4.25, 4.0, 1.4, '#fffaf0', '#4a3a40', { frame: '#d8343a' }).rotation.y = Math.PI;
+  // Hallway lockers, and a sign over each classroom door.
+  const lockerCols = ['#2f5fb3', '#d8343a', '#2f8f6a'];
+  rooms.forEach((r, i) => {
+    for (let k = 0; k < 5; k++) { const lx = r.cx - 2.6 + k * 0.85; cube(g, lx, FL + 1.15, HALL + 0.45, 0.8, 2.3, 0.6, mat(lockerCols[i % 3], 0.45)); cube(g, lx + 0.25, FL + 1.25, HALL + 0.76, 0.06, 0.3, 0.02, M.white, false); }
+    s.solidAt(r.cx - 0.9, HALL + 0.45, 4.3, 0.7, FL - 0.3, FL + 2.4);
+    board(g, [{ text: r.grade, size: 0.5, color: r.color }, { text: r.teacher, size: 0.42 }], r.cx + 2.3, FL + 4.6, HALL + 0.2, 2.4, 0.9, '#2a3a5a', '#ffffff');
+  });
+  // Classrooms.
+  const workers = [], teachers = [];
+  rooms.forEach((r, i) => {
+    const cx = r.cx;
+    s.room(`${r.grade} · ${r.teacher}`, cx, (HALL - d) / 2, RW - 0.4, d + HALL - 0.4);
+    board(g, [{ text: `${r.grade} · ${r.teacher}`, size: 0.34, color: '#c2456b' }, { text: r.lesson[0], size: 0.36 }, { text: r.lesson[1], size: 0.3 }], cx, FL + 3.0, -18.15, 6.0, 2.2, '#ffffff', '#2a3a5a', { frame: '#b9c2cc' });
+    cube(g, cx, FL + 1.75, -18.1, 6.0, 0.08, 0.25, mat('#b9c2cc', 0.5));
+    cube(g, cx, FL + 0.01, -10, 6.4, 0.02, 5.6, mat(tintHex(r.color), 0.95), false);
+    // Teacher's desk with an apple and books.
+    s.box(cx + 2.6, FL + 0.55, -15.8, 2.2, 1.1, 1.0, wood, { solid: true });
+    ball(g, cx + 2.2, FL + 1.25, -15.8, 0.14, 0.14, 0.14, mat('#d8343a', 0.35));
+    for (let k = 0; k < 3; k++) cube(g, cx + 3.1, FL + 1.18 + k * 0.1, -15.8, 0.6, 0.08, 0.45, mat(['#2f5fb3', '#ffd166', '#2f8f6a'][k], 0.6), false);
+    // Six student desks facing the board, with chairs.
+    let seat = 0;
+    for (const dz of [-8.0, -11.0]) for (const dx of [-2.1, 0, 2.1]) {
+      s.box(cx + dx, FL + 0.48, dz, 1.3, 0.96, 0.85, mat('#e6d3b5', 0.6), { solid: true });
+      cube(g, cx + dx, FL + 0.98, dz, 1.4, 0.06, 0.95, mat(r.color, 0.5));
+      stool(g, cx + dx, dz + 0.95, FL, r.color, true, Math.PI);
+      if ((dz === -8 && dx !== 0) || (dz === -11 && dx === 0 && i % 2)) workers.push({ ...s.toWorld(cx + dx, dz + 0.95), y: FL, yaw: s.rot + Math.PI, pose: 'study', where: 'school', seat: seat++ });
+    }
+    // Something special for each grade.
+    if (i === 0) for (let k = 0; k < 7; k++) board(g, [{ text: 'ABCDEFG'[k], size: 0.8, color: ['#e8455a', '#ffd166', '#5cb35a', '#5b9bd5', '#9b6bd1', '#f26a2e', '#e0577f'][k] }], cx - 3.0 + k, FL + 4.9, -18.15, 0.8, 0.8, '#ffffff', '#fff');
+    if (i === 1) { cube(g, cx, FL + 4.6, -18.15, 6.0, 0.06, 0.05, mat('#2a3a5a'), false); for (let k = 0; k <= 10; k++) board(g, [{ text: String(k), size: 0.7 }], cx - 3 + k * 0.6, FL + 4.85, -18.12, 0.5, 0.45, '#fffaf0', '#2a3a5a'); }
+    if (i === 2) { for (let k = 0; k < 3; k++) { mesh(cylGeo, mat('#c46a4a', 0.7), g, cx - 3.4, FL + 0.3, -16.5 + k * 1.1, 0.5, 0.6, 0.5); ball(g, cx - 3.4, FL + 0.9, -16.5 + k * 1.1, 0.4, 0.45, 0.4, mat('#5cb35a', 0.7)); } }
+    if (i === 3) { mesh(cylGeo, wood, g, cx - 3.3, FL + 0.6, -16.5, 0.6, 1.2, 0.6); mesh(sphereGeo, mat('#5b9bd5', 0.4), g, cx - 3.3, FL + 1.65, -16.5, 0.45, 0.45, 0.45); mesh(new THREE.TorusGeometry(0.52, 0.03, 6, 24), mat('#c9a04a', 0.4, { metalness: 0.5 }), g, cx - 3.3, FL + 1.65, -16.5).rotation.y = Math.PI / 2; }
+    if (i === 4) {
+      const mob = new THREE.Group(); mob.position.set(cx, FL + 5.0, -11); g.add(mob);
+      ball(mob, 0, 0, 0, 0.35, 0.35, 0.35, new THREE.MeshBasicMaterial({ color: '#ffd166' }));
+      ['#b9a58f', '#e8b86a', '#5b9bd5', '#d8643a', '#e0b07a', '#e8d4a0', '#9fd6e8', '#5b7fd5'].forEach((c, k) => { const a = k * 0.8, rr = 0.7 + k * 0.32; mesh(cylGeo, mat('#888'), mob, Math.cos(a) * rr, 0.3, Math.sin(a) * rr, 0.02, 0.6, 0.02, false); ball(mob, Math.cos(a) * rr, -0.05, Math.sin(a) * rr, 0.1 + (k % 4) * 0.04, 0.1 + (k % 4) * 0.04, 0.1 + (k % 4) * 0.04, mat(c, 0.5)); });
+      teachers.mobile = mob;
+      mesh(cylGeo, mat('#2a2a2a'), g, cx - 3.3, FL + 1.25, -16.5, 0.3, 0.5, 0.3); cube(g, cx - 3.3, FL + 1.0, -16.5, 0.9, 0.06, 0.7, mat('#e6d3b5', 0.6));
+    }
+    const tspot = { ...s.toWorld(cx - 1.2, -16.4), y: FL, yaw: s.rot, pose: 'teach', where: 'school', teacher: r.teacher, body: r.body, hi: r.hi, color: r.color };
+    workers.push(tspot); teachers.push({ ...tspot, talkAt: s.toWorld(cx - 1.2, -14.4) });
+  });
+  return {
+    site: s, workers, teachers, door: s.toWorld(DOOR, 1.8),
+    update(dt) { if (teachers.mobile) teachers.mobile.rotation.y += dt * 0.25; },
+  };
+}
+const tintHex = hex => '#' + new THREE.Color(hex).lerp(new THREE.Color('#ffffff'), 0.55).getHexString();
+// A little playground across the plaza: swings, a slide and monkey bars.
+function playground() {
+  const g = new THREE.Group(); g.position.set(32.5, 0, 126); world.add(g);
+  mesh(cylGeo, mat('#c9a77c', 0.95), g, 0, 0.03, 0, 11, 0.06, 18, false);
+  const red = mat('#d8343a', 0.45), blue = mat('#2f5fb3', 0.45), yellow = mat('#ffd166', 0.45), steel = mat('#d7dee5', 0.3, { metalness: 0.6 });
+  // Swing set with two swings.
+  for (const sx of [-1, 1]) for (const k of [-1, 1]) { const leg = mesh(cylGeo, red, g, sx * 2.4 + k * 0.5, 1.6, -4, 0.14, 3.3, 0.14); leg.rotation.z = -k * 0.3; }
+  mesh(cylGeo, red, g, 0, 3.1, -4, 0.16, 5.2, 0.16).rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) { for (const ox of [-0.25, 0.25]) mesh(cylGeo, steel, g, sx * 1.1 + ox, 2.0, -4, 0.03, 2.2, 0.03); cube(g, sx * 1.1, 0.9, -4, 0.7, 0.08, 0.35, blue); }
+  block(32.5, 122, 5.6, 1.2);
+  // Slide with a ladder.
+  cube(g, -1.5, 1.4, 3, 1.4, 0.12, 1.4, yellow);
+  for (const sx of [-1, 1]) mesh(cylGeo, blue, g, -1.5 + sx * 0.6, 0.7, 2.4, 0.1, 1.4, 0.1);
+  for (let k = 0; k < 4; k++) cube(g, -1.5, 0.3 + k * 0.33, 2.25, 1.0, 0.06, 0.08, steel, false);
+  const slide = cube(g, -1.5, 0.75, 4.6, 1.1, 0.08, 2.9, red); slide.rotation.x = 0.45;
+  block(31, 129.3, 1.6, 4.5);
+  // Monkey bars.
+  for (const sx of [-1, 1]) for (const ex of [-1.6, 1.6]) mesh(cylGeo, blue, g, 2.6 + sx * 0.6, 1.3, 2.8 + ex, 0.1, 2.6, 0.1);
+  for (const sx of [-1, 1]) mesh(cylGeo, blue, g, 2.6 + sx * 0.6, 2.6, 2.8, 0.1, 3.3, 0.1).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 6; k++) mesh(cylGeo, yellow, g, 2.6, 2.6, 1.4 + k * 0.55, 0.06, 1.2, 0.06).rotation.z = Math.PI / 2;
+  block(35.1, 128.8, 1.4, 3.4);
+  board(g, [{ text: 'COAL CREEK PLAYGROUND', size: 0.5, color: '#2f5fb3' }], 0, 2.2, 8.6, 4.2, 0.6, '#fffaf0', '#2f5fb3').rotation.y = Math.PI;
+  mesh(cylGeo, steel, g, -1.8, 1.1, 8.6, 0.08, 2.2, 0.08); mesh(cylGeo, steel, g, 1.8, 1.1, 8.6, 0.08, 2.2, 0.08);
+}
+
+// ---------------------------------------------------------------------------
 export function buildSouthside() {
   street();
   const robots = robotWorks(), lib = library(), birdie = birdieBar();
   // Lawns either side of the buildings: a few trees and flower beds.
-  for (const [x, z] of [[-30, 76], [-24, 112], [30, 76], [36, 112], [-34, 140], [34, 140], [-22, 150], [22, 150]]) tree(x, z, 1.1);
-  flowerBed(-27, 116, 6, 3, PALETTES.pink); flowerBed(27, 116, 6, 3, PALETTES.cool);
+  for (const [x, z] of [[-30, 76], [30, 76], [36, 112], [34, 145], [22, 152]]) tree(x, z, 1.1);
+  flowerBed(27, 114, 6, 3, PALETTES.cool);
+  const sch = school(); playground();
   return {
-    robots, library: lib, birdie,
-    update(dt, t, near) { if (!near) return; robots.update(dt, t); lib.update(dt, t); birdie.update(dt, t); },
+    robots, library: lib, birdie, school: sch,
+    update(dt, t, near) { if (!near) return; robots.update(dt, t); lib.update(dt, t); birdie.update(dt, t); sch.update(dt, t); },
   };
 }

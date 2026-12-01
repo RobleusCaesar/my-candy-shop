@@ -2463,6 +2463,7 @@ const afterHours = [
   { site: decor.cityHall.site, lock: decor.cityHall.site.solidAt(0, -0.35, 4.8, 0.5, -1, 12), door: decor.cityHall.door, msg: 'City Hall is closed for the night. Come back when it opens at 6 AM!' },
   { site: decor.southside.robots.site, lock: decor.southside.robots.site.solidAt(-6, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: decor.southside.robots.door, msg: 'Bolt & Gear Robotics is closed for the night. Come back at 6 AM!' },
   { site: decor.southside.library.site, lock: decor.southside.library.site.solidAt(0, -0.35, 5.0, 0.5, -1, 9), door: decor.southside.library.door, msg: 'The library is closed for the night. Come back at 6 AM!' },
+  { site: decor.southside.school.site, lock: decor.southside.school.site.solidAt(20.5, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: decor.southside.school.door, msg: 'Coal Creek Elementary is closed for the night. School starts again at 6 AM!' },
   { site: decor.southside.birdie.site, lock: decor.southside.birdie.site.solidAt(0, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: decor.southside.birdie.door, msg: 'The Birdie Bar is closed for the night. Come back at 6 AM!' },
 ];
 for (const a of afterHours) {
@@ -2831,7 +2832,7 @@ const HALL = { x: 77, z: 12 };
 // Teen Zone, and the Birdie Bar. People work and play there by day. You can build a robot,
 // borrow a book, play video games, swing at the golf simulator, and grab pizza or a drink.
 // ---------------------------------------------------------------------------
-const SS = { robots: decor.southside.robots, lib: decor.southside.library, birdie: decor.southside.birdie };
+const SS = { robots: decor.southside.robots, lib: decor.southside.library, birdie: decor.southside.birdie, school: decor.southside.school };
 const nearSouth = () => player.position.z > 55;
 const clubMat = mat('#d7dde2', 0.3, { metalness: 0.7 });
 function golfClub() {
@@ -2862,14 +2863,17 @@ function golfShot(bay) {
   return text;
 }
 // The people who work and hang out down here.
-const southFolk = [SS.robots, SS.lib, SS.birdie].flatMap(b => b.workers).map((spot, i) => {
+const southFolk = [SS.robots, SS.lib, SS.birdie, SS.school].flatMap(b => b.workers).map((spot, i) => {
   const look = { ...randomLook(), costume: 'none' };
   if (spot.where === 'robot') Object.assign(look, { apron: 'apron', apronColor: '#f2994a', accessory: i % 2 ? 'glasses' : 'headphones' });
   if (spot.where === 'library' && spot.pose === 'stand') Object.assign(look, { accessory: 'glasses', topStyle: 'sweater', apron: 'none' });
   if (spot.where === 'teen') Object.assign(look, { accessory: i % 2 ? 'headphones' : 'none', topStyle: i % 2 ? 'hoodie' : 'varsity', apron: 'none' });
   if (spot.where === 'birdie' && spot.pose === 'stand') Object.assign(look, i % 2 ? { accessory: 'chefHat', apron: 'apron', apronColor: '#ffffff' } : { apron: 'apron', apronColor: '#2f7a4a', accessory: 'none' });
   if (spot.pose === 'swing') Object.assign(look, { topStyle: 'polo', accessory: 'horseCap', apron: 'none' });
+  if (spot.pose === 'teach') Object.assign(look, { body: spot.body, hair: spot.body === 'boy' ? (i % 2 ? 'short' : 'swoop') : (i % 2 ? 'bob' : 'long'), topStyle: spot.body === 'boy' ? 'polo' : 'sweater', top: spot.color, apron: 'none', accessory: spot.body === 'boy' ? 'glasses' : 'none', bottoms: spot.body === 'boy' ? 'jeans' : 'skirt', bottomsColor: '#4a4a52' });
+  if (spot.pose === 'study') Object.assign(look, { apron: 'none' });
   const c = makeCharacter(look);
+  if (spot.teacher) { const tag = label(c.root, spot.teacher, 0, 3.75, 0, 2.2, 0.5, '#fffaf0', '#2a3a5a', 900); tag.rotation.y = spot.yaw; }
   c.root.position.set(spot.x, spot.y, spot.z); c.model.rotation.y = spot.yaw; c.root.visible = false; world.add(c.root);
   if (spot.pose === 'swing') c.limbs[3].add(golfClub());
   if (spot.pose === 'game') c.limbs[3].add(controller());
@@ -2888,6 +2892,8 @@ function updateSouthFolk(dt) {
       w.model.rotation.y = yaw + Math.sin(w.t * 0.4) * 0.3;
     } else if (p === 'read') { L[2].rotation.x = L[3].rotation.x = -1.1; w.model.rotation.y = yaw; }
     else if (p === 'game') { L[2].rotation.x = L[3].rotation.x = -1.05 + Math.sin(w.t * 9) * 0.06; w.model.rotation.y = yaw + Math.sin(w.t * 1.3) * 0.1; }
+    else if (p === 'study') { L[0].rotation.x = L[1].rotation.x = -1.45; L[2].rotation.x = -0.95; L[3].rotation.x = -0.95 + Math.sin(w.t * 6) * 0.12; w.model.rotation.y = yaw; } // writing
+    else if (p === 'teach') { L[3].rotation.x = -1.9 + Math.sin(w.t * 1.2) * 0.35; L[3].rotation.z = 0.25; L[2].rotation.x = -0.3 + Math.sin(w.t * 0.8) * 0.2; w.model.rotation.y = yaw + 0.45 * Math.sin(w.t * 0.4); } // pointing at the board
     else if (p === 'work') { L[2].rotation.x = -1.1 + Math.sin(w.t * 5) * 0.25; L[3].rotation.x = -1.2 - Math.abs(Math.sin(w.t * 5)) * 0.5; w.model.rotation.y = yaw; }
     else if (p === 'swing') {
       if (w.sw < 0 && (w.next -= dt) <= 0) w.sw = 0;
@@ -2960,6 +2966,12 @@ function updateBuildABot(dt) {
   if (b.t > 7.2) { SS.robots.buildSlot.remove(b.robot.g); building = null; }
 }
 
+// Coal Creek Elementary: say hi to the teachers.
+for (const t of SS.school.teachers) interactables.push({
+  ...t.talkAt, r: 2.2, when: () => DN.isOpen(state.clock),
+  prompt: () => ({ ok: true, text: `Say hi to ${t.teacher} 👋` }),
+  use() { SOUNDS.pickup(); notice(`🍎 ${t.teacher}: “${t.hi[Math.floor(Math.random() * t.hi.length)]}”`); },
+});
 // The library: borrow a book; upstairs, sit on a beanbag and play.
 const BOOK_TITLES = ['The Gumdrop Galaxy', 'Twelve Cupcakes and a Dragon', 'The Secret of Sugarbell Creek', "Robots Don't Eat Candy (Or Do They?)",
   'How to Train Your Marshmallow', 'The Lollipop Detective', 'Pirates of the Chocolate Sea', 'My Best Friend Is a Bunny', 'The Great Bake-Off Mystery', 'Moonlight at the Gazebo',

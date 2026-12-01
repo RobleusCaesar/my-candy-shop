@@ -78,6 +78,20 @@ To the right of the candy shop door is a spot for a coin-op kiddie ride, like th
 
 Every minute or so a townsperson walks over, climbs on, rocks back and forth for a few seconds, pays and heads home. You can ride for free: press **E** to climb on and **E** or any walking key to hop off.
 
+## Coal Creek Elementary
+
+At the south end of the lane, west of the Birdie Bar and facing the plaza. Red brick with a big red apple on the sign, a bell cupola and a flagpole. Inside: a front office with trophies, a hallway of lockers, and five classrooms, each with a whiteboard lesson, desks with students writing, and the teacher pointing at the board (press E to say hi):
+
+| Classroom | Teacher | Special touch |
+| --- | --- | --- |
+| 1st Grade | Mrs. Bach | ABC cards |
+| 2nd Grade | Miss Lapine | A number line |
+| 3rd Grade | Mr. O | Potted plants |
+| 4th Grade | Mrs. Gurney | A globe |
+| 5th Grade | Mr. Witten | A solar-system mobile and a microscope |
+
+Across the plaza is the Coal Creek Playground: swings, a slide and monkey bars. The school is open by day and locked at night.
+
 ## Sugarbell Chapel
 
 Walk into the chapel on the candy shop square: wooden pews either side of a red aisle, an altar with candles and flowers, a hymn board, little diamond stained-glass windows, and a tall stained-glass window of Jesus (cream robe, red mantle, golden halo, arms open) behind the altar. The priest stands at his lectern with an open Bible, gesturing as he speaks. You can sit in a pew too.

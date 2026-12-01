@@ -12,6 +12,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { decorateTown, board } from './decor.js';
 import { setPart } from './shops.js';
 import { makeRobot, ROBOT_COLORS } from './southside.js';
+import { makeMascotHead, parkRoute } from './funpark.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
@@ -111,7 +112,7 @@ cube(world, 0, 0.11, -32.07, 17, 0.22, 0.14, M.curb, false);
 
 // Distant hills soften the horizon on every side.
 for (let i = 0; i < 18; i++) {
-  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19) + (Math.sin(a) > 0.2 ? 75 : 0) + (Math.cos(a) < -0.5 ? 70 : 0); // pushed back to the south, past the new block
+  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19) + (Math.sin(a) > 0.2 ? 75 : 0) + (Math.cos(a) < -0.5 ? 70 : 0) + (Math.cos(a) > 0.5 ? 70 : 0); // pushed back to the south, past the new block
   const h = 9 + (i * 7 % 8);
   const hill = ball(world, Math.cos(a) * r, h * 0.3, -20 + Math.sin(a) * r, 38, h, 26, i % 2 ? M.leaf : M.lawn);
   hill.castShadow = false;
@@ -3233,23 +3234,23 @@ interactables.push({
   use() {
     if (seated || resting || watching || peering) return;
     heroCarry?.obj.parent?.remove(heroCarry.obj); heroCarry = null;
-    sliding = { t: 0, phase: 'climb', from: { x: player.position.x, z: player.position.z } }; heroVel.x = heroVel.z = 0;
+    sliding = { t: 0, phase: 'climb', from: { x: POOL.top.x, z: POOL.top.z + 1.75 }, top: POOL.top, curve: POOL.curve }; heroVel.x = heroVel.z = 0;
   },
 });
 const slideTangent = new THREE.Vector3();
 function updateSlide(dt) {
   const s = sliding; if (!s) return;
   s.t += dt;
-  const L = hero.limbs, top = POOL.top;
+  const L = hero.limbs, top = s.top, f = s.from;
   if (s.phase === 'climb') {
     const k = Math.min(1, s.t / 1.6);
-    player.position.set(top.x, k * top.y, top.z + 1.75 - k * 1.2);
-    avatar.rotation.set(0, Math.PI, 0);
+    player.position.set(f.x + (top.x - f.x) * k * 0.7, k * top.y, f.z + (top.z - f.z) * k * 0.7);
+    avatar.rotation.set(0, Math.atan2(top.x - f.x, top.z - f.z), 0);
     L[0].rotation.x = Math.sin(s.t * 10) * 0.6; L[1].rotation.x = -L[0].rotation.x; L[2].rotation.x = -2.6 + Math.sin(s.t * 10) * 0.4; L[3].rotation.x = -2.6 - Math.sin(s.t * 10) * 0.4;
     if (k >= 1) { s.phase = 'slide'; s.t = 0; SOUNDS.machineStart(); }
   } else if (s.phase === 'slide') {
-    const u = Math.min(1, (s.t / 3.4) ** 1.25), p = POOL.curve.getPoint(u);
-    POOL.curve.getTangent(u, slideTangent);
+    const u = Math.min(1, (s.t / 3.4) ** 1.25), p = s.curve.getPoint(u);
+    s.curve.getTangent(u, slideTangent);
     player.position.set(p.x, p.y - 0.45, p.z);
     avatar.rotation.set(0, Math.atan2(slideTangent.x, slideTangent.z), 0);
     L[0].rotation.x = L[1].rotation.x = -1.45; L[2].rotation.x = L[3].rotation.x = -2.9 + Math.sin(s.t * 6) * 0.2;
@@ -3274,13 +3275,14 @@ function updateSplash(dt) {
 }
 // In the buffalo pool you're waist-deep in the water.
 function updateWading(dt) {
-  const p = player.position, inWater = !sliding && !seated && !resting && p.y < 0.5 && POOL.inPool(p.x, p.z);
+  const p = player.position, inWater = !sliding && !seated && !resting && p.y < 0.5 && (POOL.inPool(p.x, p.z) || decor.funpark.splash.inLagoon(p.x, p.z));
   const target = inWater ? -0.6 : 0;
   if (!inWater && wading === 0) return;
   wading = THREE.MathUtils.damp(wading, target, 10, dt);
   if (Math.abs(wading - target) < 0.01) wading = target;
   avatar.position.y = wading;
-  if (inWater && !updateWading.told) { updateWading.told = true; toast('Splish splash! The buffalo pool is just right. 🦬💦'); }
+  if (inWater && !updateWading.told) { updateWading.told = true; toast(p.x > 0 ? 'Splash! The Splash Zone water is perfect. 💦' : 'Splish splash! The buffalo pool is just right. 🦬💦'); }
+  if (!inWater) updateWading.told = false;
 }
 let westTime = 0;
 function updateWestside(dt) {
@@ -3297,9 +3299,17 @@ function updateWestside(dt) {
 // Coal Creek Elementary's mascot: Pouncer the Puma. Every so often during the school day he
 // comes out the front door, parades round the plaza waving at everyone, and heads back in.
 // ---------------------------------------------------------------------------
+// Mascot suits: hide everything of the wearer's own head (hair, face) so only the costume head shows.
+function hideOwnHead(c) {
+  if (c.head) c.head.visible = false;
+  const box = new THREE.Box3(), mid = new THREE.Vector3();
+  c.model.updateMatrixWorld(true);
+  c.model.traverse(o => { if (!o.isMesh || !o.geometry) return; o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.getCenter(mid); if (mid.y - c.root.position.y > 1.95) o.visible = false; });
+}
 function makePuma() {
   const c = makeCharacter({ ...randomLook(), costume: 'none', body: 'boy', hair: 'short', topStyle: 'hoodie', top: '#c9935a', bottoms: 'joggers', bottomsColor: '#c9935a', shoeStyle: 'sneakers', shoes: '#1d1d22', apron: 'none', accessory: 'none' });
   const fur = mat('#c9935a', 0.9), light = mat('#f3e2c6', 0.9), dark = mat('#2a1d16', 0.6), H = 2.45;
+  hideOwnHead(c);
   const head = new THREE.Group(); head.position.y = H; c.model.add(head);
   ball(head, 0, 0, 0, 0.82, 0.78, 0.78, fur);                                      // big mascot head (covers the face)
   ball(head, 0, -0.18, 0.56, 0.44, 0.32, 0.3, light);                             // muzzle
@@ -3345,6 +3355,243 @@ function updatePuma(dt) {
   }
   PUMA.limbs[3].rotation.z = 0;
   if (walk(PUMA, dt, 2.2) || !open) { PUMA.root.visible = false; pumaState.out = false; pumaState.wait = 60 + Math.random() * 60; }
+}
+
+// ---------------------------------------------------------------------------
+// Freya's Funland (funpark.js): a $20 ticket at the gate (free for the mayor) gets you in for
+// the day. Ride everything, grab a treat, splash down the slides, and get Freya's autograph.
+// ---------------------------------------------------------------------------
+const FP = decor.funpark, PK = { z0: 36, x0: 57.5 };
+const nearPark = () => player.position.x > 52 && player.position.z > 20;
+const inPark = () => player.position.z > PK.z0 && player.position.x > PK.x0;
+const hasTicket = () => !!state.mayor || state.parkTicketDay === state.day;
+const PARK_PRICE = 20;
+interactables.push({
+  ...FP.gate, r: 3.4, when: () => !inPark(),
+  prompt() {
+    if (!DN.isOpen(state.clock)) return { ok: false, text: "Freya's Funland is closed for the night. It opens at 6 AM!" };
+    if (hasTicket()) return { ok: true, text: "You have today's ticket. Walk right in! 🎟️" };
+    if (state.mayor) return { ok: true, text: 'Enter the park: free for the mayor! 🎟️' };
+    return state.coins >= PARK_PRICE ? { ok: true, text: `Buy a park ticket: $${PARK_PRICE} 🎟️` } : { ok: false, text: `A park ticket is $${PARK_PRICE} (you have $${state.coins})` };
+  },
+  use() {
+    if (hasTicket()) return toast('Have fun in Freya\'s Funland! 🎡');
+    if (state.coins < PARK_PRICE) return fail(`You need $${PARK_PRICE}`);
+    state.coins -= PARK_PRICE; floatCoins(-PARK_PRICE); state.parkTicketDay = state.day; changed(); SOUNDS.sale();
+    toast(`🎟️ Here's your ticket! It's good all day. Welcome to Freya's Funland!`, 'good');
+  },
+});
+function updateGate(dt) {
+  const open = (DN.isOpen(state.clock) && hasTicket()) || inPark();
+  FP.gate.lock.off = open;
+  for (const [i, b] of FP.gate.bars.entries()) b.rotation.y = THREE.MathUtils.damp(b.rotation.y, open ? (i ? -1.4 : 1.4) : 0, 6, dt);
+}
+// Riding: you sit in a seat that moves with the ride until it's over.
+let heroRide = null;
+const rideV = new THREE.Vector3(), rideQ = new THREE.Quaternion(), rideE = new THREE.Euler();
+for (const r of Object.values(FP.rides)) interactables.push({
+  ...r.boardAt, r: 2.6, when: () => !heroRide && DN.isOpen(state.clock),
+  prompt: () => hasTicket() ? { ok: true, text: `Ride ${r.name}! ${r.key === 'coaster' ? '🎢' : r.key === 'ferris' ? '🎡' : '🎠'}` } : { ok: false, text: 'You need a park ticket from the gate' },
+  use() {
+    if (seated || resting || watching || peering || sliding) return;
+    heroCarry?.obj.parent?.remove(heroCarry.obj); heroCarry = null;
+    heroRide = { r, seat: r.heroSeat(), t: 0, lap: r.lapDone ?? 0 }; heroVel.x = heroVel.z = 0; avatar.position.y = 0;
+    SOUNDS.machineStart();
+    toast(r.key === 'coaster' ? 'Click, click, click… up the first hill! Hold on tight! 🎢' : `Wheee! You're riding ${r.name}!`, 'good');
+  },
+});
+function updateHeroRide(dt) {
+  const h = heroRide; if (!h) return;
+  h.t += dt;
+  h.seat.getWorldPosition(rideV); h.seat.getWorldQuaternion(rideQ); rideE.setFromQuaternion(rideQ, 'YXZ');
+  player.position.copy(rideV); avatar.rotation.set(0, rideE.y, 0);
+  const L = hero.limbs, coaster = h.r.key === 'coaster';
+  L[0].rotation.x = L[1].rotation.x = -1.45;
+  L[2].rotation.x = coaster ? -2.9 + Math.sin(h.t * 5) * 0.2 : -0.5; L[3].rotation.x = coaster ? -2.9 - Math.sin(h.t * 5) * 0.2 : -0.5;
+  const done = coaster ? h.r.lapDone > h.lap && h.t > 4 : h.t > h.r.dur;
+  if (done) {
+    const e = h.r.exit; heroRide = null;
+    for (const l of L) l.rotation.x = 0;
+    player.position.set(e.x, groundAt(e.x, e.z), e.z);
+    state.parkRides = (state.parkRides || 0) + 1; changed(); SOUNDS.machineDone();
+    toast(coaster ? 'WOOHOO! What a ride! 🎢' : `That was so fun! (${state.parkRides} ride${state.parkRides === 1 ? '' : 's'} at Funland)`, 'good');
+  }
+}
+// The Splash Zone slides (two of them, taking turns).
+let splashTurn = 0;
+interactables.push({
+  ...FP.splash.start, r: 2.4, when: () => !sliding && !heroRide && DN.isOpen(state.clock),
+  prompt: () => hasTicket() ? { ok: true, text: 'Ride a water slide! 🌊' } : { ok: false, text: 'You need a park ticket from the gate' },
+  use() {
+    if (seated || resting || watching || peering) return;
+    heroCarry?.obj.parent?.remove(heroCarry.obj); heroCarry = null;
+    const curve = FP.splash.curves[splashTurn++ % FP.splash.curves.length];
+    sliding = { t: 0, phase: 'climb', from: { x: FP.splash.top.x + 2.1, z: FP.splash.top.z }, top: FP.splash.top, curve }; heroVel.x = heroVel.z = 0;
+  },
+});
+// Treats.
+function hotDog() { const g = new THREE.Group(); mesh(capsuleGeo, mat('#f2c27a', 0.6), g, 0, 0.1, 0, 0.16, 0.3, 0.16).rotation.x = Math.PI / 2; mesh(capsuleGeo, mat('#c4513a', 0.5), g, 0, 0.16, 0, 0.09, 0.42, 0.09).rotation.x = Math.PI / 2; cube(g, 0, 0.21, 0, 0.03, 0.02, 0.3, mat('#ffd166', 0.5), false); return g; }
+function cottonCone() { const g = new THREE.Group(); mesh(cylGeo, mat('#fffaf0', 0.6), g, 0, 0.15, 0, 0.05, 0.4, 0.05); ball(g, 0, 0.5, 0, 0.26, 0.24, 0.26, mat('#ff9ec0', 0.95)); return g; }
+function sodaCup() { const g = new THREE.Group(); mesh(cylGeo, mat('#e8455a', 0.4), g, 0, 0.16, 0, 0.2, 0.32, 0.2); mesh(cylGeo, mat('#ffffff', 0.4), g, 0, 0.34, 0, 0.22, 0.04, 0.22); mesh(cylGeo, mat('#ffd166', 0.4), g, 0.04, 0.46, 0, 0.025, 0.3, 0.025).rotation.z = 0.2; return g; }
+function dotsCup() { const g = new THREE.Group(); mesh(cylGeo, mat('#8fb8ff', 0.4), g, 0, 0.12, 0, 0.22, 0.24, 0.22); for (let k = 0; k < 9; k++) ball(g, Math.cos(k * 2.3) * 0.07, 0.27 + (k % 3) * 0.02, Math.sin(k * 2.3) * 0.07, 0.04, 0.04, 0.04, mat(['#ff9ec0', '#ffd166', '#7cf0a0'][k % 3], 0.5)); return g; }
+const [standHot, standCotton, standSoda, standDots] = FP.stands;
+shop(standHot, 4, 'Buy a hot dog', hotDog, 'A hot dog with mustard! 🌭');
+shop(standCotton, 3, 'Buy cotton candy', cottonCone, 'Fluffy pink cotton candy! 🍭');
+shop(standSoda, 2, 'Buy a soda', sodaCup, 'An ice-cold soda! 🥤');
+shop(standDots, 4, 'Buy Dippy Dots', dotsCup, 'A cup of Dippy Dots, the ice cream of the future! 🍨');
+
+// People: vendors, guests strolling about (some with autograph books), riders, splashers.
+const book = color => { const g = new THREE.Group(); g.position.set(0.02, -0.78, 0.2); g.userData.keep = true; cube(g, 0, 0, 0, 0.32, 0.4, 0.06, mat(color, 0.6), false); cube(g, 0, 0, 0.035, 0.26, 0.34, 0.01, mat('#fffaf0', 0.8), false); return g; };
+const parkFolk = [];
+for (const s of FP.stands) {
+  const c = makeCharacter({ ...randomLook(), costume: 'none', apron: 'apron', apronColor: '#ffffff', accessory: 'chefHat' });
+  c.root.position.set(s.vendor.x, 0, s.vendor.z); c.model.rotation.y = s.yaw; c.root.visible = false; world.add(c.root);
+  parkFolk.push({ ...c, pose: 'vendor', yaw: s.yaw, t: Math.random() * 9 });
+}
+const riders = [];
+for (const r of Object.values(FP.rides)) for (const s of r.riderSeats) {
+  const c = makeCharacter({ ...randomLook(), costume: 'none', apron: 'none' });
+  s.add(c.root); c.root.visible = false;
+  riders.push({ ...c, coaster: r.key === 'coaster', t: Math.random() * 9 });
+}
+for (const [x, z] of [[76, 136], [72, 140], [84, 141]]) {
+  const c = makeCharacter({ ...randomLook(), costume: 'none', apron: 'none', topStyle: 'tee' });
+  c.root.position.set(x, 0, z); c.model.position.y = -0.6; c.root.visible = false; world.add(c.root);
+  parkFolk.push({ ...c, pose: 'wade', yaw: Math.random() * 6, t: Math.random() * 9 });
+}
+const NODE_IDS = Object.keys(FP.nodes);
+const guests = Array.from({ length: 12 }, (_, i) => {
+  const c = makeCharacter({ ...randomLook(), costume: i === 3 ? COSTUMES[i % COSTUMES.length] : 'none', apron: 'none' });
+  const node = NODE_IDS[(i * 5) % NODE_IDS.length], [x, z] = FP.nodes[node];
+  c.root.position.set(x, 0, z); c.root.visible = false; world.add(c.root);
+  const g = { ...c, node, path: [], wait: Math.random() * 4, hasBook: i % 2 === 0, held: false, signedAt: -999, t: 0, hop: 0 };
+  if (g.hasBook) c.limbs[3].add(book(['#ff6f9a', '#5b9bd5', '#ffd166', '#8a5cd1'][i % 4]));
+  return g;
+});
+function stepGuest(g, dt) {
+  g.t += dt;
+  if (g.path.length) { if (walk(g, dt, 2.1)) g.node = g.lastNode; return; }
+  animateWalk(g, false, dt);
+  if (g.hop > 0) { g.hop -= dt; g.model.position.y = Math.abs(Math.sin(g.hop * 9)) * 0.35; } else g.model.position.y = 0;
+  if (g.held) return;
+  if ((g.wait -= dt) <= 0) {
+    const to = NODE_IDS[Math.floor(Math.random() * NODE_IDS.length)];
+    if (to === g.node) return;
+    g.path = parkRoute(g.node, to); g.lastNode = to; g.wait = 3 + Math.random() * 6;
+  }
+}
+
+// Mascots: Freya the gray cat (the star: she signs autograph books), Ginger the cat, Biscuit the dog.
+function makeMascot({ name, fur, light, eyes, kind, bow, bottoms, bottomsColor, tagColor }) {
+  const c = makeCharacter({ ...randomLook(), costume: 'none', body: 'girl', hair: 'short', topStyle: 'hoodie', top: fur, bottoms, bottomsColor, shoeStyle: 'sneakers', shoes: light, apron: 'none', accessory: 'none' });
+  hideOwnHead(c);
+  const head = makeMascotHead({ fur, light, eyes, kind, bow }); head.position.y = 2.45; c.model.add(head);
+  ball(c.model, 0, 1.35, 0.32, 0.4, 0.5, 0.16, mat(light, 0.9));
+  const tail = new THREE.Group(); tail.position.set(0, 1.0, -0.4); c.model.add(tail);
+  if (kind === 'cat') { mesh(cylGeo, mat(fur, 0.9), tail, 0, 0.35, -0.3, 0.12, 1.1, 0.12).rotation.x = -0.6; ball(tail, 0, 0.82, -0.62, 0.14, 0.14, 0.14, mat(light, 0.9)); }
+  else { mesh(cylGeo, mat(fur, 0.9), tail, 0, 0.1, -0.3, 0.14, 0.6, 0.14).rotation.x = -1.0; }
+  const tag = label(c.root, name, 0, 3.95, 0, 2.4, 0.5, tagColor, '#ffffff', 900);
+  c.root.visible = false; world.add(c.root);
+  return { ...c, name, tail, tag, node: 'm2', path: [], wait: 2, t: 0, phase: 'wander' };
+}
+const FREYA = makeMascot({ name: '★ Freya ★', fur: '#9a9ca6', light: '#e6e6ea', eyes: '#58b368', kind: 'cat', bow: '#ff6f9a', bottoms: 'tutu', bottomsColor: '#ff9ec0', tagColor: '#8a5cd1' });
+const pen = (() => { const g = new THREE.Group(); g.position.set(0.02, -0.8, 0.2); g.userData.keep = true; mesh(cylGeo, mat('#ff6f9a', 0.4), g, 0, 0, 0, 0.05, 0.4, 0.05).rotation.x = 1.2; return g; })();
+FREYA.limbs[3].add(pen);
+const friends = [
+  makeMascot({ name: 'Ginger the Cat', fur: '#f2a24a', light: '#fff3dc', eyes: '#6a4a2a', kind: 'cat', bottoms: 'joggers', bottomsColor: '#f2a24a', tagColor: '#e07b2a' }),
+  makeMascot({ name: 'Biscuit the Dog', fur: '#c9935a', light: '#f3e2c6', eyes: '#3a2a22', kind: 'dog', bottoms: 'joggers', bottomsColor: '#5b9bd5', tagColor: '#5b9bd5' }),
+];
+friends[0].node = 'e2'; friends[1].node = 'm3';
+for (const m of [FREYA, ...friends]) { const [x, z] = FP.nodes[m.node]; m.root.position.set(x, 0, z); }
+let signing = null;
+function faceEachOther(a, b, dt) { turnToward(a.model, Math.atan2(b.root.position.x - a.root.position.x, b.root.position.z - a.root.position.z), dt, 8); }
+function sparkle(text, at) { const tag = label(world, text, at.x, at.y + 4.4, at.z, 3.2, 0.55, '#fffaf0', '#8a5cd1', 900); tag.userData.life = 2.2; freyaSparkles.push(tag); }
+const freyaSparkles = [];
+function stepFreya(dt) {
+  const f = FREYA; f.t += dt;
+  f.tail.rotation.y = Math.sin(f.t * 3) * 0.5;
+  const toHero = Math.hypot(player.position.x - f.root.position.x, player.position.z - f.root.position.z);
+  if (f.phase === 'hero') { // signing your book
+    f.path = []; animateWalk(f, false, dt); turnToward(f.model, Math.atan2(player.position.x - f.root.position.x, player.position.z - f.root.position.z), dt, 8);
+    f.limbs[3].rotation.x = -1.2 + Math.sin(f.t * 14) * 0.25;
+    if ((f.signT -= dt) <= 0) { f.phase = 'wander'; f.wait = 2; f.limbs[3].rotation.x = 0; }
+    return;
+  }
+  if (f.phase === 'sign') {
+    const g = f.target; animateWalk(f, false, dt); faceEachOther(f, g, dt); faceEachOther(g, f, dt);
+    f.limbs[3].rotation.x = -1.2 + Math.sin(f.t * 14) * 0.25; g.limbs[3].rotation.x = -1.3;
+    if ((f.signT -= dt) <= 0) {
+      g.limbs[3].rotation.x = 0; g.held = false; g.signedAt = f.t; g.hop = 1.2; g.wait = 1.5;
+      sparkle('✍️ Signed by Freya!', g.root.position);
+      f.phase = 'wander'; f.target = null; f.wait = 3; f.limbs[3].rotation.x = 0;
+    }
+    return;
+  }
+  if (f.path.length) { if (walk(f, dt, 2.0)) f.node = f.lastNode; return; }
+  animateWalk(f, false, dt);
+  if (f.target) {
+    const g = f.target, d = Math.hypot(g.root.position.x - f.root.position.x, g.root.position.z - f.root.position.z);
+    if (d < 2.6 && !g.path.length) { f.phase = 'sign'; f.signT = 3; return; }
+    if (!g.path.length) { f.path = parkRoute(f.node, g.node); f.lastNode = g.node; const last = f.path[f.path.length - 1]; if (last) { last.x = g.root.position.x + 1.4; last.z = g.root.position.z + 0.6; } return; }
+    return; // wait for them to stop walking
+  }
+  if ((f.wait -= dt) > 0) { if (toHero < 6) turnToward(f.model, Math.atan2(player.position.x - f.root.position.x, player.position.z - f.root.position.z), dt, 4); return; }
+  const fans = guests.filter(g => g.hasBook && g.root.visible && f.t - g.signedAt > 60);
+  if (fans.length) { const g = fans[Math.floor(Math.random() * fans.length)]; g.held = true; f.target = g; }
+  else { const to = NODE_IDS[Math.floor(Math.random() * NODE_IDS.length)]; f.path = parkRoute(f.node, to); f.lastNode = to; f.wait = 4; }
+}
+function stepFriend(m, dt) {
+  m.t += dt; m.tail.rotation.y = Math.sin(m.t * 4) * 0.6;
+  const d = Math.hypot(player.position.x - m.root.position.x, player.position.z - m.root.position.z);
+  if (d < 4.5) { animateWalk(m, false, dt); turnToward(m.model, Math.atan2(player.position.x - m.root.position.x, player.position.z - m.root.position.z), dt, 6); m.limbs[3].rotation.x = -2.8; m.limbs[3].rotation.z = 0.3 + Math.sin(m.t * 10) * 0.35; return; }
+  m.limbs[3].rotation.z = 0;
+  if (m.path.length) { if (walk(m, dt, 1.8)) m.node = m.lastNode; return; }
+  animateWalk(m, false, dt);
+  if ((m.wait -= dt) <= 0) { const to = NODE_IDS[Math.floor(Math.random() * NODE_IDS.length)]; m.path = parkRoute(m.node, to); m.lastNode = to; m.wait = 3 + Math.random() * 5; }
+}
+// Your own autograph from Freya.
+interactables.push({
+  get x() { return FREYA.root.position.x; }, get z() { return FREYA.root.position.z; }, r: 3.0,
+  when: () => FREYA.root.visible && FREYA.phase !== 'sign',
+  prompt: () => ({ ok: true, text: FREYA.phase === 'hero' ? 'Freya is signing your book… ✍️' : "Get Freya's autograph! ✍️" }),
+  use() {
+    if (FREYA.phase === 'hero') return;
+    if (FREYA.target) { FREYA.target.held = false; FREYA.target = null; }
+    FREYA.phase = 'hero'; FREYA.signT = 2.6; FREYA.path = [];
+    state.freyaAutographs = (state.freyaAutographs || 0) + 1; changed(); SOUNDS.pickup();
+    const n = state.freyaAutographs;
+    setTimeout(() => { sparkle('✍️ Love, Freya ♥', player.position); notice(n === 1 ? '✍️ Freya signs your book with a big paw-print heart: "To my new best friend, love Freya! ♥"' : `✍️ Freya signs your book again! That's ${n} Freya autographs. She gives you a big hug! 🐱`); }, 2200);
+  },
+});
+let parkTime = 0;
+function updateFunpark(dt) {
+  parkTime += dt;
+  const near = nearPark(), open = DN.isOpen(state.clock);
+  FP.update(dt, near);
+  updateGate(dt); updateHeroRide(dt);
+  for (const s of freyaSparkles) { s.userData.life -= dt; s.position.y += dt * 0.6; if (s.userData.life <= 0) { world.remove(s); } }
+  for (let i = freyaSparkles.length - 1; i >= 0; i--) if (freyaSparkles[i].userData.life <= 0) freyaSparkles.splice(i, 1);
+  const show = near && open;
+  for (const w of parkFolk) w.root.visible = show;
+  for (const r of riders) r.root.visible = show;
+  for (const g of guests) g.root.visible = show;
+  for (const m of [FREYA, ...friends]) m.root.visible = show;
+  if (!show) return;
+  for (const w of parkFolk) {
+    w.t += dt;
+    if (w.pose === 'wade') { w.model.position.y = -0.6 + Math.sin(w.t * 1.6) * 0.06; w.limbs[2].rotation.z = -0.6 - Math.sin(w.t * 2) * 0.3; w.limbs[3].rotation.z = 0.6 + Math.sin(w.t * 2) * 0.3; w.model.rotation.y = w.yaw + w.t * 0.25; }
+    else { w.model.rotation.y = w.yaw + Math.sin(w.t * 0.5) * 0.3; animateWalk(w, false, dt); }
+  }
+  for (const r of riders) {
+    r.t += dt; const L = r.limbs; L[0].rotation.x = L[1].rotation.x = -1.45;
+    if (r.coaster) { L[2].rotation.x = -2.9 + Math.sin(r.t * 5) * 0.2; L[3].rotation.x = -2.9 - Math.sin(r.t * 5) * 0.2; } else { L[2].rotation.x = L[3].rotation.x = -0.5 + Math.sin(r.t * 2) * 0.1; }
+  }
+  for (const g of guests) stepGuest(g, dt);
+  stepFreya(dt);
+  for (const m of friends) stepFriend(m, dt);
+  for (const m of [FREYA, ...friends]) m.tag.rotation.y = Math.atan2(camera.position.x - m.root.position.x, camera.position.z - m.root.position.z);
+  updateWading(dt);
+  if (inPark() && !updateFunpark.welcomed) { updateFunpark.welcomed = true; notice("🎡 Welcome to Freya's Funland! Look for Freya the gray cat, she loves signing autographs!"); }
 }
 
 // ---------------------------------------------------------------------------
@@ -3728,7 +3975,7 @@ let camYaw = 0, camPitch = 0, dragging = false, lastX = 0, lastY = 0, cameraSnap
 const cam = { dist: 10, height: 4.6 };
 // Festival barricades, the creek and orchard fences mark these (City Hall sits past the east end;
 // the south end of the lane runs on to its own fence at z = 160, which colliders close off).
-const BOUNDS = { minX: -149.5, maxX: 90, minZ: -104, maxZ: 159.5 };
+const BOUNDS = { minX: -149.5, maxX: 155.5, minZ: -104, maxZ: 159.5 };
 
 // The walkable height at (x, z) for someone currently at height `fromY`: the highest surface
 // they can step up onto (so a floor upstairs doesn't lift you while you walk beneath it).
@@ -3904,7 +4151,7 @@ function moveHero(dt) {
   if (pickerOpen || watching || resting || peering || seated || rideState.hero) heroVel.x = heroVel.z = 0;
   if (rideState.hero) { if (['up', 'down', 'left', 'right'].some(heldDir)) dismountHero(); return; }
   if (heroSwing) { heroVel.x = heroVel.z = 0; return; } // mid golf swing
-  if (sliding) { heroVel.x = heroVel.z = 0; return; } // on the water slide
+  if (sliding || heroRide) { heroVel.x = heroVel.z = 0; return; } // on a water slide or a ride
   if (seated) { if (['up', 'down', 'left', 'right'].some(heldDir)) standFromBench(); return; }
   if (peering) { animateWalk(hero, false, dt); if (['up', 'down', 'left', 'right'].some(heldDir)) stopPeering(); return; }
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
@@ -4049,6 +4296,7 @@ function frame(dt) {
   updateSouthside(gdt);
   updateWestside(gdt);
   updatePuma(gdt);
+  updateFunpark(gdt);
   updateMayor(gdt);
   updateChapel(gdt);
   updateInteraction();

@@ -260,7 +260,7 @@ function poolArea() {
   };
 }
 // An open, U-shaped trough that follows a curve (the water slide).
-function trough(curve, r, drop = 0) {
+export function trough(curve, r, drop = 0) {
   const N = 80, M_ = 10, pos = [], idx = [], up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i <= N; i++) {
     const p = curve.getPoint(i / N), t = curve.getTangent(i / N), side = new THREE.Vector3().crossVectors(t, up).normalize(), u = new THREE.Vector3().crossVectors(side, t).normalize();

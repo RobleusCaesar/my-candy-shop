@@ -94,6 +94,26 @@ Across the plaza is the Coal Creek Playground: swings, a slide and monkey bars. 
 
 The school mascot is **Pouncer the Puma**. Every minute or two during the school day he comes out the front door, parades round the plaza, and stops to give you a high five if you're close by.
 
+## Freya's Funland
+
+The theme park is south of City Hall. From the end of Maple Street, follow the "Freya's Funland →" sign south past City Hall to the gate. A ticket costs **$20** and lasts the whole day. The mayor gets in free. The park is open from 6 AM until night.
+
+- **Big rides:**
+  - The Ferris wheel: one full turn.
+  - The Candy Cyclone roller coaster: one lap.
+  - The Tilt-a-Whirl.
+  - The teacups.
+- **Kiddie rides:** the carousel and the Buzzy Planes.
+- **Splash Zone:** a lagoon with two water slides that take turns. Wade right in.
+- **Treats:**
+  - Hot dogs ($4)
+  - Cotton candy ($3)
+  - Soda ($2)
+  - Dippy Dots ($4)
+
+  They're free for the mayor.
+- **Mascots:** Ginger the Cat and Biscuit the Dog wave at you when you walk by. The star is **Freya**, a gray cat in a pink tutu. She walks around signing guests' autograph books, and she'll sign yours too.
+
 ## CU and Sugarbell Hospital
 
 Maple Street now runs west past the old festival barricade into a new block.

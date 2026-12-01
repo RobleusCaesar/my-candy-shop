@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mapleManor, cityHall, boardedUp, lockDoor } from './buildings.js';
 import { buildSouthside, SOUTH } from './southside.js';
 import { buildWestside, WEST } from './westside.js';
+import { buildFunpark, PARK } from './funpark.js';
 import { shopInterior } from './shops.js';
 import { dressCandyShop, HI } from './candyshop.js';
 import { doormat } from './kit.js';
@@ -974,10 +975,10 @@ function townEdge() {
   hedgeRow(-EDGE.x - 1.6, EDGE.north, -EDGE.x - 1.6, WN - 1.6, 2.2, false); hedgeRow(-EDGE.x - 1.6, WS + 1.6, -EDGE.x - 1.6, EDGE.south + 1.6, 2.2, false);
   hedgeRow(WX - 1.6, WN - 1.6, -EDGE.x - 1.6, WN - 1.6, 2.2, false); hedgeRow(WX - 1.6, WS + 1.6, -EDGE.x - 1.6, WS + 1.6, 2.2, false);
   hedgeRow(WX - 1.6, WN - 1.6, WX - 1.6, -1, 2.2, false); hedgeRow(WX - 1.6, 25, WX - 1.6, WS + 1.6, 2.2, false);
-  hedgeRow(EDGE.x + 1.6, EDGE.north, EDGE.x + 1.6, -3, 2.2, false); hedgeRow(EDGE.x + 1.6, 27, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
+  hedgeRow(EDGE.x + 1.6, EDGE.north, EDGE.x + 1.6, -3, 2.2, false); hedgeRow(EDGE.x + 1.6, PARK.z0 + 1, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
   // City Hall's plaza: paving on the end of Maple Street, hedges along its sides.
   slab(56, 12, 6, 28, SW, paver(6, 28));
-  for (const z of [-2.6, 26.6]) { hedgeRow(EDGE.x, z, 64, z, 1.6, false); block(60.75, z, 7.3, 0.8); }
+  for (const z of [-2.6]) { hedgeRow(EDGE.x, z, 64, z, 1.6, false); block(60.75, z, 7.3, 0.8); } // (south side open: the way to Freya's Funland)
   for (const z of [3.5, 20.5]) { lamp(54.5, z); }
   for (const [z, ry] of [[7.2, 0], [16.8, Math.PI]]) bench(54.2, z, ry);
   hedgeRow(-EDGE.x - 1.6, EDGE.south + 1.6, -SX - 1.6, EDGE.south + 1.6, 2.2, false); hedgeRow(SX + 1.6, EDGE.south + 1.6, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
@@ -1011,9 +1012,9 @@ function townEdge() {
       inst(world, midSphere, (i + row) % 3 ? D.leaf : D.leaf2, x, 2.4, z, 1.6, 1.4, 1.6, 0, null, { cast: true });
       if ((i * 7 + row) % 4 === 0) for (let k = 0; k < 4; k++) inst(world, lowSphere, D.red, x + Math.cos(k * 1.7) * 1.2, 2.3 + (k % 2) * 0.6, z + Math.sin(k * 1.7) * 1.2, 0.16, 0.16, 0.16);
     }
-    for (let i = 0; i < 26; i++) if (sx > 0 || 30 + i * 2.6 > WEST.z1 + 3) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 90, 0.12, 30 + i * 2.6, 60, 0.3, 1.3);
+    for (let i = 0; i < 26; i++) if (sx < 0 && 30 + i * 2.6 > WEST.z1 + 3) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 90, 0.12, 30 + i * 2.6, 60, 0.3, 1.3);
   }
-  for (const sx of [-1, 1]) for (let i = 0; i < 22; i++) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 82, 0.12, 100 + i * 2.6, 70, 0.3, 1.3); // fields beside the new block
+  for (const sx of [-1]) for (let i = 0; i < 22; i++) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 82, 0.12, 100 + i * 2.6, 70, 0.3, 1.3); // fields beside the new block
   // Red barn and silo to the west.
   const barn = new THREE.Group(); barn.position.set(-128, 0, -84); barn.rotation.y = Math.PI / 2; world.add(barn);
   cube(barn, 0, 4, 0, 14, 8, 10, mat('#b8483e'));
@@ -1199,6 +1200,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   landscaping();
   const southside = buildSouthside();
   const westside = buildWestside();
+  const funpark = buildFunpark();
   townEdge();
   groundCover();
   const sky = buildSky(scene);
@@ -1206,7 +1208,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
 
   let t = 0;
   return {
-    homes, cityHall: hall, southside, westside, chapel: church,
+    homes, cityHall: hall, southside, westside, funpark, chapel: church,
     flowerShopDoor: flowers.toWorld(0, 2.4),
     coffeeShopDoor: coffee.toWorld(0, 2.4),
     bookShopDoor: books.toWorld(0, 2.4),

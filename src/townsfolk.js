@@ -31,6 +31,13 @@ const N = {
   WS_FLOWERS: [-13.4, -15], WS_BOOKS: [-13.4, 54],
   // City Hall, at the east end of Maple Street
   CITY_PLAZA: [55.5, 12], CITY_STEPS: [59.6, 12], CITY_IN: [67.5, 12],
+  // The south end of the lane: Bolt & Gear Robotics, the library and the Birdie Bar
+  LW_74: [-10.6, 74], LW_92: [-10.6, 92.5], LW_102: [-10.6, 102], LW_112: [-10.6, 113.5],
+  LE_74: [10.6, 74], LE_96: [10.6, 96], LE_112: [10.6, 113.5],
+  RW_LOOK: [-12.6, 92.5], RW_DOOR: [-12.4, 102], RW_IN: [-17.5, 99.5],
+  LIB_DOOR: [12.2, 96], LIB_IN: [17.5, 93.5],
+  SP_W: [-10, 119], SP_E: [10, 119], SP_C: [0, 122], PUTT: [-12, 118.6], PATIO: [13, 119.6],
+  BB_DOOR: [0, 128.4], BB_IN: [0, 134],
 };
 const E = [
   'LW_N LW_20 LW_15 LW_9 LW_C LW_S LW_35 LW_47 LW_54 LW_62', 'LE_N LE_20 LE_15 LE_9 LE_C LE_S LE_33 LE_45 LE_58',
@@ -42,6 +49,8 @@ const E = [
   'LE_45 P_GATE P_IN P_BENCH', 'P_GATE P_W P_FOUNT', 'P_W P_S', 'MS_E32 P_MGATE P_S P_GZ1 P_GZ_IN GAZEBO',
   'LW_15 WS_FLOWERS', 'LW_54 WS_BOOKS',
   'MN_E52 CITY_PLAZA', 'MS_E45 CITY_PLAZA', 'CITY_PLAZA CITY_STEPS CITY_IN',
+  'LW_62 LW_74 LW_92 LW_102 LW_112 SP_W SP_C', 'LE_58 LE_74 LE_96 LE_112 SP_E SP_C',
+  'LW_92 RW_LOOK', 'LW_102 RW_DOOR RW_IN', 'LE_96 LIB_DOOR LIB_IN', 'SP_W PUTT', 'SP_E PATIO', 'SP_C BB_DOOR BB_IN',
 ];
 
 // Places to visit: which way to face while there, and how long to linger (seconds).
@@ -54,8 +63,11 @@ export const POIS = {
   P_FOUNT: { face: EAST, wait: [5, 9] }, P_BENCH: { face: EAST, wait: [6, 10] }, P_S: { face: SOUTH, wait: [3, 6] }, GAZEBO: { face: SOUTH, wait: [6, 10] },
   WS_FLOWERS: { face: WEST, wait: [3, 6] }, WS_BOOKS: { face: WEST, wait: [4, 7] },
   SI_BARRELS: { face: WEST, wait: [4, 7] }, SI_LOLLI: { face: EAST, wait: [4, 7] },
+  RW_LOOK: { face: WEST, wait: [4, 7] }, RW_IN: { face: WEST, wait: [6, 10] }, LIB_IN: { face: EAST, wait: [6, 11] },
+  PUTT: { face: SOUTH, wait: [4, 8] }, PATIO: { face: SOUTH, wait: [5, 9] }, BB_IN: { face: SOUTH, wait: [6, 11] },
 };
-const OUTDOOR = ['F_C', 'CH', 'TH', 'SS_LOOK', 'P_FOUNT', 'P_BENCH', 'P_S', 'GAZEBO', 'CITY_STEPS', 'CITY_IN']; // the boarded-up shops get no visitors
+const OUTDOOR = ['F_C', 'CH', 'TH', 'SS_LOOK', 'P_FOUNT', 'P_BENCH', 'P_S', 'GAZEBO', 'CITY_STEPS', 'CITY_IN',
+  'RW_LOOK', 'RW_IN', 'LIB_IN', 'PUTT', 'PATIO', 'BB_IN']; // the boarded-up shops get no visitors
 
 export function buildTown(homes) {
   const pos = Object.fromEntries(Object.entries(N).map(([k, [x, z]]) => [k, { x, z }]));

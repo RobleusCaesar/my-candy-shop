@@ -11,6 +11,7 @@ import { upgradeGeometry, polishMaterials, stuccoMap, candyShopGlow } from './ca
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { decorateTown, board } from './decor.js';
 import { setPart } from './shops.js';
+import { makeRobot, ROBOT_COLORS } from './southside.js';
 import { makeCharacter, setLook, animateWalk, turnToward, chocolateBar, randomLook, DEFAULT_LOOK, COSTUMES } from './character.js';
 import { createMenus } from './menu.js';
 import { setupMusic } from './music.js';
@@ -110,7 +111,7 @@ cube(world, 0, 0.11, -32.07, 17, 0.22, 0.14, M.curb, false);
 
 // Distant hills soften the horizon on every side.
 for (let i = 0; i < 18; i++) {
-  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19);
+  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19) + (Math.sin(a) > 0.2 ? 75 : 0); // pushed back to the south, past the new block
   const h = 9 + (i * 7 % 8);
   const hill = ball(world, Math.cos(a) * r, h * 0.3, -20 + Math.sin(a) * r, 38, h, 26, i % 2 ? M.leaf : M.lawn);
   hill.castShadow = false;
@@ -2452,6 +2453,9 @@ for (const e of exits) e.arrow.position.y = groundAt(e.inside.x, e.inside.z, e.g
 const afterHours = [
   { site: spice, lock: spice.solidAt(0, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: spice.toWorld(0, 1.8), msg: 'Sugar & Spice is closed for the night. Come back when it opens at 6 AM!' },
   { site: decor.cityHall.site, lock: decor.cityHall.site.solidAt(0, -0.35, 4.8, 0.5, -1, 12), door: decor.cityHall.door, msg: 'City Hall is closed for the night. Come back when it opens at 6 AM!' },
+  { site: decor.southside.robots.site, lock: decor.southside.robots.site.solidAt(-6, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: decor.southside.robots.door, msg: 'Bolt & Gear Robotics is closed for the night. Come back at 6 AM!' },
+  { site: decor.southside.library.site, lock: decor.southside.library.site.solidAt(0, -0.35, 5.0, 0.5, -1, 9), door: decor.southside.library.door, msg: 'The library is closed for the night. Come back at 6 AM!' },
+  { site: decor.southside.birdie.site, lock: decor.southside.birdie.site.solidAt(0, -0.35, SCALE.doorWidth + 0.8, 0.5, -1, 9), door: decor.southside.birdie.door, msg: 'The Birdie Bar is closed for the night. Come back at 6 AM!' },
 ];
 for (const a of afterHours) {
   a.lock.off = true;
@@ -2814,6 +2818,215 @@ const hallWorkers = decor.cityHall.workers.map(spot => {
   return { ...c, spot, t: Math.random() * 10 };
 });
 const HALL = { x: 77, z: 12 };
+// ---------------------------------------------------------------------------
+// The south end of Sugarbell Lane (southside.js): Bolt & Gear Robotics, the library with its
+// Teen Zone, and the Birdie Bar. People work and play there by day. You can build a robot,
+// borrow a book, play video games, swing at the golf simulator, and grab pizza or a drink.
+// ---------------------------------------------------------------------------
+const SS = { robots: decor.southside.robots, lib: decor.southside.library, birdie: decor.southside.birdie };
+const nearSouth = () => player.position.z > 55;
+const clubMat = mat('#d7dde2', 0.3, { metalness: 0.7 });
+function golfClub() {
+  const g = new THREE.Group(); g.position.set(0.02, -0.74, 0.12); g.userData.keep = true;
+  mesh(cylGeo, clubMat, g, 0, -0.55, 0.05, 0.05, 1.2, 0.05, false);
+  cube(g, 0, -1.15, 0.14, 0.12, 0.1, 0.3, mat('#2b2f36', 0.4), false);
+  return g;
+}
+function controller() {
+  const g = new THREE.Group(); g.position.set(-0.1, -0.74, 0.22); g.userData.keep = true;
+  cube(g, 0, 0, 0, 0.36, 0.08, 0.18, mat('#2b2f36', 0.4), false);
+  for (const sx of [-1, 1]) ball(g, sx * 0.1, 0.05, 0, 0.03, 0.03, 0.03, mat(sx < 0 ? '#e8455a' : '#5b9bd5', 0.4));
+  return g;
+}
+// A golf swing, k from 0 to 1: back, down through the ball, follow through.
+function swingPose(ch, k, yaw) {
+  let a, tw;
+  if (k < 0.45) { const e = k / 0.45; a = -2.3 * e; tw = -0.7 * e; }
+  else if (k < 0.6) { const e = (k - 0.45) / 0.15; a = -2.3 + 3.2 * e; tw = -0.7 + 1.4 * e; }
+  else { const e = (k - 0.6) / 0.4; a = 0.9 * (1 - e); tw = 0.7 * (1 - e); }
+  ch.limbs[2].rotation.x = ch.limbs[3].rotation.x = a; ch.model.rotation.y = yaw + tw;
+}
+const GOLF = [['HOLE IN ONE!', '#ffd166', 0.07], ['BIRDIE!', '#7cf0a0', 0.25], ['PAR', '#ffffff', 0.4], ['BOGEY', '#ffb38a', 1]];
+function golfShot(bay) {
+  const r = Math.random(), [text, color] = GOLF.find(g => r < g[2]);
+  bay.scr.data.shot = { at: bay.scr.t, dx: Math.random() * 2 - 1, dy: Math.random() * 2 - 1, text, color };
+  bay.ball.visible = false; bay.ballBack = 3.5;
+  return text;
+}
+// The people who work and hang out down here.
+const southFolk = [SS.robots, SS.lib, SS.birdie].flatMap(b => b.workers).map((spot, i) => {
+  const look = { ...randomLook(), costume: 'none' };
+  if (spot.where === 'robot') Object.assign(look, { apron: 'apron', apronColor: '#f2994a', accessory: i % 2 ? 'glasses' : 'headphones' });
+  if (spot.where === 'library' && spot.pose === 'stand') Object.assign(look, { accessory: 'glasses', topStyle: 'sweater', apron: 'none' });
+  if (spot.where === 'teen') Object.assign(look, { accessory: i % 2 ? 'headphones' : 'none', topStyle: i % 2 ? 'hoodie' : 'varsity', apron: 'none' });
+  if (spot.where === 'birdie' && spot.pose === 'stand') Object.assign(look, i % 2 ? { accessory: 'chefHat', apron: 'apron', apronColor: '#ffffff' } : { apron: 'apron', apronColor: '#2f7a4a', accessory: 'none' });
+  if (spot.pose === 'swing') Object.assign(look, { topStyle: 'polo', accessory: 'horseCap', apron: 'none' });
+  const c = makeCharacter(look);
+  c.root.position.set(spot.x, spot.y, spot.z); c.model.rotation.y = spot.yaw; c.root.visible = false; world.add(c.root);
+  if (spot.pose === 'swing') c.limbs[3].add(golfClub());
+  if (spot.pose === 'game') c.limbs[3].add(controller());
+  return { ...c, spot, t: Math.random() * 10, next: 2 + Math.random() * 6, sw: -1 };
+});
+function updateSouthFolk(dt) {
+  const open = DN.isOpen(state.clock), near = nearSouth(), libDown = currentRoom?.name === 'Sugarbell Library';
+  for (const w of southFolk) {
+    w.root.visible = open && near && !(libDown && w.spot.upstairs);
+    if (!w.root.visible) continue;
+    w.t += dt;
+    const p = w.spot.pose, L = w.limbs, yaw = w.spot.yaw;
+    if (p === 'sit' || p === 'read' || p === 'game') { L[0].rotation.x = L[1].rotation.x = -1.45; }
+    if (p === 'sit') { // chatting, and now and then a sip
+      L[2].rotation.x = -0.3 + Math.sin(w.t * 0.8) * 0.15; L[3].rotation.x = -0.4 - Math.max(0, Math.sin(w.t * 0.5)) * 1.3;
+      w.model.rotation.y = yaw + Math.sin(w.t * 0.4) * 0.3;
+    } else if (p === 'read') { L[2].rotation.x = L[3].rotation.x = -1.1; w.model.rotation.y = yaw; }
+    else if (p === 'game') { L[2].rotation.x = L[3].rotation.x = -1.05 + Math.sin(w.t * 9) * 0.06; w.model.rotation.y = yaw + Math.sin(w.t * 1.3) * 0.1; }
+    else if (p === 'work') { L[2].rotation.x = -1.1 + Math.sin(w.t * 5) * 0.25; L[3].rotation.x = -1.2 - Math.abs(Math.sin(w.t * 5)) * 0.5; w.model.rotation.y = yaw; }
+    else if (p === 'swing') {
+      if (w.sw < 0 && (w.next -= dt) <= 0) w.sw = 0;
+      if (w.sw >= 0) {
+        const before = w.sw / 1.1; w.sw += dt; const k = Math.min(1, w.sw / 1.1);
+        swingPose(w, k, yaw);
+        if (before < 0.55 && k >= 0.55) golfShot(SS.birdie.bays[w.spot.bay]);
+        if (k >= 1) { w.sw = -1; w.next = 6 + Math.random() * 6; }
+      } else { L[2].rotation.x = L[3].rotation.x = 0.15; w.model.rotation.y = yaw + Math.sin(w.t * 0.6) * 0.1; }
+    } else { w.model.rotation.y = yaw + Math.sin(w.t * 0.45) * 0.4; animateWalk(w, false, dt); }
+  }
+}
+
+// Things to carry: a slice of pizza or a frosty mug, held for a while.
+let heroCarry = null;
+function carry(obj, seconds = 30) {
+  if (heroCarry) heroCarry.obj.parent?.remove(heroCarry.obj);
+  obj.position.set(0.02, -0.78, 0.2); hero.limbs[3].add(obj); heroCarry = { obj, left: seconds };
+}
+function pizzaSlice() {
+  const g = new THREE.Group();
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.2, 0.45); sh.quadraticCurveTo(0, 0.52, 0.2, 0.45); sh.lineTo(0, 0);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false });
+  const m1 = new THREE.Mesh(geo, mat('#ffd36b', 0.7)); m1.rotation.x = -Math.PI / 2 + 0.3; g.add(m1);
+  for (let k = 0; k < 3; k++) ball(g, (k - 1) * 0.07, 0.06 + k * 0.03, -0.18 - k * 0.07, 0.04, 0.012, 0.04, mat('#b8352a', 0.5));
+  return g;
+}
+function frostyMug() {
+  const g = new THREE.Group();
+  mesh(cylGeo, mat('#e8a73a', 0.2, { transparent: true, opacity: 0.85 }), g, 0, 0.18, 0, 0.26, 0.34, 0.26);
+  mesh(cylGeo, mat('#ffffff', 0.9), g, 0, 0.37, 0, 0.27, 0.06, 0.27);
+  mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 14), mat('#e8f6ff', 0.2, { transparent: true, opacity: 0.7 }), g, 0.16, 0.2, 0).rotation.y = Math.PI / 2;
+  return g;
+}
+
+// Build-a-Bot: your robot comes together piece by piece, waves, and joins the Hall of Fame.
+let building = null;
+interactables.push({
+  ...SS.robots.buildAt, r: 2.6,
+  prompt() {
+    if (building) return { ok: false, text: `Building your robot… ${Math.round(Math.min(1, building.t / 4.6) * 100)}%` };
+    return { ok: true, text: 'Build a robot! 🤖' };
+  },
+  use() {
+    if (building) return;
+    const color = ROBOT_COLORS[(state.robotsBuilt || 0) % ROBOT_COLORS.length], r = makeRobot(color, 0.75); // a new colour each time
+    r.pieces.forEach(p => { p.visible = false; });
+    SS.robots.buildSlot.add(r.g); building = { t: 0, color, robot: r };
+    SOUNDS.machineStart(); toast('Click, clank, whirr… your robot is coming together!');
+  },
+});
+let hallShown = '';
+function updateBuildABot(dt) {
+  const sig = (state.robots ?? []).join();
+  if (sig !== hallShown) {
+    hallShown = sig;
+    SS.robots.hallSlots.forEach((slot, i) => { slot.clear(); const c = state.robots?.[i]; if (c) { const r = makeRobot(c, 0.6); r.arms[1].rotation.z = 0.6; slot.add(r.g); } });
+  }
+  const b = building; if (!b) return;
+  b.t += dt;
+  b.robot.pieces.forEach((p, i) => {
+    const at = i * 0.85; p.visible = b.t > at;
+    const k = THREE.MathUtils.clamp((b.t - at) / 0.3, 0, 1); p.scale.setScalar(k < 1 ? 0.4 + k * 0.75 : 1);
+  });
+  if (b.t > 4.6 && !b.done) {
+    b.done = true; state.robots = [...(state.robots ?? []), b.color].slice(-8); state.robotsBuilt = (state.robotsBuilt || 0) + 1; changed();
+    SOUNDS.machineDone(); toast(`Beep boop! You built robot #${state.robotsBuilt}! It's on the Robot Hall of Fame shelf.`, 'good');
+  }
+  if (b.done) { b.robot.arms[1].rotation.z = 2.4 + Math.sin(b.t * 8) * 0.4; b.robot.g.rotation.y = Math.sin(b.t * 3) * 0.4; b.robot.g.position.y = Math.abs(Math.sin(b.t * 6)) * 0.08; }
+  if (b.t > 7.2) { SS.robots.buildSlot.remove(b.robot.g); building = null; }
+}
+
+// The library: borrow a book; upstairs, sit on a beanbag and play.
+const BOOK_TITLES = ['The Gumdrop Galaxy', 'Twelve Cupcakes and a Dragon', 'The Secret of Sugarbell Creek', "Robots Don't Eat Candy (Or Do They?)",
+  'How to Train Your Marshmallow', 'The Lollipop Detective', 'Pirates of the Chocolate Sea', 'My Best Friend Is a Bunny', 'The Great Bake-Off Mystery', 'Moonlight at the Gazebo',
+  'The Girl Who Ran the Candy Shop', 'A Rocket Made of Marshmallows'];
+interactables.push({
+  ...SS.lib.checkoutAt, r: 2.4, y: 0.3,
+  prompt: () => ({ ok: true, text: 'Check out a book 📚' }),
+  use() {
+    const title = BOOK_TITLES[Math.floor(Math.random() * BOOK_TITLES.length)];
+    state.booksRead = (state.booksRead || 0) + 1; changed(); SOUNDS.pickup();
+    notice(`📚 You checked out “${title}”! That's ${state.booksRead} book${state.booksRead === 1 ? '' : 's'} borrowed from the library.`);
+  },
+});
+for (const b of SS.lib.beanbags.map(b => ({ ...b, rot: b.yaw, game: true }))) interactables.push({
+  x: b.x, z: b.z, r: 1.8, y: SS.lib.FL2,
+  prompt() { return seated === b ? { ok: true, text: 'Stop playing' } : { ok: true, text: 'Play video games 🎮' }; },
+  use() {
+    if (seated === b) return standFromBench();
+    if (seated || watching || resting || peering) return;
+    sitOnBench(b); hero.limbs[2].rotation.x = hero.limbs[3].rotation.x = -1.05;
+    if (!heroPad) { heroPad = controller(); } hero.limbs[3].add(heroPad);
+    toast("You're playing Sugar Rush Racer! Walk to get up whenever you like.", 'good');
+  },
+});
+let heroPad = null;
+
+// The Birdie Bar: take a swing in bay 1, buy a drink or a slice of pizza.
+let heroSwing = null, heroClub = null;
+const bay1 = SS.birdie.bays[0];
+interactables.push({
+  x: bay1.x, z: bay1.z, r: 2.4,
+  prompt: () => heroSwing ? { ok: false, text: 'Fore!' } : { ok: true, text: 'Take a swing! ⛳' },
+  use() {
+    if (heroSwing || seated) return;
+    player.position.set(bay1.standAt.x, groundAt(bay1.standAt.x, bay1.standAt.z), bay1.standAt.z);
+    heroClub ??= golfClub(); hero.limbs[3].add(heroClub);
+    heroSwing = { t: 0, yaw: bay1.yaw + Math.PI, hit: false };
+  },
+});
+const shop = (at, price, label, make, msg) => interactables.push({
+  ...at, r: 2.4,
+  prompt: () => state.coins >= price ? { ok: true, text: `${label} — $${price}` } : { ok: false, text: `${label} — $${price} (you have $${state.coins})` },
+  use() {
+    if (state.coins < price) return fail(`You need $${price}`);
+    state.coins -= price; changed(); floatCoins(-price); SOUNDS.pickup(); carry(make()); toast(msg, 'good');
+  },
+});
+shop(SS.birdie.barAt, 2, 'Order a frosty mug', frostyMug, 'Cheers! A frosty mug, fresh from the tap. 🍺');
+shop(SS.birdie.pizzaAt, 3, 'Buy a slice of pizza', pizzaSlice, 'Mmm, a hot slice of pizza! 🍕');
+
+let southTime = 0;
+function updateSouthside(dt) {
+  southTime += dt;
+  const near = nearSouth();
+  decor.southside.update(dt, southTime, near);
+  if (!near && !heroSwing) return;
+  updateSouthFolk(dt);
+  updateBuildABot(dt);
+  SS.lib.racer.data.player = !!seated?.game;
+  if (heroPad && !seated?.game && heroPad.parent) heroPad.parent.remove(heroPad);
+  for (const bay of SS.birdie.bays) if (bay.ballBack > 0 && (bay.ballBack -= dt) <= 0) bay.ball.visible = true;
+  if (heroSwing) {
+    const before = heroSwing.t / 1.1; heroSwing.t += dt; const k = Math.min(1, heroSwing.t / 1.1);
+    swingPose(hero, k, heroSwing.yaw);
+    if (before < 0.55 && k >= 0.55) {
+      const text = golfShot(bay1); SOUNDS.place();
+      const good = text === 'BIRDIE!' || text === 'HOLE IN ONE!';
+      if (good) { state.birdies = (state.birdies || 0) + 1; changed(); }
+      setTimeout(() => toast(text === 'HOLE IN ONE!' ? '⛳ HOLE IN ONE! The whole bar cheers!' : text === 'BIRDIE!' ? `🐦 Birdie! That's ${state.birdies} so far.` : text === 'PAR' ? 'Par — a solid shot!' : 'Bogey… try another swing!', good ? 'good' : undefined), 2400);
+    }
+    if (k >= 1) { heroSwing = null; heroClub?.parent?.remove(heroClub); for (const l of hero.limbs) l.rotation.x = 0; }
+  }
+  if (heroCarry && (heroCarry.left -= dt) <= 0) { heroCarry.obj.parent?.remove(heroCarry.obj); heroCarry = null; }
+}
+
 function updateHallWorkers(dt) {
   const open = DN.isOpen(state.clock), near = Math.hypot(player.position.x - HALL.x, player.position.z - HALL.z) < 75;
   const downstairsInside = currentRoom?.name === 'City Hall';
@@ -3082,6 +3295,7 @@ function walkHero(dx, dz) {
 function moveHero(dt) {
   if (pickerOpen || watching || resting || peering || seated || rideState.hero) heroVel.x = heroVel.z = 0;
   if (rideState.hero) { if (['up', 'down', 'left', 'right'].some(heldDir)) dismountHero(); return; }
+  if (heroSwing) { heroVel.x = heroVel.z = 0; return; } // mid golf swing
   if (seated) { if (['up', 'down', 'left', 'right'].some(heldDir)) standFromBench(); return; }
   if (peering) { animateWalk(hero, false, dt); if (['up', 'down', 'left', 'right'].some(heldDir)) stopPeering(); return; }
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
@@ -3223,6 +3437,7 @@ function frame(dt) {
   updateLamps();
   updateFlowers(dt);
   updateRide(dt);
+  updateSouthside(gdt);
   updateInteraction();
   if (hudDirty) { renderHud(state); hudDirty = false; }
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }

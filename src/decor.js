@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mapleManor, cityHall, boardedUp, lockDoor } from './buildings.js';
+import { buildSouthside, SOUTH } from './southside.js';
 import { shopInterior } from './shops.js';
 import { dressCandyShop, HI } from './candyshop.js';
 import { doormat } from './kit.js';
@@ -835,18 +836,20 @@ function railFence(x0, z0, x1, z1) {
   }
 }
 function townEdge() {
-  // Roads run on past the barricades and out of town.
-  cube(world, 0, -0.02, 91, 17, 0.1, 40, M.road, false);
+  // The west road runs on past its barricade and out of town. (Sugarbell Lane now carries on
+  // south into the new block: the robot workshop, the library and the Birdie Bar.)
   cube(world, -101, -0.019, 12, 52, 0.1, 15, M.road, false);
-  for (let z = 74; z < 112; z += 6) cube(world, 0, 0.035, z, 0.2, 0.012, 2.6, M.line, false);
   for (let x = 78; x < 128; x += 6) cube(world, -x, 0.035, 12, 2.6, 0.012, 0.2, M.line, false);
-  // Festival road closures on all three ways out.
   roadClosure(-EDGE.x + 1.5, 12, 'z', 24, 1);
-  roadClosure(0, EDGE.south - 1.5, 'x', 26, -1);
   // Orchard split-rail fences and hedgerows close off the sides and south.
   railFence(-EDGE.x, EDGE.north, -EDGE.x, -0.5); railFence(-EDGE.x, 24.5, -EDGE.x, EDGE.south);
   railFence(EDGE.x, EDGE.north, EDGE.x, -2.5); railFence(EDGE.x, 26.5, EDGE.x, EDGE.south);
-  railFence(-EDGE.x, EDGE.south, -13.5, EDGE.south); railFence(13.5, EDGE.south, EDGE.x, EDGE.south);
+  // South: the old edge either side of the new block, then fences round the block itself.
+  const SX = SOUTH.half, SZ = SOUTH.edge;
+  railFence(-EDGE.x, EDGE.south, -SX, EDGE.south); railFence(SX, EDGE.south, EDGE.x, EDGE.south);
+  railFence(-SX, EDGE.south, -SX, SZ); railFence(SX, EDGE.south, SX, SZ); railFence(-SX, SZ, SX, SZ);
+  hedgeRow(-SX - 1.6, EDGE.south + 1.6, -SX - 1.6, SZ + 1.6, 2.2, false); hedgeRow(SX + 1.6, EDGE.south + 1.6, SX + 1.6, SZ + 1.6, 2.2, false);
+  hedgeRow(-SX - 1.6, SZ + 1.6, SX + 1.6, SZ + 1.6, 2.2, false);
   hedgeRow(-EDGE.x - 1.6, EDGE.north, -EDGE.x - 1.6, -1, 2.2, false); hedgeRow(-EDGE.x - 1.6, 25, -EDGE.x - 1.6, EDGE.south + 1.6, 2.2, false);
   hedgeRow(EDGE.x + 1.6, EDGE.north, EDGE.x + 1.6, -3, 2.2, false); hedgeRow(EDGE.x + 1.6, 27, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
   // City Hall's plaza: paving on the end of Maple Street, hedges along its sides.
@@ -854,8 +857,8 @@ function townEdge() {
   for (const z of [-2.6, 26.6]) { hedgeRow(EDGE.x, z, 64, z, 1.6, false); block(60.75, z, 7.3, 0.8); }
   for (const z of [3.5, 20.5]) { lamp(54.5, z); }
   for (const [z, ry] of [[7.2, 0], [16.8, Math.PI]]) bench(54.2, z, ry);
-  hedgeRow(-EDGE.x - 1.6, EDGE.south + 1.6, -14, EDGE.south + 1.6, 2.2, false); hedgeRow(14, EDGE.south + 1.6, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
-  for (const [x, z, ry] of [[-EDGE.x + 0.3, -50, Math.PI / 2], [EDGE.x - 0.3, -50, -Math.PI / 2], [-EDGE.x + 0.3, 46, Math.PI / 2], [EDGE.x - 0.3, 46, -Math.PI / 2], [-30, EDGE.south - 0.3, Math.PI], [30, EDGE.south - 0.3, Math.PI]]) {
+  hedgeRow(-EDGE.x - 1.6, EDGE.south + 1.6, -SX - 1.6, EDGE.south + 1.6, 2.2, false); hedgeRow(SX + 1.6, EDGE.south + 1.6, EDGE.x + 1.6, EDGE.south + 1.6, 2.2, false);
+  for (const [x, z, ry] of [[-EDGE.x + 0.3, -50, Math.PI / 2], [EDGE.x - 0.3, -50, -Math.PI / 2], [-EDGE.x + 0.3, 46, Math.PI / 2], [EDGE.x - 0.3, 46, -Math.PI / 2], [-48, EDGE.south - 0.3, Math.PI], [48, EDGE.south - 0.3, Math.PI], [-20, SZ - 0.3, Math.PI], [20, SZ - 0.3, Math.PI]]) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; world.add(g);
     mesh(cylGeo, D.darkWood, g, 0, 1.1, -0.15, 0.14, 2.2, 0.14);
     board(g, [{ text: 'SUGARBELL ORCHARDS', size: 0.55 }, { text: 'Private · please keep out', size: 0.45 }], 0, 1.9, 0, 2.0, 0.8, '#f6e9cf', '#5a3a2a', { frame: '#6e4c3a' });
@@ -869,8 +872,9 @@ function townEdge() {
   mesh(cylGeo, D.darkWood, world, 4, 1.0, EDGE.north + 0.2, 0.14, 2.0, 0.14);
   // Colliders: the edges are solid even where a sign or gap suggests otherwise.
   block(-EDGE.x, -17.5, 0.8, 176); block(EDGE.x, -54, 0.8, 103); block(EDGE.x, 48.5, 0.8, 44);
-  block(0, EDGE.south, 116, 0.8); block(0, EDGE.north, 116, 0.8);
-  block(-EDGE.x + 1.5, 12, 1.2, 24); block(0, EDGE.south - 1.5, 26, 1.2);
+  block(-(EDGE.x + SX) / 2, EDGE.south, EDGE.x - SX, 0.8); block((EDGE.x + SX) / 2, EDGE.south, EDGE.x - SX, 0.8); block(0, EDGE.north, 116, 0.8);
+  block(-SX, (EDGE.south + SZ) / 2, 0.8, SZ - EDGE.south); block(SX, (EDGE.south + SZ) / 2, 0.8, SZ - EDGE.south); block(0, SZ, SX * 2, 0.8);
+  block(-EDGE.x + 1.5, 12, 1.2, 24);
 
   // Beyond the edge: wooded hill over the creek, orchards and fields, a farm, the water tower.
   for (let i = 0; i < 70; i++) { const x = -125 + rand() * 250, z = -118 - rand() * 35; pine(x, z, 1.1 + rand() * 0.8, false); }
@@ -884,7 +888,7 @@ function townEdge() {
     }
     for (let i = 0; i < 26; i++) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 90, 0.12, 30 + i * 2.6, 60, 0.3, 1.3);
   }
-  for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 45, 0.12, 78 + i * 2.6, 70, 0.3, 1.3);
+  for (const sx of [-1, 1]) for (let i = 0; i < 22; i++) inst(world, boxGeo, i % 2 ? D.crop : D.crop2, sx * 82, 0.12, 100 + i * 2.6, 70, 0.3, 1.3); // fields beside the new block
   // Red barn and silo to the west.
   const barn = new THREE.Group(); barn.position.set(-88, 0, -40); barn.rotation.y = Math.PI / 2; world.add(barn);
   cube(barn, 0, 4, 0, 14, 8, 10, mat('#b8483e'));
@@ -1068,6 +1072,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
   pocketGarden();
 
   landscaping();
+  const southside = buildSouthside();
   townEdge();
   groundCover();
   const sky = buildSky(scene);
@@ -1075,7 +1080,7 @@ export function decorateTown({ scene, candy, spice, C, S, prices }) {
 
   let t = 0;
   return {
-    homes, cityHall: hall,
+    homes, cityHall: hall, southside,
     flowerShopDoor: flowers.toWorld(0, 2.4),
     coffeeShopDoor: coffee.toWorld(0, 2.4),
     bookShopDoor: books.toWorld(0, 2.4),

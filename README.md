@@ -78,6 +78,14 @@ To the right of the candy shop door is a spot for a coin-op kiddie ride, like th
 
 Every minute or so a townsperson walks over, climbs on, rocks back and forth for a few seconds, pays and heads home. You can ride for free: press **E** to climb on and **E** or any walking key to hop off.
 
+## The south end of Sugarbell Lane
+
+The lane carries on south past where the festival barricade used to be, to a new block with a plaza at the end. Everything here is open from 6 AM to 8 PM.
+
+- **Bolt & Gear Robotics** (west side): a robot workshop with a spinning gear sign, a conveyor of robot parts, a welding arm with sparks, workers at their benches and a robot doing laps of the test track. At the **Build-a-Bot** station, press E and watch your own robot come together piece by piece; it joins the **Robot Hall of Fame** shelf (your last 8 robots, each a new colour).
+- **Sugarbell Public Library** (east side): columns out front, shelves, reading tables and a kids' corner downstairs; press E at the desk to **check out a book**. Upstairs is the **Teen Zone**: neon lights, a giant screen playing *Sugar Rush Racer*, arcade cabinets and beanbags. Sit on a free beanbag to **play video games** with the teens.
+- **The Birdie Bar** (end of the lane): three golf simulator bays, a bar with taps and a pizza oven, and friends hanging out at the tables. **Take a swing** in bay 1 and watch the ball fly on screen: hole in one, birdie, par or bogey. Buy a **slice of pizza** ($3) or a **frosty mug** ($2) and carry it around. Out front there's a putting green and patio tables.
+
 ## Around town
 
 - **Penny**, your shop employee, walks in from her house each morning, minds the register while customers pay (she waves), and goes home at closing.
@@ -103,7 +111,7 @@ Every minute or so a townsperson walks over, climbs on, rocks back and forth for
 ### Why you can't leave town
 
 Sugarbell is hosting its **Candy Festival** this week.
-- Every road out is barricaded: "Road closed — streets closed to traffic all week, please enjoy the town on foot!"
+- The road west is barricaded: "Road closed — streets closed to traffic all week, please enjoy the town on foot!"
 - Behind the candy shop, a rail fence guards **Sugarbell Creek**.
 - The orchards' split-rail fences and hedgerows close off the other sides.
 - Beyond them you can see orchards, fields, a red barn, the town water tower, wooded hills and distant mountains.

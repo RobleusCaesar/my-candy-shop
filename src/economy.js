@@ -183,6 +183,8 @@ export function newState(profile = null) {
     gumball: [0, 0],      // gumballs left in each machine by the door
     ride: null,           // the kiddie ride out front: null until you pick 'duck', 'horse' or 'lion'
     rides: 0,             // paid rides so far
+    robots: [],           // colours of the robots you built at Bolt & Gear (the last 8 stand on the shelf)
+    robotsBuilt: 0, booksRead: 0, birdies: 0,
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
     lolly: { state: 'idle', t: 0, color: null },
@@ -687,6 +689,8 @@ export function load(i = slot) {
       machine: { ...base.machine, ...data.machine },
       gummy: { ...base.gummy, ...data.gummy, colors: data.gummy ? validColors(data.gummy.colors) : [] },
       day: Number.isFinite(data.day) && data.day > 0 ? Math.floor(data.day) : 1,
+      robots: Array.isArray(data.robots) ? data.robots.filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(-8) : [],
+      robotsBuilt: Math.max(0, Math.floor(Number(data.robotsBuilt) || 0)), booksRead: Math.max(0, Math.floor(Number(data.booksRead) || 0)), birdies: Math.max(0, Math.floor(Number(data.birdies) || 0)),
       ride: RIDES[data.ride] ? data.ride : null, rides: Math.max(0, Math.floor(Number(data.rides) || 0)),
       clock: Number.isFinite(data.clock) && data.clock >= 0 ? data.clock : 0,
       profile: data.profile && typeof data.profile.name === 'string' ? { name: data.profile.name.slice(0, 16), look: data.profile.look && typeof data.profile.look === 'object' ? data.profile.look : {} } : null,

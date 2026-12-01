@@ -21,7 +21,7 @@ export const SOUTH = { laneEnd: 116, plazaEnd: 130, edge: 160, half: 40 };
 // ---------------------------------------------------------------------------
 // Little animated screens (games, golf simulator). Redrawn ~15 times a second when nearby.
 // ---------------------------------------------------------------------------
-class Screen {
+export class Screen {
   constructor(w, h, draw) {
     this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h;
     this.ctx = this.c.getContext('2d'); this.draw = draw; this.t = 0; this.acc = 1;
@@ -36,7 +36,7 @@ class Screen {
     this.acc = 0; this.draw(this.ctx, this.t, this.data, this.c.width, this.c.height); this.tex.needsUpdate = true;
   }
 }
-const screenPlane = (parent, scr, x, y, z, w, h, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), scr.mat); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
+export const screenPlane = (parent, scr, x, y, z, w, h, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), scr.mat); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
 const round = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
 
 // "Sugar Rush Racer": a candy car hopping gumdrops along a sprinkle road.
@@ -105,7 +105,7 @@ function drawGolf(ctx, t, d, W_, H) {
 // ---------------------------------------------------------------------------
 const RB = { metal: mat('#d7dee5', 0.3, { metalness: 0.6 }), dark: mat('#3a4250', 0.5), screen: mat('#1d2633', 0.3) };
 const glowMats = {};
-const glow = c => (glowMats[c] ??= new THREE.MeshBasicMaterial({ color: c }));
+export const glow = c => (glowMats[c] ??= new THREE.MeshBasicMaterial({ color: c }));
 const bodyMats = {};
 export const ROBOT_COLORS = ['#5b9bd5', '#e0577f', '#7cc4a4', '#ffd166', '#9b6bd1', '#f26a2e'];
 export function makeRobot(color = '#5b9bd5', s = 1) {
@@ -142,12 +142,12 @@ export function makeRobot(color = '#5b9bd5', s = 1) {
 // Shared building bits
 // ---------------------------------------------------------------------------
 // An inside lining just in from the walls so the room has its own colour.
-function lining(s, w, d, h, material, fl = 0.3) {
+export function lining(s, w, d, h, material, fl = 0.3) {
   for (const sx of [-1, 1]) cube(s.g, sx * (w / 2 - 0.3), fl + h / 2, -d / 2, 0.04, h, d - 0.7, material, false);
   cube(s.g, 0, fl + h / 2, -d + 0.3, w - 0.7, h, 0.04, material, false);
 }
 // A plain stool or chair with its seat at hip height, so seated townsfolk look right.
-function stool(par, x, z, fl, color, back = false, ry = 0) {
+export function stool(par, x, z, fl, color, back = false, ry = 0) {
   const g = new THREE.Group(); g.position.set(x, fl, z); g.rotation.y = ry; par.add(g);
   mesh(cylGeo, mat(color, 0.5), g, 0, 0.82, 0, 0.62, 0.1, 0.62);
   mesh(cylGeo, RB.metal, g, 0, 0.4, 0, 0.08, 0.8, 0.08);

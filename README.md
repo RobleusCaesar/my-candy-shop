@@ -92,6 +92,26 @@ At the south end of the lane, west of the Birdie Bar and facing the plaza. Red b
 
 Across the plaza is the Coal Creek Playground: swings, a slide and monkey bars. The school is open by day and locked at night.
 
+The school mascot is **Pouncer the Puma**. Every minute or two during the school day he comes out the front door, parades round the plaza, and stops to give you a high five if you're close by.
+
+## CU and Sugarbell Hospital
+
+Maple Street now runs west past the old festival barricade into a new block.
+
+**CU** (north side) has three floors joined by an elevator in the back corner:
+- **Floor 1:** check in at the front desk to get your dorm key. There's also a food court selling pizza, tacos and smoothies.
+- **Floor 2:** the dorm rooms. **Room 203** is yours, and you can rest or sleep in its bed.
+- **Floor 3:** two lecture rooms, Candy Chemistry and Running a Business. Sit at a desk to hear a fun fact.
+
+Out the back door is the **buffalo-shaped pool**. Climb the water slide tower and ride down into the water, where you wade waist-deep. Around the pool are a bronze CU buffalo statue, lounge chairs, a lifeguard chair and the Buff Jungle Gym. CU locks up at night.
+
+**Sugarbell Hospital** (south side) has five floors and an elevator, and it never closes:
+1. Check in with Nurse Rosa.
+2. Having babies: a delivery room and a nursery full of newborns to visit.
+3. Operating: surgeons, a heartbeat monitor and a big surgical light.
+4. Recovery: patients resting. Stop by to cheer them up.
+5. Checkups: Dr. Patel gives you a full checkup and a sticker.
+
 ## Sugarbell Chapel
 
 Walk into the chapel on the candy shop square: wooden pews either side of a red aisle, an altar with candles and flowers, a hymn board, little diamond stained-glass windows, and a tall stained-glass window of Jesus (cream robe, red mantle, golden halo, arms open) behind the altar. The priest stands at his lectern with an open Bible, gesturing as he speaks. You can sit in a pew too.

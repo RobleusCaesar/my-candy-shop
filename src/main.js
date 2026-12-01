@@ -111,7 +111,7 @@ cube(world, 0, 0.11, -32.07, 17, 0.22, 0.14, M.curb, false);
 
 // Distant hills soften the horizon on every side.
 for (let i = 0; i < 18; i++) {
-  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19) + (Math.sin(a) > 0.2 ? 75 : 0); // pushed back to the south, past the new block
+  const a = i / 18 * Math.PI * 2, r = 160 + (i * 37 % 19) + (Math.sin(a) > 0.2 ? 75 : 0) + (Math.cos(a) < -0.5 ? 70 : 0); // pushed back to the south, past the new block
   const h = 9 + (i * 7 % 8);
   const hill = ball(world, Math.cos(a) * r, h * 0.3, -20 + Math.sin(a) * r, 38, h, 26, i % 2 ? M.leaf : M.lawn);
   hill.castShadow = false;
@@ -1822,7 +1822,7 @@ function updateSleep(dt) {
     toast(`Good morning${state.profile ? `, ${state.profile.name}` : ''}! Day ${state.day} — the town is waking up.`, 'good');
   }
 }
-for (const h of decor.homes) for (const b of h.beds) {
+for (const b of [...decor.homes.flatMap(h => h.beds), ...decor.westside.college.beds]) {
   interactables.push({
     ...b.side, r: 2.8, y: b.level,
     prompt() {
@@ -3050,6 +3050,304 @@ function updateSouthside(dt) {
 }
 
 // ---------------------------------------------------------------------------
+// West of the old barricade (westside.js): CU and Sugarbell Hospital. Elevators, your dorm room,
+// the food court, lectures, the buffalo pool and its water slide, and hospital visits.
+// ---------------------------------------------------------------------------
+const WS = decor.westside, CU = WS.college, HOSP = WS.hospital, POOL = WS.pool;
+const nearWest = () => player.position.x < -58;
+// The people: CU staff and students, doctors, nurses, surgeons, moms, patients and swimmers.
+const SCRUBS = { nurse: '#5aa68a', surgeon: '#4f9a6e', doctor: '#ffffff' };
+const westFolk = [...CU.workers, ...HOSP.workers, ...POOL.swimmers].map((spot, i) => {
+  const look = { ...randomLook(), costume: 'none', apron: 'none' };
+  const r = spot.role;
+  if (r === 'clerk') Object.assign(look, { topStyle: 'polo', top: '#cfb87c', accessory: 'none' });
+  if (r === 'cook') Object.assign(look, { apron: 'apron', apronColor: '#ffffff', accessory: 'chefHat' });
+  if (r === 'student' && spot.pose !== 'wade') Object.assign(look, { topStyle: i % 3 ? 'hoodie' : 'varsity', top: i % 2 ? '#1d1d22' : '#cfb87c' });
+  if (r === 'student' && spot.pose === 'wade') Object.assign(look, { topStyle: 'tee', top: ['#ff6f9a', '#5b9bd5', '#ffd166'][i % 3], accessory: 'none' });
+  if (r === 'professor') Object.assign(look, { topStyle: 'sweater', top: i % 2 ? '#7a4a3a' : '#2a3a5a', accessory: 'glasses', bottoms: 'jeans', bottomsColor: '#4a4a52' });
+  if (r === 'nurse' || r === 'surgeon') Object.assign(look, { topStyle: 'tee', top: SCRUBS[r], bottoms: 'joggers', bottomsColor: SCRUBS[r], shoeStyle: 'sneakers', shoes: '#ffffff', accessory: 'none' });
+  if (r === 'doctor') Object.assign(look, { topStyle: 'chefCoat', top: '#ffffff', accessory: 'glasses', bottoms: 'jeans', bottomsColor: '#3a4a6a' });
+  if (r === 'mom' || r === 'patient') Object.assign(look, { topStyle: 'tee', top: '#bfe0f2', accessory: 'none' });
+  if (r === 'mom') look.body = 'girl';
+  const c = makeCharacter(look);
+  if (r === 'surgeon') { // cap and mask
+    cube(c.model, 0, 2.2, 0.36, 0.5, 0.3, 0.08, mat('#bfe8d6', 0.8), false);
+    ball(c.model, 0, 2.78, -0.02, 0.62, 0.32, 0.62, mat('#4f9a6e', 0.8));
+  }
+  if (r === 'mom') { // and her brand-new baby
+    const bb = new THREE.Group(); bb.position.set(0.05, 1.32, 0.42); c.model.add(bb);
+    mesh(capsuleGeo, mat('#f6a9bd', 0.9), bb, 0, 0, 0, 0.36, 0.38, 0.32).rotation.z = Math.PI / 2;
+    ball(bb, 0.3, 0.05, 0, 0.16, 0.16, 0.16, mat(look.skin ?? '#f3cfae', 0.6));
+  }
+  if (spot.label) { const tag = label(c.root, spot.label, 0, 3.75, 0, 2.4, 0.5, '#fffaf0', '#2a3a5a', 900); tag.rotation.y = spot.yaw; }
+  if (spot.pose === 'lie') {
+    const b = spot.bed;
+    c.root.position.set(b.feet.x, b.top + 0.2, b.feet.z); c.root.rotation.y = b.yaw; c.model.rotation.set(-Math.PI / 2, 0, 0);
+  } else { c.root.position.set(spot.x, spot.y, spot.z); c.model.rotation.y = spot.yaw; }
+  if (spot.pose === 'wade') c.model.position.y = -0.6;
+  if (spot.pose === 'game') c.limbs[3].add(controller());
+  c.root.visible = false; world.add(c.root);
+  return { ...c, spot, t: Math.random() * 10 };
+});
+function updateWestFolk(dt) {
+  const open = DN.isOpen(state.clock), near = nearWest(), py = player.position.y, inSite = currentRoom?.site;
+  for (const w of westFolk) {
+    const s = w.spot, hospital = s.site === HOSP.site;
+    // Upper floors hide while you're downstairs inside, so their people do too. The hospital never closes.
+    w.root.visible = near && (open || hospital) && !(inSite && inSite === s.site && (s.y ?? 0) > py + 2);
+    if (!w.root.visible) continue;
+    w.t += dt;
+    const p = s.pose, L = w.limbs, yaw = s.yaw;
+    if (p === 'lie') { L[2].rotation.x = L[3].rotation.x = 0; if (s.role === 'mom') L[2].rotation.x = L[3].rotation.x = -0.9; w.model.rotation.set(-Math.PI / 2, 0, 0); w.head && (w.head.rotation.y = Math.sin(w.t * 0.4) * 0.3); continue; }
+    if (p === 'wade') { w.model.position.y = -0.6 + Math.sin(w.t * 1.6) * 0.06; L[2].rotation.z = -0.6 - Math.sin(w.t * 2) * 0.3; L[3].rotation.z = 0.6 + Math.sin(w.t * 2) * 0.3; w.model.rotation.y = yaw + w.t * 0.25; continue; }
+    if (p === 'sit' || p === 'game') L[0].rotation.x = L[1].rotation.x = -1.45;
+    if (p === 'sit') { L[2].rotation.x = -0.3 + Math.sin(w.t * 0.8) * 0.15; L[3].rotation.x = -0.4 - Math.max(0, Math.sin(w.t * 0.5)) * 1.3; w.model.rotation.y = yaw + Math.sin(w.t * 0.4) * 0.3; }
+    else if (p === 'game') { L[2].rotation.x = L[3].rotation.x = -1.05 + Math.sin(w.t * 9) * 0.06; w.model.rotation.y = yaw; }
+    else if (p === 'study') { L[0].rotation.x = L[1].rotation.x = -1.45; L[2].rotation.x = -0.95; L[3].rotation.x = -0.95 + Math.sin(w.t * 6) * 0.12; w.model.rotation.y = yaw; }
+    else if (p === 'teach') { L[3].rotation.x = -1.9 + Math.sin(w.t * 1.2) * 0.35; L[3].rotation.z = 0.25; L[2].rotation.x = -0.3 + Math.sin(w.t * 0.8) * 0.2; w.model.rotation.y = yaw + 0.45 * Math.sin(w.t * 0.4); }
+    else if (p === 'work') { L[2].rotation.x = -1.2 + Math.sin(w.t * 2.5) * 0.15; L[3].rotation.x = -1.25 - Math.sin(w.t * 2.5 + 1) * 0.15; w.model.rotation.y = yaw; }
+    else { w.model.rotation.y = yaw + Math.sin(w.t * 0.45) * 0.4; animateWalk(w, false, dt); }
+  }
+}
+// Elevators: press E by the doors and pick a floor.
+function elevatorStops(lift, place) {
+  lift.stops.forEach((stop, k) => interactables.push({
+    x: stop.x, z: stop.z, r: 2.2, y: stop.y,
+    prompt: () => ({ ok: true, text: `Take the elevator 🛗 (floor ${k + 1})` }),
+    use() {
+      talk(`${place} elevator`, 'Which floor would you like?', [
+        ...lift.stops.map((s, j) => ({ label: `${j + 1} · ${s.name}`, primary: j !== k, act: () => j !== k && rideElevator(s, j) })),
+        { label: 'Stay here' },
+      ]);
+    },
+  }));
+}
+function rideElevator(stop, j) {
+  fadeEl.textContent = `Floor ${j + 1}`; fadeEl.classList.add('show'); SOUNDS.place();
+  setTimeout(() => {
+    player.position.set(stop.x, stop.y, stop.z); heroVel.x = heroVel.z = 0;
+    setTimeout(() => { fadeEl.classList.remove('show'); SOUNDS.pickup(); toast(`Ding! Floor ${j + 1}: ${stop.name}.`); }, 350);
+  }, 650);
+}
+elevatorStops(CU.lift, 'CU'); elevatorStops(HOSP.lift, 'Hospital');
+// CU: check in at the front desk, eat at the food court, sit in on a lecture.
+interactables.push({
+  ...CU.checkIn, r: 2.6, when: () => DN.isOpen(state.clock),
+  prompt: () => ({ ok: true, text: state.cuCheckedIn ? 'Talk to the front desk' : 'Check in at CU 🦬' }),
+  use() {
+    const first = !state.cuCheckedIn;
+    state.cuCheckedIn = true; changed(); SOUNDS.pickup();
+    talk('CU Front Desk', first
+      ? `Welcome to CU${state.profile ? `, ${state.profile.name}` : ''}! You're all checked in. Here's your key: your dorm is <b>Room 203</b> on floor 2. Classes are on floor 3, the food court is right behind you, and the buffalo pool is out the back door. Go Buffs!`
+      : 'Hi again! Room 203 is on floor 2: take the elevator in the back corner. Go Buffs! 🦬', [{ label: 'Thanks!', primary: true }]);
+  },
+});
+function taco() {
+  const g = new THREE.Group();
+  const shell = mesh(cylGeo, mat('#f2c25a', 0.7), g, 0, 0.12, 0, 0.34, 0.08, 0.34); shell.rotation.z = Math.PI / 2;
+  ball(g, 0, 0.2, 0, 0.05, 0.08, 0.14, mat('#6cc46a', 0.7)); ball(g, 0.02, 0.17, 0.05, 0.05, 0.06, 0.1, mat('#b8352a', 0.6));
+  return g;
+}
+function smoothie() {
+  const g = new THREE.Group();
+  mesh(cylGeo, mat('#ff8fb3', 0.4, { transparent: true, opacity: 0.9 }), g, 0, 0.16, 0, 0.2, 0.32, 0.2);
+  mesh(cylGeo, mat('#ffffff', 0.4), g, 0, 0.34, 0, 0.22, 0.04, 0.22);
+  mesh(cylGeo, mat('#7cc4a4', 0.4), g, 0.04, 0.46, 0, 0.03, 0.3, 0.03).rotation.z = 0.2;
+  return g;
+}
+const [cuPizza, cuTacos, cuSmoothies] = CU.food;
+shop(cuPizza, 3, 'Buy a slice of pizza', pizzaSlice, 'A slice of CU pizza! 🍕');
+shop(cuTacos, 3, 'Buy a taco', taco, 'Crunchy taco, coming right up! 🌮');
+shop(cuSmoothies, 2, 'Buy a smoothie', smoothie, 'A strawberry smoothie! 🍓');
+const LECTURE_FACTS = [
+  'Professor Hale: “Sugar crystals form when hot syrup cools. That\'s how rock candy grows!”',
+  'Professor Hale: “Cotton candy is just melted sugar spun so fast it turns into threads.”',
+  'Professor Ortiz: “If a lollipop costs $1 to make and sells for $4, the profit is $3!”',
+  'Professor Ortiz: “Happy customers come back. That\'s called loyalty!”',
+  'Professor Hale: “Marshmallows get fluffy because whipping fills them with tiny air bubbles.”',
+  'Professor Ortiz: “A good shop sign helps new customers find you. That\'s marketing!”',
+];
+for (const b of CU.lecture) interactables.push({
+  x: b.x, z: b.z, r: 1.3, y: b.y, when: () => DN.isOpen(state.clock),
+  prompt() { return seated === b ? { ok: true, text: 'Leave the lecture' } : { ok: true, text: 'Sit in on a lecture 📓' }; },
+  use() {
+    if (seated === b) return standFromBench();
+    if (seated || watching || resting || peering) return;
+    sitOnBench(b); hero.limbs[2].rotation.x = hero.limbs[3].rotation.x = -0.95;
+    notice(`📓 ${LECTURE_FACTS[Math.floor(Math.random() * LECTURE_FACTS.length)]}`);
+  },
+});
+// The hospital: check in, visit the babies, peek at surgery, cheer up patients, get a checkup.
+const BABY_NAMES = ['Ruby', 'Milo', 'Hazel', 'Theo', 'Ivy', 'Leo', 'Poppy', 'Finn', 'Willow', 'Ezra', 'Daisy', 'Jasper'];
+interactables.push({
+  ...HOSP.checkIn, r: 2.8,
+  prompt: () => ({ ok: true, text: 'Check in at the front desk 🏥' }),
+  use() {
+    SOUNDS.pickup();
+    talk('Nurse Rosa', 'Welcome to Sugarbell Hospital! Take the elevator in the corner:<br>🍼 Floor 2: new babies<br>🩺 Floor 3: operating<br>🛏️ Floor 4: recovery<br>🍎 Floor 5: checkups', [{ label: 'Thank you!', primary: true }]);
+  },
+});
+interactables.push({
+  ...HOSP.nursery, r: 3.0,
+  prompt: () => ({ ok: true, text: 'Visit the new babies 👶' }),
+  use() {
+    const name = BABY_NAMES[Math.floor(Math.random() * BABY_NAMES.length)], lb = 6 + Math.floor(Math.random() * 3), oz = Math.floor(Math.random() * 16);
+    SOUNDS.pickup(); notice(`👶 Say hello to baby ${name}, born today at ${lb} lb ${oz} oz! Welcome to Sugarbell!`);
+  },
+});
+interactables.push({
+  ...HOSP.surgery, r: 2.8,
+  prompt: () => ({ ok: true, text: 'Watch the operation 🩺' }),
+  use() { SOUNDS.place(); setTimeout(() => { SOUNDS.machineDone(); notice('🩺 Beep… beep… beep. The surgeons give you a thumbs up: the operation went perfectly!'); }, 900); },
+});
+interactables.push({
+  ...HOSP.recovery, r: 3.0,
+  prompt: () => ({ ok: true, text: 'Cheer up the patients 💐' }),
+  use() { SOUNDS.pickup(); notice(['💐 “Thank you for visiting! I feel better already.”', '🎈 “Those flowers are so pretty. I get to go home tomorrow!”', '😊 “Your smile made my whole day.”'][Math.floor(Math.random() * 3)]); },
+});
+interactables.push({
+  ...HOSP.checkup, r: 2.6,
+  prompt: () => ({ ok: true, text: 'Get a checkup 🍎' }),
+  use() {
+    fadeEl.textContent = 'Say “ahh”…'; fadeEl.classList.add('show');
+    setTimeout(() => {
+      fadeEl.classList.remove('show'); SOUNDS.machineDone();
+      state.checkups = (state.checkups || 0) + 1; changed();
+      talk('Dr. Patel', `All done! Your heart sounds strong, your ears are clean, and you read the eye chart all the way down to the tiny letters. You're perfectly healthy! Here's a sticker. ⭐${state.checkups > 1 ? `<br><br>(That's checkup #${state.checkups}!)` : ''}`, [{ label: 'Yay! Thank you!', primary: true }]);
+    }, 1400);
+  },
+});
+// CU locks its doors at night (the hospital never closes).
+{
+  const a = { site: CU.site, lock: CU.site.solidAt(0, -0.35, SCALE.doorWidth + 1.2, 0.5, -1, 9), door: CU.door, msg: 'CU is closed for the night. Come back at 6 AM, go Buffs!' };
+  afterHours.push(a); a.lock.off = true;
+  interactables.push({ ...a.door, r: 2.8, when: () => !DN.isOpen(state.clock) && currentRoom?.site !== a.site, prompt: () => ({ ok: false, text: a.msg }), use() {} });
+}
+// The water slide: climb the ladder, whoosh down the slide, splash into the buffalo pool.
+let sliding = null, wading = 0;
+const splashDrops = Array.from({ length: 14 }, () => { const d = ball(world, 0, 0, 0, 0.18, 0.18, 0.18, mat('#e8f8ff', 0.2, { transparent: true, opacity: 0.85 })); d.visible = false; return d; });
+interactables.push({
+  ...POOL.start, r: 2.2,
+  when: () => !sliding,
+  prompt: () => ({ ok: true, text: 'Ride the water slide! 🌊' }),
+  use() {
+    if (seated || resting || watching || peering) return;
+    heroCarry?.obj.parent?.remove(heroCarry.obj); heroCarry = null;
+    sliding = { t: 0, phase: 'climb', from: { x: player.position.x, z: player.position.z } }; heroVel.x = heroVel.z = 0;
+  },
+});
+const slideTangent = new THREE.Vector3();
+function updateSlide(dt) {
+  const s = sliding; if (!s) return;
+  s.t += dt;
+  const L = hero.limbs, top = POOL.top;
+  if (s.phase === 'climb') {
+    const k = Math.min(1, s.t / 1.6);
+    player.position.set(top.x, k * top.y, top.z + 1.75 - k * 1.2);
+    avatar.rotation.set(0, Math.PI, 0);
+    L[0].rotation.x = Math.sin(s.t * 10) * 0.6; L[1].rotation.x = -L[0].rotation.x; L[2].rotation.x = -2.6 + Math.sin(s.t * 10) * 0.4; L[3].rotation.x = -2.6 - Math.sin(s.t * 10) * 0.4;
+    if (k >= 1) { s.phase = 'slide'; s.t = 0; SOUNDS.machineStart(); }
+  } else if (s.phase === 'slide') {
+    const u = Math.min(1, (s.t / 3.4) ** 1.25), p = POOL.curve.getPoint(u);
+    POOL.curve.getTangent(u, slideTangent);
+    player.position.set(p.x, p.y - 0.45, p.z);
+    avatar.rotation.set(0, Math.atan2(slideTangent.x, slideTangent.z), 0);
+    L[0].rotation.x = L[1].rotation.x = -1.45; L[2].rotation.x = L[3].rotation.x = -2.9 + Math.sin(s.t * 6) * 0.2;
+    if (u >= 1) {
+      s.phase = 'splash'; s.t = 0; SOUNDS.sale(); toast('SPLASH! 🌊 Wheee, that was awesome!', 'good');
+      splashDrops.forEach((d, i) => { const a = i / splashDrops.length * Math.PI * 2; d.userData.v = { x: Math.cos(a) * (2 + Math.random() * 2), y: 4 + Math.random() * 3, z: Math.sin(a) * (2 + Math.random() * 2) }; d.position.set(p.x, 0.2, p.z); d.visible = true; });
+    }
+  } else {
+    const k = Math.min(1, s.t / 0.5);
+    player.position.y = Math.max(0, player.position.y - dt * 4);
+    for (const l of L) l.rotation.x *= 1 - k;
+    if (s.t > 0.6) { for (const l of L) l.rotation.x = 0; sliding = null; }
+  }
+}
+function updateSplash(dt) {
+  for (const d of splashDrops) {
+    if (!d.visible) continue;
+    const v = d.userData.v; v.y -= 14 * dt;
+    d.position.x += v.x * dt; d.position.y += v.y * dt; d.position.z += v.z * dt;
+    if (d.position.y < 0) d.visible = false;
+  }
+}
+// In the buffalo pool you're waist-deep in the water.
+function updateWading(dt) {
+  const p = player.position, inWater = !sliding && !seated && !resting && p.y < 0.5 && POOL.inPool(p.x, p.z);
+  const target = inWater ? -0.6 : 0;
+  if (!inWater && wading === 0) return;
+  wading = THREE.MathUtils.damp(wading, target, 10, dt);
+  if (Math.abs(wading - target) < 0.01) wading = target;
+  avatar.position.y = wading;
+  if (inWater && !updateWading.told) { updateWading.told = true; toast('Splish splash! The buffalo pool is just right. 🦬💦'); }
+}
+let westTime = 0;
+function updateWestside(dt) {
+  westTime += dt;
+  const near = nearWest();
+  WS.update(dt, near);
+  updateSlide(dt); updateSplash(dt);
+  if (!near) return;
+  updateWestFolk(dt);
+  updateWading(dt);
+}
+
+// ---------------------------------------------------------------------------
+// Coal Creek Elementary's mascot: Pouncer the Puma. Every so often during the school day he
+// comes out the front door, parades round the plaza waving at everyone, and heads back in.
+// ---------------------------------------------------------------------------
+function makePuma() {
+  const c = makeCharacter({ ...randomLook(), costume: 'none', body: 'boy', hair: 'short', topStyle: 'hoodie', top: '#c9935a', bottoms: 'joggers', bottomsColor: '#c9935a', shoeStyle: 'sneakers', shoes: '#1d1d22', apron: 'none', accessory: 'none' });
+  const fur = mat('#c9935a', 0.9), light = mat('#f3e2c6', 0.9), dark = mat('#2a1d16', 0.6), H = 2.45;
+  const head = new THREE.Group(); head.position.y = H; c.model.add(head);
+  ball(head, 0, 0, 0, 0.82, 0.78, 0.78, fur);                                      // big mascot head (covers the face)
+  ball(head, 0, -0.18, 0.56, 0.44, 0.32, 0.3, light);                             // muzzle
+  ball(head, 0, -0.04, 0.82, 0.13, 0.09, 0.08, dark);                             // nose
+  for (const sx of [-1, 1]) {
+    ball(head, sx * 0.28, 0.18, 0.66, 0.16, 0.18, 0.08, mat('#ffffff', 0.4));      // eyes
+    ball(head, sx * 0.28, 0.17, 0.72, 0.08, 0.1, 0.05, dark);
+    ball(head, sx * 0.52, 0.62, -0.02, 0.22, 0.24, 0.1, fur);                      // ears
+    ball(head, sx * 0.52, 0.6, 0.04, 0.12, 0.14, 0.06, light);
+    ball(head, sx * 0.2, -0.3, 0.72, 0.1, 0.05, 0.04, light);
+  }
+  ball(c.model, 0, 1.35, 0.32, 0.4, 0.5, 0.16, light);                           // tummy
+  const tail = new THREE.Group(); tail.position.set(0, 1.0, -0.4); c.model.add(tail);
+  mesh(cylGeo, fur, tail, 0, -0.1, -0.35, 0.12, 0.9, 0.12).rotation.x = 1.0;
+  ball(tail, 0, -0.38, -0.75, 0.13, 0.13, 0.13, dark);
+  // A "COAL CREEK" jersey stripe and a name tag.
+  cube(c.model, 0, 1.55, 0.39, 0.62, 0.16, 0.04, mat('#24325f', 0.6), false);
+  const tag = label(c.root, 'Pouncer the Puma', 0, 3.9, 0, 2.6, 0.5, '#24325f', '#ffd166', 900);
+  return { ...c, tail, tag };
+}
+const PUMA = makePuma(); PUMA.root.visible = false; world.add(PUMA.root);
+const pumaState = { out: false, wait: 25, path: [], t: 0, waved: false };
+const PUMA_LOOP = [{ x: -14, z: 118.5 }, { x: -2, z: 121 }, { x: 10, z: 121.5 }, { x: 22, z: 120 }, { x: 14, z: 126 }, { x: 0, z: 125 }, { x: -10, z: 122 }];
+function updatePuma(dt) {
+  const near = nearSouth(), open = DN.isOpen(state.clock), door = SS.school.door;
+  if (!pumaState.out) {
+    if (open && near && (pumaState.wait -= dt) <= 0) {
+      pumaState.out = true; pumaState.waved = false; PUMA.path = [...PUMA_LOOP, { ...door }];
+      PUMA.root.position.set(door.x, groundAt(door.x, door.z), door.z); PUMA.root.visible = true;
+      toast('🐾 Here comes Pouncer the Puma, the Coal Creek Elementary mascot!');
+    }
+    return;
+  }
+  pumaState.t += dt;
+  PUMA.tag.rotation.y = Math.atan2(camera.position.x - PUMA.root.position.x, camera.position.z - PUMA.root.position.z);
+  PUMA.tail.rotation.y = Math.sin(pumaState.t * 4) * 0.5;
+  const d = Math.hypot(player.position.x - PUMA.root.position.x, player.position.z - PUMA.root.position.z);
+  if (d < 5) { // stop and wave at you
+    animateWalk(PUMA, false, dt); turnToward(PUMA.model, Math.atan2(player.position.x - PUMA.root.position.x, player.position.z - PUMA.root.position.z), dt, 6);
+    PUMA.limbs[3].rotation.x = -2.8; PUMA.limbs[3].rotation.z = 0.3 + Math.sin(pumaState.t * 10) * 0.35;
+    if (!pumaState.waved) { pumaState.waved = true; notice('🐾 Pouncer the Puma gives you a big high five! “Go Pumas!”'); }
+    return;
+  }
+  PUMA.limbs[3].rotation.z = 0;
+  if (walk(PUMA, dt, 2.2) || !open) { PUMA.root.visible = false; pumaState.out = false; pumaState.wait = 60 + Math.random() * 60; }
+}
+
+// ---------------------------------------------------------------------------
 // Becoming mayor. Once you own 4 businesses (your candy shop and the three on the west side),
 // a councillor comes to ask you. As mayor you wear a sash, get a salary each morning, the town
 // visits your shops more often, and the Birdie Bar treats you. In return you help townsfolk who
@@ -3430,7 +3728,7 @@ let camYaw = 0, camPitch = 0, dragging = false, lastX = 0, lastY = 0, cameraSnap
 const cam = { dist: 10, height: 4.6 };
 // Festival barricades, the creek and orchard fences mark these (City Hall sits past the east end;
 // the south end of the lane runs on to its own fence at z = 160, which colliders close off).
-const BOUNDS = { minX: -57, maxX: 90, minZ: -104, maxZ: 159.5 };
+const BOUNDS = { minX: -149.5, maxX: 90, minZ: -104, maxZ: 159.5 };
 
 // The walkable height at (x, z) for someone currently at height `fromY`: the highest surface
 // they can step up onto (so a floor upstairs doesn't lift you while you walk beneath it).
@@ -3606,6 +3904,7 @@ function moveHero(dt) {
   if (pickerOpen || watching || resting || peering || seated || rideState.hero) heroVel.x = heroVel.z = 0;
   if (rideState.hero) { if (['up', 'down', 'left', 'right'].some(heldDir)) dismountHero(); return; }
   if (heroSwing) { heroVel.x = heroVel.z = 0; return; } // mid golf swing
+  if (sliding) { heroVel.x = heroVel.z = 0; return; } // on the water slide
   if (seated) { if (['up', 'down', 'left', 'right'].some(heldDir)) standFromBench(); return; }
   if (peering) { animateWalk(hero, false, dt); if (['up', 'down', 'left', 'right'].some(heldDir)) stopPeering(); return; }
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
@@ -3748,6 +4047,8 @@ function frame(dt) {
   updateFlowers(dt);
   updateRide(dt);
   updateSouthside(gdt);
+  updateWestside(gdt);
+  updatePuma(gdt);
   updateMayor(gdt);
   updateChapel(gdt);
   updateInteraction();

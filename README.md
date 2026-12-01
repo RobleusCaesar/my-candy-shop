@@ -66,6 +66,18 @@ Each machine takes 12 seconds. They're the 4th and 5th candies, and the most exp
 
 A display only shows its price sign, and can only be bought, once you own the machine that makes its candy. That way the table you can buy next is easy to spot. Customers carry what they bought in their hand all the way home.
 
+## The kiddie ride
+
+To the right of the candy shop door is a spot for a coin-op kiddie ride, like the ones outside old grocery stores. Press **E** there to pick one animal; it pops into place on a springy base.
+
+| Animal | Price | Earns per ride |
+| --- | --- | --- |
+| Duck (in a sailor hat) | $30 | $2 |
+| Horse (painted pony) | $50 | $3 |
+| Lion (with a little crown) | $80 | $5 |
+
+Every minute or so a townsperson walks over, climbs on, rocks back and forth for a few seconds, pays and heads home. You can ride for free: press **E** to climb on and **E** or any walking key to hop off.
+
 ## Around town
 
 - **Penny**, your shop employee, walks in from her house each morning, minds the register while customers pay (she waves), and goes home at closing.
@@ -81,6 +93,7 @@ A display only shows its price sign, and can only be bought, once you own the ma
 | Bakery | The Chocolate Bar Maker, Lollipop Maker and Gummy Bear Machine along the back, the Cotton Candy and Marshmallow Rocket machines by the doorway, steel counters with canister shelves, an oven, a sink, utensil pegboards and a wall clock |
 | Sugar & Spice | A brick shop with a painted "ghost sign" and a hanging blade sign. Inside are the chocolate and sugar shelves plus stocked spice shelves, bulk bins and a price chalkboard |
 | Around the square | Sugarbell Chapel and the Town Hall flank the candy shop forecourt. Festival bunting, a sandwich board, a bike rack and topiaries complete it |
+| City Hall | Upstairs in the mayor's office, a notice beside the desk explains that only someone who owns 4 businesses in town may run for mayor (press E to read it). Running for mayor is coming later |
 | Maple Street | Six cottages with porches and picket fences. Customers walk out of these front doors and come home to them |
 | Flowers | Pick flowers from pots, beds and fields around town (a sparkle marks the ones in bloom; picked ones grow back in 90 seconds). Put them out on your flower shop's bucket stands, where they sell as $6 bouquets: townsfolk come in, choose one and pay the florist. The stands come with 4 bouquets |
 | Your bag | Holds 10 things at first, 5 more for each candy machine you buy, up to 30 |

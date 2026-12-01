@@ -149,12 +149,12 @@ function candyShop(candy, C) {
   board(g, [{ text: 'PENNY CANDY', size: 0.75 }], -19.66, 6.9, -14, 6.4, 1.15, '#fff8ec', '#c2456b', { frame: '#e2b65e' }).rotation.y = Math.PI / 2;
   board(g, [{ text: 'FRESH FUDGE', size: 0.75 }], -19.66, 6.9, -23.2, 6.4, 1.15, '#fff8ec', '#7a4a32', { frame: '#e2b65e' }).rotation.y = Math.PI / 2;
   board(g, [{ text: 'SWEETS & TREATS', size: 0.75 }], 19.66, 6.9, -21, 6.4, 1.15, '#fff8ec', '#c2456b', { frame: '#e2b65e' }).rotation.y = -Math.PI / 2;
-  board(g, [{ text: 'SALT WATER TAFFY', size: 0.7 }], -12.5, 5.0, -27.72, 6.2, 0.9, '#fff8ec', '#2f8794', { frame: '#e2b65e' });
-  board(g, [{ text: 'HANDMADE DAILY', size: 0.7 }], 12.5, 5.0, -27.72, 6.2, 0.9, '#fff8ec', '#c2456b', { frame: '#e2b65e' });
+  board(g, [{ text: 'SALT WATER TAFFY', size: 0.75 }], -12.5, 6.9, -27.72, 6.4, 1.15, '#fff8ec', '#2f8794', { frame: '#e2b65e' });
+  board(g, [{ text: 'HANDMADE DAILY', size: 0.75 }], 12.5, 6.9, -27.72, 6.4, 1.15, '#fff8ec', '#c2456b', { frame: '#e2b65e' });
   // Chalkboard menu above the back bar behind the checkout.
   cube(g, 19.62, 5.9, -7.5, 0.12, 2.9, 5.4, D.darkWood, false);
-  board(g, [{ text: "TODAY'S SWEETS", size: 0.7, color: '#ffd1dc' }, { text: 'Chocolate Bar · $8', size: 0.55 }, { text: 'Lollipops · $3', size: 0.55 }, { text: 'Gummy Bears · $15', size: 0.55 }],
-    19.55, 5.9, -7.5, 5, 2.5, '#2f3b36', '#fff8ec').rotation.y = -Math.PI / 2;
+  board(g, [{ text: "TODAY'S SWEETS", size: 0.7, color: '#ffd1dc' }, { text: 'Chocolate Bar · $8', size: 0.55 }, { text: 'Lollipops · $3', size: 0.55 }, { text: 'Gummy Bears · $15', size: 0.55 }, { text: 'Cotton Candy · $18', size: 0.55 }, { text: 'Marshmallow Rockets · $22', size: 0.55 }],
+    19.55, 5.9, -7.5, 5, 2.75, '#2f3b36', '#fff8ec').rotation.y = -Math.PI / 2;
 
   // Glass jars of penny candy fill the wall shelves.
   const shelves = [[-19.15, -14, 8, Math.PI / 2], [-19.15, -23.2, 8, Math.PI / 2], [19.15, -21, 8, -Math.PI / 2], [-12.5, -27.2, 7, 0], [12.5, -27.2, 7, 0]];

@@ -54,6 +54,13 @@ export const MARKETING = [
 export const salePace = s => 1 + MARKETING.reduce((a, m) => a + (s.owned[m.id] ? m.boost : 0), 0);
 // Gumball machines by the door: $1 a gumball, 10 to a machine, refilled with a bag from Sugar & Spice.
 export const GUMBALL = { cap: 10, price: 1 };
+// The kiddie ride outside the shop: pick one animal. Fancier animals cost more and earn more a ride.
+export const RIDES = {
+  duck: { name: 'Duck', price: 30, pay: 2, icon: '🦆', blurb: 'A happy yellow duck in a sailor hat' },
+  horse: { name: 'Horse', price: 50, pay: 3, icon: '🐴', blurb: 'A classic painted pony with a red saddle' },
+  lion: { name: 'Lion', price: 80, pay: 5, icon: '🦁', blurb: 'A golden lion with a big fluffy mane' },
+};
+export const RIDE_SECONDS = 7; // how long one ride lasts
 
 // Fixing up the shops you buy: each renovation swaps a run-down part for a nice one, or adds a display.
 export const RENOVATIONS = {
@@ -174,6 +181,8 @@ export function newState(profile = null) {
     owned: { lollipopMachine: false, lollyStand0: false, lollyStand1: false, gummyMachine: false, gummyShelf: false, flowerShop: false, coffeeShop: false },
     homes: { [STARTING_HOME]: true }, // houses you own (by name)
     gumball: [0, 0],      // gumballs left in each machine by the door
+    ride: null,           // the kiddie ride out front: null until you pick 'duck', 'horse' or 'lion'
+    rides: 0,             // paid rides so far
     machine: { recipe: 'chocolateBar', state: 'idle', t: 0 }, // idle | running | ready
     gummy: { state: 'idle', t: 0, colors: [] },
     lolly: { state: 'idle', t: 0, color: null },
@@ -229,6 +238,19 @@ export function buyGumballMachine(s, k) {
   const r = buyUpgrade(s, `gumball${k}`);
   if (r.ok) s.gumball[k] = GUMBALL.cap; // it comes full
   return r;
+}
+export function buyRide(s, id) {
+  const r = RIDES[id];
+  if (!r) return fail('Pick an animal');
+  if (s.ride) return fail(`You already have the ${RIDES[s.ride].name.toLowerCase()} ride`);
+  if (s.coins < r.price) return fail(`The ${r.name.toLowerCase()} ride costs $${r.price} — keep selling to save up`);
+  s.coins -= r.price; s.ride = id;
+  return { ok: true };
+}
+export function payRide(s) {
+  const pay = RIDES[s.ride]?.pay ?? 0;
+  s.coins += pay; s.earned += pay; s.rides = (s.rides || 0) + 1;
+  return pay;
 }
 export function refillGumball(s, k) {
   if (!s.owned[`gumball${k}`]) return fail('Buy this gumball machine first');
@@ -665,6 +687,7 @@ export function load(i = slot) {
       machine: { ...base.machine, ...data.machine },
       gummy: { ...base.gummy, ...data.gummy, colors: data.gummy ? validColors(data.gummy.colors) : [] },
       day: Number.isFinite(data.day) && data.day > 0 ? Math.floor(data.day) : 1,
+      ride: RIDES[data.ride] ? data.ride : null, rides: Math.max(0, Math.floor(Number(data.rides) || 0)),
       clock: Number.isFinite(data.clock) && data.clock >= 0 ? data.clock : 0,
       profile: data.profile && typeof data.profile.name === 'string' ? { name: data.profile.name.slice(0, 16), look: data.profile.look && typeof data.profile.look === 'object' ? data.profile.look : {} } : null,
       display: Array.isArray(data.display) ? data.display.slice(0, RULES.displaySlots).map(d => ({ sellIn: Number(d.sellIn) || 0 })) : [],

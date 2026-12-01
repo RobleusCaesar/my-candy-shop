@@ -738,7 +738,7 @@ function openPicker(mode = 'gummy') {
   picked = new Set(mode === 'lolly' || mode === 'cotton' ? Econ.colorsCarried(state).slice(0, 1) : Econ.colorsCarried(state));
   pickerOpen = true; picker.hidden = false; renderPicker(); releaseAll();
 }
-function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; pantryPanel.hidden = true; }
+function closePicker() { pickerOpen = false; picker.hidden = true; mkPanel.hidden = true; renPanel.hidden = true; pantryPanel.hidden = true; ridePanel.hidden = true; }
 picker.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.color && (pickerMode === 'lolly' || pickerMode === 'cotton')) { picked = new Set([b.dataset.color]); return renderPicker(); }
@@ -1569,6 +1569,7 @@ function turnAwayAtClosing(c) {
 function stepCustomer(c, dt) {
   turnAwayAtClosing(c);
   if (c.kind === 'flowerBuyer') return stepFlowerBuyer(c, dt);
+  if (c.kind === 'rider') return stepRider(c, dt);
   if (c.kind === 'stroller') return stepStroller(c, dt);
   if (!walk(c, dt, CUSTOMER_SPEED)) return;
   if (c.phase === 'arriving') { c.phase = 'browsing'; c.wait = 1.6; }
@@ -1904,6 +1905,284 @@ interactables.push({
     changed();
   },
 });
+
+// ---------------------------------------------------------------------------
+// The kiddie ride out front, to the right of the door, like the old coin-operated rides
+// outside grocery stores. Pick one animal (duck, horse or lion): it pops into place on a
+// springy base and rocks back and forth while someone rides it. Townsfolk pay for each ride;
+// you ride for free.
+// ---------------------------------------------------------------------------
+const RIDE_AT = candy.toWorld(7.0, 3.8);                     // world spot of the ride
+const RIDE_MOUNT = { x: RIDE_AT.x - 2.1, z: RIDE_AT.z };     // where riders climb on (door side)
+const RD = {
+  red: mat('#ef5a6f', 0.4), yellow: mat('#ffd166', 0.4), white: mat('#fff7fb', 0.45), dark: mat('#2a2326', 0.5),
+  brass: mat('#e2b65e', 0.3, { metalness: 0.6 }), steel: mat('#dfe6ea', 0.25, { metalness: 0.8 }), blue: mat('#5b9bd5', 0.45),
+  eye: mat('#1d1a1f', 0.2), shine: mat('#ffffff', 0.2), pinkCheek: mat('#ff9fb8', 0.6),
+};
+const rideRoot = new THREE.Group(); rideRoot.position.set(RIDE_AT.x, 0, RIDE_AT.z); world.add(rideRoot);
+// The base: a rounded red platform with yellow trim, a coil spring and a coin box with lights.
+const rideBase = new THREE.Group(); rideRoot.add(rideBase);
+mesh(cylGeo, RD.red, rideBase, 0, 0.18, 0, 3.0, 0.36, 2.3);
+mesh(new THREE.TorusGeometry(1.0, 0.06, 8, 48), RD.yellow, rideBase, 0, 0.36, 0, 1.5, 1.15, 1).rotation.x = Math.PI / 2;
+mesh(cylGeo, RD.white, rideBase, 0, 0.4, 0, 2.5, 0.06, 1.85, false);
+for (let k = 0; k < 5; k++) mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 20), RD.steel, rideBase, 0, 0.5 + k * 0.1, 0, 1, 1, 1, false).rotation.x = Math.PI / 2;
+mesh(cylGeo, RD.steel, rideBase, 0, 0.8, 0, 0.18, 0.6, 0.18);
+const coinBox = new THREE.Group(); coinBox.position.set(1.25, 0.36, 0.7); rideBase.add(coinBox);
+cube(coinBox, 0, 0.45, 0, 0.5, 0.9, 0.45, RD.yellow);
+cube(coinBox, 0, 0.93, 0, 0.56, 0.08, 0.5, RD.red);
+cube(coinBox, 0, 0.65, 0.23, 0.08, 0.2, 0.02, RD.dark, false);
+const rideLabel = new THREE.Group(); coinBox.add(rideLabel);
+const rideBulbs = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return ball(rideBase, Math.sin(a) * 1.42, 0.3, Math.cos(a) * 1.09, 0.06, 0.06, 0.06, mat('#ffffff', 0.4, { emissive: ['#ff6fa3', '#ffd166', '#5fe0c4', '#8fb8ff'][i % 4], emissiveIntensity: 0.3 })); });
+// The rocking part: pivots on top of the spring. Faces the street (+z).
+const rocker = new THREE.Group(); rocker.position.set(0, 1.08, 0); rideRoot.add(rocker);
+const RIDE_SCALE = 1.3; // child-sized, but big enough for a grown-up character to sit on
+const saddle = new THREE.Object3D(); saddle.position.set(0, 0.55 * RIDE_SCALE, -0.05); rocker.add(saddle); // where a rider sits
+const animal = new THREE.Group(); animal.scale.setScalar(RIDE_SCALE); rocker.add(animal);
+// Shared bits: a saddle with stirrups and a brass handlebar through the neck.
+function rideSaddle(g, color) {
+  const m = mat(color, 0.45);
+  cube(g, 0, 0.5, -0.05, 0.75, 0.1, 0.8, m); cube(g, 0, 0.42, -0.05, 0.85, 0.06, 0.9, RD.brass, false);
+  cube(g, 0, 0.62, -0.42, 0.6, 0.18, 0.1, m);
+  for (const sx of [-1, 1]) { cube(g, sx * 0.46, 0.15, 0.05, 0.04, 0.6, 0.04, RD.dark, false); mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 14), RD.brass, g, sx * 0.48, -0.17, 0.05, 1, 1, 1, false).rotation.y = Math.PI / 2; }
+}
+function rideBar(g, y, z) {
+  mesh(cylGeo, RD.brass, g, 0, y, z, 0.07, 1.1, 0.07).rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) ball(g, sx * 0.56, y, z, 0.07, 0.07, 0.07, RD.red);
+}
+const eyes = (g, x, y, z, s = 1) => { for (const sx of [-1, 1]) { ball(g, sx * x, y, z, 0.07 * s, 0.08 * s, 0.05 * s, RD.eye); ball(g, sx * x + 0.02 * s, y + 0.03 * s, z + 0.035 * s, 0.022 * s, 0.022 * s, 0.015 * s, RD.shine); } };
+const legs = (g, color, h, splay = 0.12) => { for (const [lx, lz, a] of [[-0.3, 0.55, -0.5], [0.3, 0.55, -0.35], [-0.3, -0.55, 0.3], [0.3, -0.55, 0.45]]) { const leg = mesh(capsuleGeo, color, g, lx, -0.05, lz, 0.2, h, 0.2); leg.rotation.x = a; leg.rotation.z = Math.sign(lx) * splay; } };
+const ANIMALS = {
+  horse(g) {
+    const body = mat('#fff8f2', 0.45), mane = mat('#ff8fb6', 0.5), hoof = mat('#c9a04a', 0.4);
+    mesh(capsuleGeo, body, g, 0, 0.2, 0, 0.75, 1.05, 0.75).rotation.x = Math.PI / 2;              // body
+    const neck = mesh(capsuleGeo, body, g, 0, 0.75, 0.62, 0.45, 0.65, 0.45); neck.rotation.x = 0.55;   // neck
+    const head = new THREE.Group(); head.position.set(0, 1.18, 0.95); head.rotation.x = 0.35; g.add(head);
+    mesh(capsuleGeo, body, head, 0, 0, 0.18, 0.42, 0.5, 0.44).rotation.x = Math.PI / 2;
+    ball(head, 0, -0.05, 0.5, 0.2, 0.17, 0.16, mat('#ffe3ea', 0.5));                                  // muzzle
+    for (const sx of [-1, 1]) { mesh(coneGeo, body, head, sx * 0.14, 0.27, -0.02, 0.07, 0.22, 0.05, false); ball(head, sx * 0.07, -0.06, 0.64, 0.025, 0.025, 0.02, RD.eye); }
+    eyes(head, 0.17, 0.08, 0.27, 0.9);
+    cube(head, 0, 0.02, 0.18, 0.46, 0.05, 0.05, RD.blue, false); cube(head, 0, -0.08, 0.45, 0.42, 0.05, 0.05, RD.blue, false); // bridle
+    for (let k = 0; k < 7; k++) ball(g, 0, 0.62 + k * 0.1, 0.36 + k * 0.1, 0.13, 0.12, 0.11, k % 2 ? mane : RD.yellow);            // mane
+    ball(head, 0, 0.28, 0.14, 0.12, 0.1, 0.12, mane);
+    const tail = new THREE.Group(); tail.position.set(0, 0.35, -0.95); tail.rotation.x = -0.8; g.add(tail);
+    for (let k = 0; k < 4; k++) ball(tail, 0, -k * 0.13, -k * 0.05, 0.12 - k * 0.015, 0.14, 0.12 - k * 0.015, k % 2 ? RD.yellow : mane);
+    legs(g, body, 0.55);
+    for (const [lx, lz] of [[-0.3, 0.75], [0.3, 0.72], [-0.3, -0.7], [0.3, -0.74]]) ball(g, lx * 1.1, -0.36, lz, 0.1, 0.07, 0.1, hoof);
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) ball(g, sx * 0.37, 0.15 + k * 0.12, 0.35 - k * 0.3, 0.05, 0.05, 0.05, k % 2 ? RD.blue : RD.yellow); // painted dots
+    rideSaddle(g, '#e8455a'); rideBar(g, 0.95, 0.66);
+  },
+  duck(g) {
+    const body = mat('#ffd84a', 0.45), bill = mat('#ff9f43', 0.4);
+    ball(g, 0, 0.2, -0.05, 0.62, 0.52, 0.85, body);                                                  // round body
+    ball(g, 0, 0.42, -0.75, 0.32, 0.28, 0.3, body).rotation.x = -0.6;                                  // tail tuft
+    mesh(capsuleGeo, body, g, 0, 0.7, 0.55, 0.42, 0.45, 0.42).rotation.x = 0.2;                         // neck
+    const head = new THREE.Group(); head.position.set(0, 1.18, 0.66); g.add(head);
+    ball(head, 0, 0, 0, 0.4, 0.38, 0.38, body);
+    ball(head, 0, -0.08, 0.4, 0.24, 0.07, 0.22, bill); ball(head, 0, -0.14, 0.36, 0.2, 0.05, 0.18, bill);  // bill
+    eyes(head, 0.17, 0.08, 0.31);
+    for (const sx of [-1, 1]) ball(head, sx * 0.25, -0.05, 0.25, 0.07, 0.05, 0.03, RD.pinkCheek);
+    mesh(cylGeo, RD.white, head, 0, 0.32, -0.02, 0.5, 0.16, 0.5); mesh(cylGeo, RD.blue, head, 0, 0.27, -0.02, 0.52, 0.06, 0.52, false); // sailor hat
+    ball(head, 0, 0.42, -0.02, 0.06, 0.06, 0.06, RD.red);
+    for (const sx of [-1, 1]) { const w = ball(g, sx * 0.6, 0.28, -0.05, 0.12, 0.32, 0.55, body); w.rotation.z = sx * 0.25; }   // wings
+    for (const sx of [-1, 1]) { mesh(cylGeo, bill, g, sx * 0.25, -0.22, 0.1, 0.08, 0.3, 0.08, false); cube(g, sx * 0.25, -0.38, 0.22, 0.25, 0.05, 0.35, bill, false); } // feet
+    rideSaddle(g, '#5b9bd5'); rideBar(g, 0.98, 0.55);
+  },
+  lion(g) {
+    const body = mat('#f2b552', 0.5), mane = mat('#c8632d', 0.6), mane2 = mat('#e07b39', 0.6), nose = mat('#6b3a2e', 0.4);
+    mesh(capsuleGeo, body, g, 0, 0.2, 0, 0.8, 1.0, 0.8).rotation.x = Math.PI / 2;
+    const head = new THREE.Group(); head.position.set(0, 0.95, 0.75); g.add(head);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; ball(head, Math.cos(a) * 0.42, Math.sin(a) * 0.42, -0.08, 0.2, 0.2, 0.16, k % 2 ? mane : mane2); } // big mane
+    ball(head, 0, 0, -0.12, 0.45, 0.45, 0.2, mane);
+    ball(head, 0, 0, 0.05, 0.36, 0.34, 0.3, body);                                                     // face
+    ball(head, 0, -0.1, 0.3, 0.18, 0.13, 0.12, mat('#fff0d6', 0.5));                                    // muzzle
+    ball(head, 0, -0.03, 0.4, 0.07, 0.05, 0.04, nose);
+    for (const sx of [-1, 1]) ball(head, sx * 0.25, 0.27, 0.0, 0.1, 0.1, 0.06, body);                  // ears
+    eyes(head, 0.13, 0.09, 0.3);
+    for (const sx of [-1, 1]) ball(head, sx * 0.2, -0.06, 0.25, 0.06, 0.04, 0.03, RD.pinkCheek);
+    const tail = new THREE.Group(); tail.position.set(0, 0.35, -0.95); tail.rotation.x = -0.4; g.add(tail);
+    mesh(cylGeo, body, tail, 0, 0.3, -0.1, 0.07, 0.65, 0.07).rotation.x = -0.4; ball(tail, 0, 0.6, -0.25, 0.13, 0.15, 0.13, mane);
+    legs(g, body, 0.5, 0.08);
+    for (const [lx, lz] of [[-0.3, 0.75], [0.3, 0.72], [-0.3, -0.7], [0.3, -0.74]]) ball(g, lx * 1.1, -0.36, lz, 0.13, 0.08, 0.14, body);
+    const crown = mat('#ffd166', 0.3, { metalness: 0.5 });
+    for (let k = 0; k < 5; k++) mesh(coneGeo, crown, head, -0.16 + k * 0.08, 0.5, -0.05, 0.04, 0.14, 0.04, false); // a little gold crown
+    mesh(cylGeo, crown, head, 0, 0.43, -0.05, 0.42, 0.06, 0.1, false);
+    rideSaddle(g, '#7b4fd1'); rideBar(g, 0.72, 0.45);
+  },
+};
+// For sale: a pad marked out with a sign, until an animal is picked.
+const rideForSale = new THREE.Group(); rideForSale.position.set(RIDE_AT.x, 0, RIDE_AT.z); world.add(rideForSale);
+for (const [px, pz, w, d] of [[0, -1.2, 3.2, 0.12], [0, 1.2, 3.2, 0.12], [-1.6, 0, 0.12, 2.4], [1.6, 0, 0.12, 2.4]]) cube(rideForSale, px, 0.02, pz, w, 0.02, d, RD.red, false);
+mesh(cylGeo, M.dark, rideForSale, 0, 1.0, 0, 0.1, 2.0, 0.1);
+label(rideForSale, 'KIDDIE RIDE', 0, 2.3, 0.06, 2.6, 0.45, '#fff8ec', '#c2456b');
+label(rideForSale, 'Duck · Horse · Lion', 0, 1.8, 0.06, 2.6, 0.4, '#ef5a6f', '#ffffff');
+const ridePlaced = { done: false };
+const rideState = { rider: null, hero: false, t: 0, pop: 1, built: null, sparks: [] };
+const sparkMat = new THREE.MeshBasicMaterial({ color: '#fff3a8' });
+function buildRide(id) {
+  animal.clear(); ANIMALS[id](animal);
+  animal.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  rideLabel.clear();
+  label(rideLabel, `${Econ.RIDES[id].name.toUpperCase()} RIDE`, 0, 0.62, 0.235, 0.48, 0.16, null, '#c2456b', 900);
+  label(rideLabel, `$${Econ.RIDES[id].pay}`, 0, 0.32, 0.235, 0.36, 0.2, null, '#c2456b', 900);
+  rideState.built = id;
+}
+function syncRide(dt) {
+  if (!ridePlaced.done) { ridePlaced.done = true; const y = groundAt(RIDE_AT.x, RIDE_AT.z); rideRoot.position.y = y; rideForSale.position.y = y; }
+  const id = state.ride;
+  rideRoot.visible = !!id; rideForSale.visible = !id;
+  if (!id) return;
+  if (rideState.built !== id) buildRide(id);
+  // Pop into place: grow with a springy overshoot and a burst of sparkles.
+  if (rideState.pop < 1) {
+    rideState.pop = Math.min(1, rideState.pop + dt * 1.6);
+    const t = rideState.pop, s = t < 1 ? 1 + Math.sin(t * Math.PI * 2.5) * (1 - t) * 0.35 : 1;
+    rocker.scale.setScalar(Math.min(t * 3, 1) * s); rideBase.scale.setScalar(Math.min(t * 4, 1));
+  }
+  for (const sp of rideState.sparks) {
+    sp.userData.t += dt; const k = sp.userData.t;
+    sp.position.set(sp.userData.dx * k * 3, 1.2 + sp.userData.dy * k * 3 - k * k * 3, sp.userData.dz * k * 3);
+    sp.visible = k < 1; sp.rotation.y += dt * 8;
+  }
+  // Rock back and forth while someone is on it.
+  const busy = rideState.hero || rideState.rider?.phase === 'riding';
+  rideState.t += dt;
+  const target = busy ? Math.sin(rideState.t * 4.2) * 0.26 : 0;
+  rocker.rotation.x = busy ? target : THREE.MathUtils.damp(rocker.rotation.x, 0, 4, dt);
+  rocker.position.y = 1.08 + (busy ? Math.abs(Math.sin(rideState.t * 4.2)) * 0.06 : 0);
+  rideBulbs.forEach((b, i) => { b.material.emissiveIntensity = busy ? (Math.floor(rideState.t * 10) % rideBulbs.length === i ? 1.6 : 0.4) : 0.3; });
+}
+function popRide() {
+  rideState.pop = 0; rocker.scale.setScalar(0.01); rideBase.scale.setScalar(0.01);
+  for (const sp of rideState.sparks) rideRoot.remove(sp);
+  rideState.sparks = Array.from({ length: 16 }, (_, i) => {
+    const a = i / 16 * Math.PI * 2, sp = mesh(new THREE.OctahedronGeometry(0.1), sparkMat, rideRoot, 0, 1.2, 0, 1, 1, 1, false);
+    sp.userData = { t: 0, dx: Math.cos(a) * 0.9, dz: Math.sin(a) * 0.9, dy: 0.9 + (i % 3) * 0.3 };
+    return sp;
+  });
+}
+// Sitting astride: legs out to the sides, hands on the handlebar.
+const _saddleAt = new THREE.Vector3();
+const HIP = 0.9; // a character's hips sit this far above their feet
+function seatRider(ch, dt) {
+  saddle.getWorldPosition(_saddleAt);
+  const a = rocker.rotation.x; // tilt with the ride, pivoting at the hips on the saddle
+  ch.root.position.set(_saddleAt.x, _saddleAt.y - HIP * Math.cos(a), _saddleAt.z - HIP * Math.sin(a));
+  ch.model.rotation.set(a, 0, 0);
+  ch.limbs[0].rotation.set(-0.75, 0, -0.45); ch.limbs[1].rotation.set(-0.75, 0, 0.45);
+  ch.limbs[2].rotation.set(-1.25, 0, 0); ch.limbs[3].rotation.set(-1.25, 0, 0);
+}
+function unseat(ch, x, z) {
+  ch.model.rotation.set(0, Math.PI / 2, 0);
+  for (const l of ch.limbs) l.rotation.set(0, 0, 0);
+  ch.root.position.set(x, groundAt(x, z), z);
+}
+// The chooser: three animals, pick one.
+const ridePanel = document.createElement('div'); ridePanel.className = 'picker'; ridePanel.hidden = true; document.querySelector('#game').append(ridePanel);
+function openRidePanel() {
+  ridePanel.innerHTML = `<div class="picker-card ride-card" role="dialog" aria-label="Choose a kiddie ride">
+    <h2>Choose your kiddie ride</h2>
+    <p>Pick one animal for outside your shop. Townsfolk pay each time they ride, and you can ride for free!</p>
+    <div class="ride-choices">${Object.entries(Econ.RIDES).map(([id, r]) => `<button class="ride-choice" data-ride="${id}" ${state.coins >= r.price ? '' : 'disabled'}>
+      <span class="ride-emoji">${r.icon}</span><b>${r.name}</b><small>${r.blurb}</small>
+      <span class="ride-price">$${r.price}</span><span class="ride-pay">earns $${r.pay} a ride</span></button>`).join('')}</div>
+    <p class="ride-bank">You have $${state.coins}</p>
+    <div class="picker-actions"><button data-act="cancel">Not yet</button></div>
+  </div>`;
+  ridePanel.hidden = false; pickerOpen = true; releaseAll();
+}
+ridePanel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.act === 'cancel') return closePicker();
+  if (b.dataset.ride) {
+    const r = Econ.buyRide(state, b.dataset.ride);
+    closePicker();
+    if (!r.ok) return fail(r.reason);
+    const ride = Econ.RIDES[state.ride];
+    buildRide(state.ride); popRide(); SOUNDS.machineDone(); floatCoins(-ride.price);
+    toast(`Ta-da! Your ${ride.name.toLowerCase()} ride is ready. Townsfolk will pay $${ride.pay} a ride, and you can hop on for free!`, 'good');
+    rideTimer = 12; changed();
+  }
+});
+// Climbing on and off yourself.
+function mountHero() {
+  rideState.hero = true; heroVel.x = heroVel.z = 0;
+  avatar.rotation.set(0, 0, 0); seatRider(hero, 0);
+}
+function dismountHero() {
+  rideState.hero = false;
+  unseat(hero, RIDE_MOUNT.x, RIDE_MOUNT.z); avatar.rotation.set(0, -Math.PI / 2, 0);
+}
+interactables.push({
+  x: RIDE_MOUNT.x + 0.4, z: RIDE_MOUNT.z, r: 2.4,
+  prompt() {
+    if (!state.ride) return { ok: true, text: 'Buy a kiddie ride — pick a duck, horse or lion' };
+    const r = Econ.RIDES[state.ride];
+    if (rideState.hero) return { ok: true, text: 'Hop off' };
+    if (rideState.rider && rideState.rider.phase !== 'toRide') return { ok: false, text: `Someone's riding the ${r.name.toLowerCase()}! ($${r.pay} when they finish)` };
+    return { ok: true, text: `Ride the ${r.name.toLowerCase()} — free for you!  ·  townsfolk pay $${r.pay}` };
+  },
+  use() {
+    if (!state.ride) return openRidePanel();
+    if (rideState.hero) return dismountHero();
+    if (rideState.rider && rideState.rider.phase !== 'toRide') return fail('Wait your turn — someone is riding');
+    mountHero(); SOUNDS.place();
+  },
+});
+// Townsfolk riders: now and then someone walks over, climbs on, rides, pays and goes home.
+let rideTimer = 20;
+function spawnRider() {
+  const home = decor.homes[Math.floor(Math.random() * decor.homes.length)];
+  const ch = takeCharacter(), inPath = routeFromHome(home).slice(0, -3); // up the lane to the forecourt
+  ch.root.position.set(inPath[0].x, 0, inPath[0].z); world.add(ch.root);
+  const c = { ...ch, ch, kind: 'rider', home, phase: 'toRide', wait: 0, path: [...inPath.slice(1), RIDE_MOUNT], back: inPath.slice().reverse() };
+  rideState.rider = c; customers.push(c);
+}
+function stepRider(c, dt) {
+  const done = () => { if (rideState.rider === c) rideState.rider = null; };
+  if (c.phase === 'toRide') {
+    if (!walk(c, dt, CUSTOMER_SPEED)) return;
+    if (rideState.hero) { animateWalk(c, false, dt); turnToward(c.model, Math.PI / 2, dt, 6); return; } // waiting for you to finish
+    c.phase = 'climbing'; c.wait = 0.5; c.from = c.root.position.clone();
+  } else if (c.phase === 'climbing') {
+    c.wait -= dt; const k = 1 - Math.max(0, c.wait) / 0.5;
+    saddle.getWorldPosition(_saddleAt); _saddleAt.y -= HIP;
+    c.root.position.lerpVectors(c.from, _saddleAt, k); c.root.position.y += Math.sin(k * Math.PI) * 0.5;
+    turnToward(c.model, 0, dt, 12);
+    if (c.wait <= 0) { c.phase = 'riding'; c.wait = Econ.RIDE_SECONDS; }
+  } else if (c.phase === 'riding') {
+    seatRider(c, dt);
+    if ((c.wait -= dt) <= 0) {
+      const pay = Econ.payRide(state); SOUNDS.sale(); floatCoins(pay);
+      toast(`Someone rode the ${Econ.RIDES[state.ride].name.toLowerCase()}! +$${pay}`, 'good'); changed();
+      unseat(c, RIDE_MOUNT.x, RIDE_MOUNT.z); done();
+      c.phase = 'leaving'; c.path = c.back.slice();
+    }
+  } else if (c.phase === 'leaving') {
+    if (walk(c, dt, CUSTOMER_SPEED)) { recycleCharacter(c); c.gone = true; }
+  }
+}
+function updateRide(dt) {
+  syncRide(dt);
+  if (rideState.hero) { seatRider(hero, dt); avatar.rotation.y = 0; }
+  if (!state.ride) return;
+  if (rideState.rider && (rideState.rider.gone || !customers.includes(rideState.rider))) rideState.rider = null; // cleared away (night, new game)
+  if (DN.isOpen(state.clock) && !rideState.rider && (rideTimer -= dt) <= 0) {
+    rideTimer = (40 + Math.random() * 40) / Econ.salePace(state);
+    spawnRider();
+  }
+}
+// The mayor's notice in City Hall: a hook for curious players (running for mayor comes later).
+interactables.push({
+  ...decor.cityHall.mayorNote, r: 2.2,
+  prompt() { return { ok: true, text: 'Read the notice: Running for Mayor' }; },
+  use() {
+    const owned = 1 + Object.keys(Econ.BUSINESSES).filter(id => state.owned[id]).length;
+    notice(owned >= 4
+      ? `📜 Running for Mayor: only those who own 4 businesses in Sugarbell may run. You own ${owned}! The election isn't open yet — check back soon.`
+      : `📜 Running for Mayor: only those who own 4 businesses in Sugarbell may run. You own ${owned} (your candy shop${owned > 1 ? ' and more' : ''}). Keep growing!`);
+  },
+});
+candy.solid(7.0, 3.8, 3.0, 2.3);
 
 // ---------------------------------------------------------------------------
 // Benches: press E to sit down on any street or park bench.
@@ -2800,7 +3079,8 @@ function walkHero(dx, dz) {
   }
 }
 function moveHero(dt) {
-  if (pickerOpen || watching || resting || peering || seated) heroVel.x = heroVel.z = 0;
+  if (pickerOpen || watching || resting || peering || seated || rideState.hero) heroVel.x = heroVel.z = 0;
+  if (rideState.hero) { if (['up', 'down', 'left', 'right'].some(heldDir)) dismountHero(); return; }
   if (seated) { if (['up', 'down', 'left', 'right'].some(heldDir)) standFromBench(); return; }
   if (peering) { animateWalk(hero, false, dt); if (['up', 'down', 'left', 'right'].some(heldDir)) stopPeering(); return; }
   if (pickerOpen) { animateWalk(hero, false, dt); return; }
@@ -2941,6 +3221,7 @@ function frame(dt) {
   updateDoors(dt);
   updateLamps();
   updateFlowers(dt);
+  updateRide(dt);
   updateInteraction();
   if (hudDirty) { renderHud(state); hudDirty = false; }
   if ((saveClock += dt) > 3) { saveClock = 0; Econ.save(state); }

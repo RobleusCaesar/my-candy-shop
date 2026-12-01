@@ -153,3 +153,16 @@ body.menu-open .action-buttons { display: none; }
 .pantry-kit svg { width: 38px; height: 38px; }
 .pantry-kit small { color: #8e6b77; font-size: 12px; }
 @media (max-width: 640px) { .pantry-cols { grid-template-columns: 1fr; } .pantry-kits { grid-template-columns: 1fr; } }
+
+/* Kiddie ride chooser */
+.ride-card { width: min(640px, 94vw); }
+.ride-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 6px; }
+.ride-choice { display: grid; justify-items: center; gap: 4px; padding: 14px 10px; border-radius: 18px; border: 3px solid #f6c3d3; background: #fffaf2; cursor: pointer; font-family: inherit; color: #4a3a40; transition: transform .12s, border-color .12s; }
+.ride-choice:hover:not(:disabled) { transform: translateY(-3px); border-color: #e0457d; }
+.ride-choice:disabled { opacity: .45; cursor: default; }
+.ride-choice .ride-emoji { font-size: 46px; line-height: 1.1; }
+.ride-choice b { font-size: 19px; }
+.ride-choice small { font-size: 12.5px; text-align: center; color: #7a6a70; min-height: 32px; }
+.ride-choice .ride-price { font-size: 20px; font-weight: 800; color: #fff; background: #e0457d; border-radius: 999px; padding: 2px 14px; }
+.ride-choice .ride-pay { font-size: 13px; font-weight: 700; color: #2f8f6a; }
+.ride-bank { text-align: center; font-weight: 700; margin: 6px 0 0; }

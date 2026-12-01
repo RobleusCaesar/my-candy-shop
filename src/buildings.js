@@ -488,7 +488,15 @@ export function cityHall({ x, z }) {
     s.solidAt(sx * 9.0, -19.8, 3.5, 1.3, FL2 - 0.3, FL2 + 1.5);
     table(up, s, sx * 9.0, -21.8, FL2, 2.2, 1.1, W.oak, 0.55);
   }
-  board(up, [{ text: 'Become mayor one day!', size: 0.5 }, { text: 'Own enough businesses in Sugarbell', size: 0.4 }], -6.5, FL2 + 4.4, -17.82, 4.0, 1.0, '#fff3e4', '#6a463e', { frame: '#e8c25a' });
+  board(up, [{ text: 'Become mayor one day!', size: 0.5 }, { text: 'Own 4 businesses in Sugarbell', size: 0.4 }], -6.5, FL2 + 4.4, -17.82, 4.0, 1.0, '#fff3e4', '#6a463e', { frame: '#e8c25a' });
+  // A notice on a brass easel beside the desk: the rule for running for mayor (main.js lets you read it).
+  const easel = new THREE.Group(); easel.position.set(3.6, FL2, -20.6); easel.rotation.y = -0.35; up.add(easel);
+  for (const sx of [-1, 1]) { const leg = mesh(cylGeo, W.brass, easel, sx * 0.45, 1.05, 0.12, 0.07, 2.2, 0.07); leg.rotation.z = -sx * 0.12; leg.rotation.x = -0.12; }
+  mesh(cylGeo, W.brass, easel, 0, 1.0, -0.22, 0.06, 2.1, 0.06).rotation.x = 0.25;
+  cube(easel, 0, 0.95, 0.2, 1.3, 0.06, 0.12, W.brass, false);
+  board(easel, [{ text: 'NOTICE', size: 0.45, color: '#c95367' }, { text: 'Running for Mayor', size: 0.36 }, { text: 'Only those who own', size: 0.27 }, { text: '4 businesses in town', size: 0.27 }, { text: 'may run for mayor.', size: 0.27 }], 0, 1.75, 0.2, 1.25, 1.45, '#fbf1dc', '#4a2e22', { frame: '#e8c25a' }).rotation.x = -0.12;
+  ball(easel, 0, 2.43, 0.25, 0.06, 0.06, 0.03, mat('#c95367', 0.4)); // a red pin
+  s.solidAt(3.6, -20.6, 1.1, 0.8, FL2 - 0.3, FL2 + 2.5);
   // Lights.
   const lights = [];
   for (const [lx, lz, y, par] of [[0, -8, FL2 - 0.8, g], [0, -21, H - 0.8, up]]) { const l = new THREE.PointLight('#fff0d5', 0, 30, 1.4); l.position.set(lx, y, lz); par.add(l); lights.push(l); }
@@ -512,6 +520,7 @@ export function cityHall({ x, z }) {
   return {
     site: s, lights, workers, flags,
     door: s.toWorld(0, 1.5),
+    mayorNote: { ...s.toWorld(3.6, -19.4), y: FL2 },
     setTime(hours) { // the town clock shows the game's time
       minuteHand.rotation.z = -((hours % 1) * Math.PI * 2);
       hourHand.rotation.z = -((hours % 12) / 12 * Math.PI * 2);

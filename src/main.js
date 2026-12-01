@@ -3416,7 +3416,9 @@ function pruneStaleKeys() {
 }
 let camYaw = 0, camPitch = 0, dragging = false, lastX = 0, lastY = 0, cameraSnap = true, currentRoom = null;
 const cam = { dist: 10, height: 4.6 };
-const BOUNDS = { minX: -57, maxX: 90, minZ: -104, maxZ: 69 }; // festival barricades, creek and orchard fences mark these (City Hall sits past the east end)
+// Festival barricades, the creek and orchard fences mark these (City Hall sits past the east end;
+// the south end of the lane runs on to its own fence at z = 160, which colliders close off).
+const BOUNDS = { minX: -57, maxX: 90, minZ: -104, maxZ: 159.5 };
 
 // The walkable height at (x, z) for someone currently at height `fromY`: the highest surface
 // they can step up onto (so a floor upstairs doesn't lift you while you walk beneath it).
